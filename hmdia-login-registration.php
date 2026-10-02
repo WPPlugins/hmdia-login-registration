@@ -1,0 +1,179 @@
+<?php
+/**
+ * Plugin Name: HMDIA Login & Registration
+ * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
+ * Version: 2.0.89
+ * Author: HMDIA
+ * Text Domain: hmdia-login-registration
+ * Requires at least: 6.4
+ * Requires PHP: 7.4
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Safe one-time directory migration.
+ *
+ * WordPress treats `site-access/site-access.php` as a different plugin from the
+ * previous `secure-access-verification/secure-access-verification.php` path. If
+ * the previous copy is still active during activation, it has already loaded
+ * the Core classes for this request. Deactivate that legacy copy silently and
+ * let WordPress finish activating this neutral package. Activation work is
+ * completed on the next request when only this copy is loaded.
+ */
+if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
+    $hmdia_login_loaded_file  = defined( 'HMDIA_REGISTRATION_FILE' ) ? (string) HMDIA_REGISTRATION_FILE : (string) SAV_FILE;
+    $hmdia_login_current_file = __FILE__;
+    $hmdia_login_normalize    = static function ( $path ) {
+        $path = (string) $path;
+        return function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $path ) : str_replace( '\\', '/', $path );
+    };
+
+    if ( $hmdia_login_loaded_file && $hmdia_login_normalize( $hmdia_login_loaded_file ) !== $hmdia_login_normalize( $hmdia_login_current_file ) ) {
+        if ( function_exists( 'plugin_basename' ) && function_exists( 'deactivate_plugins' ) ) {
+            $hmdia_login_legacy_plugin = plugin_basename( $hmdia_login_loaded_file );
+            $hmdia_login_network_wide  = function_exists( 'is_plugin_active_for_network' ) && is_plugin_active_for_network( $hmdia_login_legacy_plugin );
+            deactivate_plugins( $hmdia_login_legacy_plugin, true, $hmdia_login_network_wide );
+        }
+
+        if ( function_exists( 'update_option' ) ) {
+            update_option( 'hmdia_registration_site_access_activation_pending', '1', false );
+        }
+        return;
+    }
+}
+
+define( 'HMDIA_REGISTRATION_VERSION', '2.0.89' );
+define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
+define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
+define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
+define( 'HMDIA_REGISTRATION_EMAIL_SOURCE_REGISTRY_VERSION', 1 );
+
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-compatibility.php';
+HMDIA_Registration_Compatibility::bootstrap();
+
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-admin-routes.php';
+HMDIA_Registration_Admin_Routes::bootstrap();
+
+/**
+ * Enqueue the small browser compatibility layer before any HMDIA JavaScript.
+ * WordPress 6.4+ supplies Promise through wp-polyfill; HMDIA adds the DOM/fetch
+ * helpers still missing in some Safari/WebView/Firefox ESR environments.
+ */
+
+function hmdia_registration_enqueue_browser_compat() {
+    wp_enqueue_script( 'hmdia-registration-browser-compat', HMDIA_REGISTRATION_URL . 'assets/js/compat.js', array( 'wp-polyfill' ), HMDIA_REGISTRATION_VERSION, true );
+}
+
+/**
+ * Normalize legacy selectors for integrations that use this compatibility helper.
+ * Core no longer accepts or applies arbitrary custom CSS.
+ */
+
+function hmdia_registration_frontend_css_namespace( $css ) {
+    return str_replace( array( 'sav-', 'hmdia-' ), array( 'ui-', 'access-' ), (string) $css );
+}
+
+// Commercial licensing is provided only by the optional HMDIA Pro add-on.
+
+/**
+ * A wp-config.php recovery switch for administrators who need native WordPress
+ * access after a configuration mistake. It never deletes data or changes saved
+ * settings; it only bypasses HMDIA access restrictions while the constant is on.
+ */
+
+function hmdia_registration_emergency_recovery_mode() {
+    return defined( 'HMDIA_LOGIN_RECOVERY_MODE' ) && true === HMDIA_LOGIN_RECOVERY_MODE;
+}
+
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-features.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-extension-api.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-secrets.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-request-limiter.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-delivery-limiter.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sensitive-actions.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-privacy.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-fields.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-private-files.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-design-templates.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-contact-form.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-submissions.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account-icons.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-addons-admin.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-auth-pages.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-migrations.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-pages.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-wizard.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-settings.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-access-control.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-mailer.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-security.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-otp.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sms.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-access.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-password-policy.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-diagnostics.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-login-security.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-frontend.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-woocommerce.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-plugin.php';
+
+/**
+ * Initialize extension-aware services after every active plugin/add-on file has
+ * been included, but before Pro registers its modules and before Core boots.
+ */
+function hmdia_login_registration_services_boot() {
+    HMDIA_Registration_Features::bootstrap();
+    HMDIA_Registration_Login_Security::init();
+    HMDIA_Registration_Request_Limiter::bootstrap();
+    HMDIA_Registration_Secrets::bootstrap();
+    HMDIA_Registration_Private_Files::bootstrap();
+    HMDIA_Registration_Sensitive_Actions::bootstrap();
+    HMDIA_Registration_Privacy::bootstrap();
+    HMDIA_Registration_Auth_Pages::bootstrap();
+    HMDIA_Registration_Form_Design_Templates::bootstrap();
+}
+add_action( 'plugins_loaded', 'hmdia_login_registration_services_boot', 5 );
+
+/**
+ * Activate Core and seed the template library only for a genuine fresh site.
+ * Existing installations must reach the schema migration first so their
+ * current form appearance can be captured without visual changes.
+ */
+function hmdia_login_registration_activate( $network_wide = false ) {
+    $fresh_install = false === get_option( 'hmdia_registration_settings', false );
+    HMDIA_Registration_Plugin::activate();
+    if ( $fresh_install && class_exists( 'HMDIA_Registration_Form_Design_Templates' ) ) {
+        HMDIA_Registration_Form_Design_Templates::install_defaults();
+    }
+    if ( $fresh_install ) {
+        HMDIA_Registration_Settings::prepare_setup_wizard_activation_redirect( $network_wide );
+    }
+}
+
+// Finish activation after a side-by-side directory migration.
+if ( function_exists( 'get_option' ) && '1' === (string) get_option( 'hmdia_registration_site_access_activation_pending', '' ) ) {
+    hmdia_login_registration_activate();
+    if ( function_exists( 'delete_option' ) ) {
+        delete_option( 'hmdia_registration_site_access_activation_pending' );
+    }
+}
+
+register_activation_hook( __FILE__, 'hmdia_login_registration_activate' );
+register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Plugin', 'deactivate' ) );
+
+/**
+ * Boot the core after all plugin files have been included. Pro/add-ons can load
+ * their module implementations before this callback without relying on plugin
+ * filename ordering.
+ */
+function hmdia_login_registration_boot() {
+    HMDIA_Registration_Plugin::instance();
+    do_action( 'hmdia_login_registration_loaded' );
+}
+add_action( 'plugins_loaded', 'hmdia_login_registration_boot', 20 );

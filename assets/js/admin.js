@@ -1,0 +1,8011 @@
+(function () {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var settingsForm = document.querySelector('.sav-settings-form');
+    var tabs = document.querySelectorAll('.sav-tabs button[data-tab]');
+    var panels = document.querySelectorAll('.sav-tab[data-panel]');
+    var activeInput = settingsForm ? settingsForm.querySelector('[data-sav-active-tab]') : null;
+    var headerActions = document.querySelector('[data-sav-header-actions]');
+    var activeToolsSection = 'shortcodes';
+
+    document.querySelectorAll('[data-sav-proxy-settings]').forEach(function (section) {
+      var mode = section.querySelector('[data-sav-proxy-mode]');
+      var ranges = section.querySelector('[data-sav-proxy-ranges]');
+      if (!mode || !ranges) return;
+      function updateProxyFields() {
+        // Keep the stored addresses in the form when hidden so switching modes
+        // never discards an administrator's custom proxy configuration.
+        ranges.hidden = mode.value !== 'custom';
+      }
+      mode.addEventListener('change', updateProxyFields);
+      window.addEventListener('pageshow', updateProxyFields);
+      updateProxyFields();
+    });
+    var initialFormDesignerSource = '';
+    // The template module assigns this bridge later in the same DOM-ready
+    // scope. Existing form previews can then consume template CSS without
+    // publishing private settings helpers on window.
+    var savDesignInjectPreviewHtml = function (html) { return html; };
+    // Contact Form assigns this bridge after its builder is initialized. The
+    // main save path calls it immediately before serializing hidden field keys.
+    var savPrepareContactFieldsForSave = function () {};
+
+    var savExpandedPreview = {
+      modal: null,
+      frame: null,
+      title: null,
+      sourceFrame: null,
+      trigger: null
+    };
+
+    function savEnsureExpandedPreviewModal() {
+      if (savExpandedPreview.modal && savExpandedPreview.modal.isConnected) return savExpandedPreview.modal;
+      var modal = document.createElement('div');
+      modal.className = 'sav-preview-modal';
+      modal.setAttribute('data-sav-preview-modal', '');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.hidden = true;
+      modal.innerHTML = '<button type="button" class="sav-preview-modal-backdrop" data-sav-preview-modal-close tabindex="-1" aria-label="Close full preview"></button>' +
+        '<section class="sav-preview-modal-dialog" role="dialog" aria-modal="true" aria-label="Full preview">' +
+          '<header class="sav-preview-modal-header"><strong data-sav-preview-modal-title>Preview</strong>' +
+          '<button type="button" class="sav-preview-modal-close" data-sav-preview-modal-close aria-label="Close full preview" title="Close">' +
+          '<span aria-hidden="true">&times;</span></button></header>' +
+          '<div class="sav-preview-modal-body"><iframe class="sav-preview-modal-frame" data-sav-preview-modal-frame title="Full preview"></iframe></div>' +
+        '</section>';
+      document.body.appendChild(modal);
+      savExpandedPreview.modal = modal;
+      savExpandedPreview.frame = modal.querySelector('[data-sav-preview-modal-frame]');
+      savExpandedPreview.title = modal.querySelector('[data-sav-preview-modal-title]');
+      modal.querySelectorAll('[data-sav-preview-modal-close]').forEach(function (button) {
+        button.addEventListener('click', savCloseExpandedPreview);
+      });
+      return modal;
+    }
+
+    function savExpandedPreviewSource(button) {
+      if (!button || !button.closest) return null;
+      var owner = button.closest('[data-sav-form-preview-pane], [data-sav-popup-preview], [data-sav-email-live-preview], [data-sav-account-preview-pane]');
+      if (!owner) return null;
+      return owner.querySelector('[data-sav-form-preview-frame], [data-sav-popup-preview-frame], [data-sav-email-preview-frame], [data-sav-account-preview-frame]');
+    }
+
+    function savCopyPreviewDocument(source, target) {
+      if (!source || !target) return;
+      var sandbox = source.getAttribute('sandbox');
+      if (sandbox === null) target.removeAttribute('sandbox');
+      else target.setAttribute('sandbox', sandbox);
+      var sourceDoc = '';
+      try { sourceDoc = source.srcdoc || source.getAttribute('srcdoc') || ''; } catch (e) { sourceDoc = source.getAttribute('srcdoc') || ''; }
+      if (sourceDoc) {
+        target.removeAttribute('src');
+        if ('srcdoc' in target) target.srcdoc = sourceDoc;
+        else target.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(sourceDoc);
+        return;
+      }
+      var sourceUrl = source.getAttribute('src') || '';
+      if (sourceUrl) {
+        try { if ('srcdoc' in target) target.srcdoc = ''; } catch (e) {}
+        target.src = sourceUrl;
+      }
+    }
+
+    function savSizeExpandedPreview() {
+      var modal = savExpandedPreview.modal;
+      if (!modal) return;
+      var mobile = !!(window.matchMedia && window.matchMedia('(max-width: 782px)').matches);
+      if (mobile) {
+        modal.style.setProperty('--sav-preview-modal-width', '100vw');
+        return;
+      }
+      var adminWrap = document.querySelector('.sav-admin-wrap');
+      var dashboardWidth = adminWrap ? adminWrap.getBoundingClientRect().width : Math.max(640, window.innerWidth - 40);
+      var width = Math.max(560, Math.min(window.innerWidth - 40, Math.round(dashboardWidth * 0.8)));
+      modal.style.setProperty('--sav-preview-modal-width', width + 'px');
+    }
+
+    function savOpenExpandedPreview(button) {
+      var source = savExpandedPreviewSource(button);
+      if (!source) return;
+      var modal = savEnsureExpandedPreviewModal();
+      savExpandedPreview.sourceFrame = source;
+      savExpandedPreview.trigger = button;
+      if (savExpandedPreview.title) savExpandedPreview.title.textContent = button.getAttribute('data-sav-preview-title') || 'Preview';
+      savCopyPreviewDocument(source, savExpandedPreview.frame);
+      savSizeExpandedPreview();
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      document.documentElement.classList.add('sav-preview-modal-open');
+      document.body.classList.add('sav-preview-modal-open');
+      var close = modal.querySelector('.sav-preview-modal-close');
+      if (close) window.setTimeout(function () { close.focus(); }, 0);
+    }
+
+    function savCloseExpandedPreview() {
+      var modal = savExpandedPreview.modal;
+      if (!modal) return;
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('sav-preview-modal-open');
+      document.body.classList.remove('sav-preview-modal-open');
+      var trigger = savExpandedPreview.trigger;
+      savExpandedPreview.sourceFrame = null;
+      savExpandedPreview.trigger = null;
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+
+    // One delegated handler keeps the expand action reliable even when preview
+    // panels are rebuilt dynamically. The modal itself lives under <body>, so
+    // fixed positioning cannot be clipped by transformed/overflow containers.
+    document.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('[data-sav-preview-expand]') : null;
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      savOpenExpandedPreview(button);
+    }, true);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && savExpandedPreview.modal && !savExpandedPreview.modal.hidden) savCloseExpandedPreview();
+    });
+    document.addEventListener('load', function (event) {
+      if (savExpandedPreview.sourceFrame && event.target === savExpandedPreview.sourceFrame && savExpandedPreview.modal && !savExpandedPreview.modal.hidden) {
+        savCopyPreviewDocument(savExpandedPreview.sourceFrame, savExpandedPreview.frame);
+      }
+    }, true);
+    window.addEventListener('resize', function () {
+      if (savExpandedPreview.modal && !savExpandedPreview.modal.hidden) savSizeExpandedPreview();
+    });
+
+    function updateHeaderActions(name) {
+      if (!headerActions) return;
+      var toolsReadOnly = name === 'tools' && ['shortcodes', 'import-export'].indexOf(activeToolsSection) !== -1;
+      headerActions.hidden = name === 'users' || name === 'addons' || toolsReadOnly;
+    }
+
+    function activate(name, updateHash) {
+      if (!Array.prototype.some.call(tabs, function (tab) { return tab.dataset.tab === name; })) name = 'general';
+      tabs.forEach(function (b) {
+        var selected = b.dataset.tab === name;
+        b.classList.toggle('active', selected);
+        b.id = 'hmdia-registration-tab-' + b.dataset.tab;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-controls', 'hmdia-registration-panel-' + b.dataset.tab);
+        b.setAttribute('aria-selected', selected ? 'true' : 'false');
+        b.tabIndex = selected ? 0 : -1;
+      });
+      panels.forEach(function (p) {
+        var selected = p.dataset.panel === name;
+        p.classList.toggle('active', selected);
+        p.id = 'hmdia-registration-panel-' + p.dataset.panel;
+        p.setAttribute('role', 'tabpanel');
+        p.setAttribute('aria-labelledby', 'hmdia-registration-tab-' + p.dataset.panel);
+        p.hidden = !selected;
+      });
+      if (activeInput) activeInput.value = name;
+      updateHeaderActions(name);
+      if (name === 'emails') {
+        setTimeout(function () { savRenderActiveEmailPreview(); }, 60);
+      }
+      if (updateHash !== false && history.replaceState) history.replaceState(null, '', '#' + name);
+    }
+
+    if (tabs.length) {
+      tabs[0].parentElement.setAttribute('role', 'tablist');
+      tabs[0].parentElement.setAttribute('aria-orientation', 'horizontal');
+    }
+    tabs.forEach(function (b, index) {
+      b.addEventListener('click', function () { activate(b.dataset.tab, true); });
+      b.addEventListener('keydown', function (event) {
+        var next, rtl = getComputedStyle(b.parentElement).direction === 'rtl';
+        if (event.key === 'ArrowRight') next = (index + (rtl ? -1 : 1) + tabs.length) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (index + (rtl ? 1 : -1) + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        tabs[next].focus();
+        activate(tabs[next].dataset.tab, true);
+      });
+    });
+
+    // Global Pro feature indicator and explanation popover. Every Pro marker in
+    // the plugin uses the same green crown and one compact upgrade explanation.
+    var savProPopover = null;
+    var savProAnchor = null;
+
+    function savNormalizeProFeature(value) {
+      return String(value || '')
+        .replace(/\bPRO\b/gi, '')
+        .replace(/[—–-]\s*$/g, '')
+        .replace(/^\s*[—–-]\s*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function savProFeatureName(anchor, fallback) {
+      if (fallback) return savNormalizeProFeature(fallback);
+      if (!anchor) return 'This feature';
+      var explicit = anchor.getAttribute && anchor.getAttribute('data-sav-pro-feature');
+      if (explicit) return savNormalizeProFeature(explicit);
+      var owner = anchor.closest && anchor.closest('.sav-option-label-line, .sav-pro-title-row, h2, h3, button, .sav-shortcode-card');
+      if (owner) {
+        var copy = owner.cloneNode(true);
+        copy.querySelectorAll('.sav-pro-badge,.sav-option-help,.sav-info-popover,.sav-pro-popover').forEach(function (node) { node.remove(); });
+        var text = savNormalizeProFeature(copy.textContent || '');
+        if (text) return text;
+      }
+      return 'This feature';
+    }
+
+    function savEnsureProPopover() {
+      if (savProPopover) return savProPopover;
+      var popover = document.createElement('div');
+      popover.className = 'sav-pro-popover';
+      popover.setAttribute('role', 'dialog');
+      popover.setAttribute('aria-live', 'polite');
+      popover.hidden = true;
+      popover.innerHTML = '<div class="sav-pro-popover-message" data-sav-pro-message></div>' +
+        '<button type="button" class="sav-pro-upgrade-button" data-sav-pro-upgrade>' +
+        '<span class="sav-pro-upgrade-crown" aria-hidden="true"></span><span>Upgrade to Pro</span></button>';
+      document.body.appendChild(popover);
+      savProPopover = popover;
+      return popover;
+    }
+
+    function savPositionProPopover(anchor) {
+      var popover = savEnsureProPopover();
+      if (!anchor || popover.hidden) return;
+      var viewportPadding = 12;
+      var gap = 9;
+      var width = Math.min(360, Math.max(270, window.innerWidth - (viewportPadding * 2)));
+      popover.style.width = width + 'px';
+      var anchorRect = anchor.getBoundingClientRect();
+      var popRect = popover.getBoundingClientRect();
+      var left = anchorRect.left;
+      if (left + popRect.width > window.innerWidth - viewportPadding) left = window.innerWidth - popRect.width - viewportPadding;
+      if (left < viewportPadding) left = viewportPadding;
+      var top = anchorRect.bottom + gap;
+      if (top + popRect.height > window.innerHeight - viewportPadding) top = anchorRect.top - popRect.height - gap;
+      if (top < viewportPadding) top = viewportPadding;
+      popover.style.left = Math.round(left) + 'px';
+      popover.style.top = Math.round(top) + 'px';
+    }
+
+    function savOpenProPopover(anchor, feature) {
+      var popover = savEnsureProPopover();
+      var label = savProFeatureName(anchor, feature);
+      var message = popover.querySelector('[data-sav-pro-message]');
+      if (message) message.textContent = label + ' included with Pro.';
+      savProAnchor = anchor || null;
+      popover.hidden = false;
+      savPositionProPopover(anchor);
+    }
+
+    function savCloseProPopover() {
+      if (savProPopover) savProPopover.hidden = true;
+      savProAnchor = null;
+    }
+
+    document.querySelectorAll('.sav-pro-badge').forEach(function (badge) {
+      if (badge.closest('button')) {
+        badge.setAttribute('aria-hidden', 'true');
+      } else {
+        badge.setAttribute('role', 'button');
+        badge.setAttribute('tabindex', '0');
+        badge.setAttribute('aria-label', 'Pro feature: ' + savProFeatureName(badge));
+      }
+      badge.setAttribute('title', 'Pro feature');
+    });
+
+    // Capture clicks on the crown before a surrounding tab, label or setting
+    // receives the click. This keeps the Pro explanation independent everywhere.
+    document.addEventListener('click', function (event) {
+      var badge = event.target && event.target.closest ? event.target.closest('.sav-pro-badge') : null;
+      if (!badge) return;
+      event.preventDefault();
+      event.stopPropagation();
+      savOpenProPopover(badge);
+    }, true);
+
+    document.addEventListener('keydown', function (event) {
+      var badge = event.target && event.target.closest ? event.target.closest('.sav-pro-badge') : null;
+      if (!badge || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      savOpenProPopover(badge);
+    }, true);
+
+    document.addEventListener('click', function (event) {
+      var upgrade = event.target && event.target.closest ? event.target.closest('[data-sav-pro-upgrade]') : null;
+      if (!upgrade) return;
+      event.preventDefault();
+      event.stopPropagation();
+      savCloseProPopover();
+      if (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.upgradeUrl) {
+        window.open(HMDIA_Registration_Admin.upgradeUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      activate('addons', true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.addEventListener('pointerdown', function (event) {
+      if (!savProPopover || savProPopover.hidden) return;
+      if (savProPopover.contains(event.target)) return;
+      if (savProAnchor && savProAnchor.contains && savProAnchor.contains(event.target)) return;
+      savCloseProPopover();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && savProPopover && !savProPopover.hidden) savCloseProPopover();
+    });
+
+    window.addEventListener('resize', function () {
+      if (savProPopover && !savProPopover.hidden && savProAnchor) savPositionProPopover(savProAnchor);
+    });
+    window.addEventListener('scroll', function () {
+      if (savProPopover && !savProPopover.hidden && savProAnchor) savPositionProPopover(savProAnchor);
+    }, true);
+
+    // Compact vertical navigation inside General. Keep this independent from
+    // the main URL hash so the top-level tabs remain simple and predictable.
+    var generalSectionTabs = document.querySelectorAll('[data-general-settings-tab]');
+    var generalSectionPanels = document.querySelectorAll('[data-general-settings-panel]');
+    function activateGeneralSection(name) {
+      if (!document.querySelector('[data-general-settings-panel="' + name + '"]')) name = 'setup';
+      generalSectionTabs.forEach(function (button) {
+        var active = button.getAttribute('data-general-settings-tab') === name;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      generalSectionPanels.forEach(function (panel) {
+        var active = panel.getAttribute('data-general-settings-panel') === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+      });
+      try { window.sessionStorage.setItem('sav_general_section', name); } catch (e) {}
+    }
+    generalSectionTabs.forEach(function (button) {
+      button.addEventListener('click', function () { activateGeneralSection(button.getAttribute('data-general-settings-tab')); });
+    });
+    var savedGeneralSection = 'setup';
+    try { savedGeneralSection = window.sessionStorage.getItem('sav_general_section') || 'setup'; } catch (e) {}
+    try {
+      var validationError = new URLSearchParams(window.location.search).get('validation_error') || '';
+      if (validationError.indexOf('two_factor_') === 0) savedGeneralSection = 'authentication';
+      if (validationError.indexOf('protected_page_') === 0) savedGeneralSection = 'access';
+    } catch (e) {}
+    activateGeneralSection(savedGeneralSection);
+
+    var registrationModeSelect = document.querySelector('select[name="sav[registration_access_mode]"]');
+    var registrationInviteSettings = document.querySelector('[data-sav-registration-invite-settings]');
+    var registrationApprovalNote = document.querySelector('[data-sav-registration-approval-note]');
+    function refreshRegistrationAccessMode() {
+      var mode = registrationModeSelect ? registrationModeSelect.value : 'open';
+      if (registrationInviteSettings) registrationInviteSettings.hidden = mode !== 'invite_only';
+      if (registrationApprovalNote) registrationApprovalNote.hidden = mode !== 'admin_approval';
+      // savUpdateEmailStatusBadge is declared later in this DOM-ready callback.
+      // Function declarations are hoisted, but its email-status maps are not initialized
+      // until the Emails section setup runs. Guard the early Setup/Authentication refresh
+      // so it cannot abort the rest of admin.js (including all tab navigation).
+      if (typeof savUpdateEmailStatusBadge === 'function' && savVerificationEmailReverseMap && typeof savVerificationEmailReverseMap === 'object') {
+        savUpdateEmailStatusBadge('registration_access_mode');
+      }
+    }
+    if (registrationModeSelect) registrationModeSelect.addEventListener('change', refreshRegistrationAccessMode);
+    refreshRegistrationAccessMode();
+
+    var registrationAdvancedToggle = document.querySelector('[data-sav-registration-advanced-toggle]');
+    var registrationAdvancedControls = document.querySelector('[data-sav-registration-advanced-controls]');
+    function refreshRegistrationAdvancedControls() {
+      if (!registrationAdvancedControls) return;
+      registrationAdvancedControls.hidden = !(registrationAdvancedToggle && registrationAdvancedToggle.checked);
+    }
+    if (registrationAdvancedToggle) registrationAdvancedToggle.addEventListener('change', refreshRegistrationAdvancedControls);
+    refreshRegistrationAdvancedControls();
+
+    // Tools uses the same compact sidebar pattern as General while keeping the
+    // top navigation focused on the plugin's main configuration areas.
+    var toolsSectionTabs = document.querySelectorAll('[data-tools-settings-tab]');
+    var toolsSectionPanels = document.querySelectorAll('[data-tools-settings-panel]');
+    function activateToolsSection(name) {
+      if (!document.querySelector('[data-tools-settings-panel="' + name + '"]')) name = 'shortcodes';
+      activeToolsSection = name;
+      toolsSectionTabs.forEach(function (button) {
+        var active = button.getAttribute('data-tools-settings-tab') === name;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      toolsSectionPanels.forEach(function (panel) {
+        var active = panel.getAttribute('data-tools-settings-panel') === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+      });
+      if (document.querySelector('[data-panel="tools"].active')) updateHeaderActions('tools');
+      try { window.sessionStorage.setItem('sav_tools_section', name); } catch (e) {}
+    }
+    toolsSectionTabs.forEach(function (button) {
+      button.addEventListener('click', function () { activateToolsSection(button.getAttribute('data-tools-settings-tab')); });
+    });
+    var savedToolsSection = 'shortcodes';
+    try { savedToolsSection = window.sessionStorage.getItem('sav_tools_section') || 'shortcodes'; } catch (e) {}
+    var transferParams = new URLSearchParams(window.location.search);
+    if (transferParams.has('imported') || transferParams.has('import_error')) savedToolsSection = 'import-export';
+    if (transferParams.has('emergency_reset')) savedToolsSection = 'diagnostics';
+    activateToolsSection(savedToolsSection);
+
+    // Preserve old bookmarks after Shortcodes/CSS moved into Tools and License
+    // moved into the dedicated License & Addons tab.
+    var requested = window.location.hash.replace('#', '');
+    var legacyToolsSections = { shortcodes: 'shortcodes', css: 'shortcodes', 'tools-diagnostics': 'diagnostics' };
+    if (requested === 'license') {
+      requested = 'addons';
+    } else if (requested === 'account') {
+      initialFormDesignerSource = 'account';
+      requested = 'forms';
+    } else if (legacyToolsSections[requested]) {
+      activateToolsSection(legacyToolsSections[requested]);
+      requested = 'tools';
+    }
+    activate(requested || 'general', !!requested);
+
+    var importSettingsForm = document.getElementById('sav-import-settings-form');
+    if (importSettingsForm) {
+      var importSettingsFile = document.querySelector('[data-sav-settings-import-file]');
+      var importSettingsFileName = document.querySelector('[data-sav-settings-file-name]');
+      function refreshImportSettingsFile() {
+        if (!importSettingsFile || !importSettingsFileName) return;
+        var file = importSettingsFile.files && importSettingsFile.files.length ? importSettingsFile.files[0] : null;
+        importSettingsFileName.textContent = file ? file.name : 'No file selected';
+        var picker = importSettingsFile.closest('.sav-tools-file-picker');
+        if (picker) picker.classList.toggle('has-file', !!file);
+      }
+      if (importSettingsFile) importSettingsFile.addEventListener('change', refreshImportSettingsFile);
+      refreshImportSettingsFile();
+      importSettingsForm.addEventListener('submit', function (event) {
+        var fileInput = document.getElementById('sav-settings-import-file');
+        if (!fileInput || !fileInput.files || !fileInput.files.length) return;
+        var message = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.importConfirm) || 'Import these settings now?';
+        if (!window.confirm(message)) event.preventDefault();
+      });
+    }
+
+    function savFormEndpoint(form) {
+      var endpoint = form && form.getAttribute ? form.getAttribute('action') : '';
+      if (!endpoint && window.HMDIA_Registration_Admin && typeof HMDIA_Registration_Admin.adminPostUrl === 'string') endpoint = HMDIA_Registration_Admin.adminPostUrl;
+      if (!endpoint) endpoint = window.location.href;
+      return typeof endpoint === 'string' ? endpoint : String(endpoint || '');
+    }
+
+    function savNativeSubmit(form) {
+      if (!form) return false;
+      try {
+        if (window.HTMLFormElement && HTMLFormElement.prototype && typeof HTMLFormElement.prototype.submit === 'function') {
+          HTMLFormElement.prototype.submit.call(form);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        var submitButton = document.createElement('button');
+        submitButton.type = 'submit';
+        submitButton.hidden = true;
+        form.appendChild(submitButton);
+        submitButton.click();
+        return true;
+      } catch (e2) {}
+      return false;
+    }
+
+    function savAppendUtilityField(form, name, value) {
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+      return input;
+    }
+
+    function savCreateUtilityForm(sourceForm) {
+      var form = document.createElement('form');
+      form.method = 'post';
+      form.setAttribute('action', savFormEndpoint(sourceForm));
+      form.hidden = true;
+      document.body.appendChild(form);
+      return form;
+    }
+
+    function savSettingsNonce() {
+      var nonce = settingsForm ? settingsForm.querySelector('input[name="_wpnonce"]') : null;
+      return nonce && nonce.value ? nonce.value : '';
+    }
+
+    document.querySelectorAll('[data-sav-reset]').forEach(function (btn) {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        var isAll = btn.getAttribute('data-sav-reset') === 'all';
+        var message = isAll
+          ? ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.resetAll) || 'Reset all settings to defaults?')
+          : ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.resetConfirm) || 'Reset all settings in this tab to defaults?');
+        if (!window.confirm(message) || !settingsForm) return;
+
+        var section = btn.getAttribute('data-sav-reset-section') || '';
+        var nonce = savSettingsNonce();
+        if (!section || !nonce) {
+          window.alert('The reset request could not be verified. Reload this screen and try again.');
+          return;
+        }
+
+        var activeTabInput = settingsForm.querySelector('[data-sav-active-tab]');
+        var utilityForm = savCreateUtilityForm(settingsForm);
+        savAppendUtilityField(utilityForm, 'action', 'hmdia_registration_save_settings');
+        savAppendUtilityField(utilityForm, '_wpnonce', nonce);
+        savAppendUtilityField(utilityForm, 'sav_active_tab', activeTabInput && activeTabInput.value ? activeTabInput.value : 'general');
+        savAppendUtilityField(utilityForm, 'sav_reset_section', section);
+
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        if (!savNativeSubmit(utilityForm)) {
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+          utilityForm.remove();
+          window.alert('The reset request could not be submitted. Reload this screen and try again.');
+        }
+      });
+    });
+
+    function refreshRedirectDestination(root) {
+      if (!root) return;
+      var typeSelect = root.querySelector('[data-sav-redirect-destination-type]');
+      var internal = root.querySelector('[data-sav-redirect-internal]');
+      var external = root.querySelector('[data-sav-redirect-external]');
+      var type = typeSelect ? typeSelect.value : 'none';
+      if (internal) internal.hidden = type !== 'internal';
+      if (external) external.hidden = type !== 'external';
+    }
+    function initializeRedirectDestinations(scope) {
+      (scope || document).querySelectorAll('[data-sav-redirect-destination]').forEach(function (root) {
+        if (root.getAttribute('data-sav-redirect-ready') === '1') return;
+        root.setAttribute('data-sav-redirect-ready', '1');
+        var typeSelect = root.querySelector('[data-sav-redirect-destination-type]');
+        if (typeSelect) typeSelect.addEventListener('change', function () { refreshRedirectDestination(root); });
+        refreshRedirectDestination(root);
+      });
+    }
+    initializeRedirectDestinations(document);
+
+
+    var applyDefaultRedirectsButton = document.querySelector('[data-sav-apply-default-redirects]');
+    var applyDefaultRedirectsActions = document.querySelector('[data-sav-default-redirect-actions]');
+    if (applyDefaultRedirectsButton && settingsForm) {
+      var defaultRedirectNotice = document.querySelector('[data-sav-default-redirect-notice]');
+      function showDefaultRedirectNotice(message, isError) {
+        if (!defaultRedirectNotice) {
+          window.alert(message);
+          return;
+        }
+        defaultRedirectNotice.hidden = false;
+        defaultRedirectNotice.classList.toggle('is-error', !!isError);
+        defaultRedirectNotice.classList.toggle('is-success', !isError);
+        defaultRedirectNotice.textContent = message;
+      }
+      function getSelectedDefaultPages() {
+        var accountSelect = settingsForm.querySelector('select[name="sav[account_page_id]"]');
+        var loginSelect = settingsForm.querySelector('select[name="sav[login_page_id]"]');
+        var accountOption = accountSelect && accountSelect.options ? accountSelect.options[accountSelect.selectedIndex] : null;
+        var loginOption = loginSelect && loginSelect.options ? loginSelect.options[loginSelect.selectedIndex] : null;
+        return { accountSelect: accountSelect, loginSelect: loginSelect, accountOption: accountOption, loginOption: loginOption };
+      }
+      function redirectsMatchHmdiaDefaults() {
+        var pages = getSelectedDefaultPages();
+        if (!pages.accountOption || !pages.loginOption || pages.accountOption.value === '0' || pages.loginOption.value === '0') return false;
+        var expectations = [
+          { key: 'redirect_after_registration', pageId: pages.accountOption.value },
+          { key: 'redirect_after_login', pageId: pages.accountOption.value },
+          { key: 'redirect_after_logout', pageId: pages.loginOption.value }
+        ];
+        return expectations.every(function (item) {
+          var type = settingsForm.querySelector('select[name="sav[' + item.key + '_type]"]');
+          var page = settingsForm.querySelector('select[name="sav[' + item.key + '_page_id]"]');
+          return !!type && !!page && type.value === 'internal' && String(page.value) === String(item.pageId);
+        });
+      }
+      function refreshDefaultRedirectActionVisibility() {
+        if (applyDefaultRedirectsActions) applyDefaultRedirectsActions.hidden = redirectsMatchHmdiaDefaults();
+      }
+      settingsForm.addEventListener('change', function (event) {
+        var target = event.target;
+        if (!target || !target.name) return;
+        if (/^sav\[(account_page_id|login_page_id|redirect_after_(registration|login|logout)_(type|page_id))\]$/.test(target.name)) {
+          if (defaultRedirectNotice) defaultRedirectNotice.hidden = true;
+          refreshDefaultRedirectActionVisibility();
+        }
+      });
+      refreshDefaultRedirectActionVisibility();
+
+      applyDefaultRedirectsButton.addEventListener('click', function () {
+        var pages = getSelectedDefaultPages();
+        var accountReady = pages.accountOption && pages.accountOption.value !== '0' && pages.accountOption.getAttribute('data-sav-page-ready') === '1';
+        var loginReady = pages.loginOption && pages.loginOption.value !== '0' && pages.loginOption.getAttribute('data-sav-page-ready') === '1';
+        if (!accountReady || !loginReady) {
+          showDefaultRedirectNotice('Create or select published HMDIA Login and Account pages with the matching shortcodes first.', true);
+          return;
+        }
+
+        var defaults = [
+          { key: 'redirect_after_registration', pageId: pages.accountOption.value },
+          { key: 'redirect_after_login', pageId: pages.accountOption.value },
+          { key: 'redirect_after_logout', pageId: pages.loginOption.value }
+        ];
+        defaults.forEach(function (item) {
+          var type = settingsForm.querySelector('select[name="sav[' + item.key + '_type]"]');
+          var page = settingsForm.querySelector('select[name="sav[' + item.key + '_page_id]"]');
+          var url = settingsForm.querySelector('input[name="sav[' + item.key + ']"]');
+          if (type) {
+            type.value = 'internal';
+            type.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (page) {
+            page.value = item.pageId;
+            page.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (url) url.value = '';
+        });
+        refreshDefaultRedirectActionVisibility();
+        showDefaultRedirectNotice('HMDIA defaults applied: registration and sign-in → Account; logout → Login. Save settings to keep these changes.', false);
+      });
+    }
+
+    var createMissingPagesButton = document.querySelector('[data-sav-create-missing-pages]');
+    var createMissingPagesForm = document.getElementById('sav-create-missing-pages-form');
+    var checkPageStatusButton = document.querySelector('[data-sav-check-page-status]');
+    var checkPageStatusLabel = checkPageStatusButton ? checkPageStatusButton.querySelector('[data-sav-check-page-status-label]') : null;
+    function savMissingPageSelects() {
+      return Array.prototype.slice.call(document.querySelectorAll('[data-sav-page-setup-row] [data-sav-auth-page-select]')).filter(function (select) {
+        var option = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+        return !option || option.value === '0' || option.getAttribute('data-sav-page-ready') !== '1';
+      });
+    }
+    function refreshCreateMissingPagesButton() {
+      if (!createMissingPagesButton) return;
+      createMissingPagesButton.hidden = savMissingPageSelects().length === 0;
+    }
+
+    // Page recovery is a native admin-post form first, not an AJAX action.
+    // JavaScript only adds confirmation/loading feedback; if this script fails,
+    // the button still submits the independent recovery form normally.
+    if (createMissingPagesForm && createMissingPagesButton) {
+      createMissingPagesForm.addEventListener('submit', function (event) {
+        var count = savMissingPageSelects().length || parseInt(createMissingPagesButton.getAttribute('data-sav-missing-page-count') || '0', 10) || 0;
+        if (count > 0 && !window.confirm('Create, publish, or repair ' + count + ' HMDIA page' + (count === 1 ? '' : 's') + '?')) {
+          event.preventDefault();
+          return;
+        }
+        createMissingPagesButton.disabled = true;
+        createMissingPagesButton.setAttribute('aria-busy', 'true');
+        createMissingPagesButton.textContent = 'Creating…';
+      });
+    }
+
+    if (checkPageStatusButton) {
+      checkPageStatusButton.addEventListener('click', function () {
+        if (!window.fetch || !window.URLSearchParams || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.pageStatusNonce) {
+          window.alert((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.pageStatusError) || 'Page status could not be checked. Please try again.');
+          return;
+        }
+        var body = new URLSearchParams();
+        body.set('action', 'hmdia_registration_check_page_status');
+        body.set('nonce', HMDIA_Registration_Admin.pageStatusNonce);
+        document.querySelectorAll('[data-sav-auth-page-select]').forEach(function (select) {
+          body.set('pages[' + select.getAttribute('data-sav-auth-page-select') + ']', select.value || '0');
+        });
+        var loginDestination = document.querySelector('[data-sav-wordpress-login-destination]');
+        body.set('login_destination', loginDestination ? loginDestination.value : '');
+
+        checkPageStatusButton.disabled = true;
+        checkPageStatusButton.setAttribute('aria-busy', 'true');
+        if (checkPageStatusLabel) checkPageStatusLabel.textContent = HMDIA_Registration_Admin.pageStatusChecking || 'Checking…';
+
+        fetch(HMDIA_Registration_Admin.ajaxUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: body.toString()
+        }).then(function (response) {
+          return response.json();
+        }).then(function (result) {
+          if (!result || !result.success || !result.data || !result.data.pages) {
+            throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.pageStatusError || 'Page status could not be checked. Please try again.'));
+          }
+          if (loginDestination && !loginDestination.value && result.data.loginDestination && result.data.loginDestination.ready) {
+            loginDestination.value = result.data.loginDestination.target;
+            loginDestination.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          Object.keys(result.data.pages).forEach(function (type) {
+            var item = result.data.pages[type] || {};
+            var select = document.querySelector('[data-sav-auth-page-select="' + type + '"]');
+            var option = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+            var row = document.querySelector('[data-sav-auth-page-requirement="' + type + '"]');
+            if (!option) return;
+            option.setAttribute('data-sav-page-status', item.status || '');
+            option.setAttribute('data-sav-page-shortcode', item.has_shortcode ? '1' : '0');
+            option.setAttribute('data-sav-page-ready', item.published && item.has_shortcode ? '1' : '0');
+            if (option.value !== '0') {
+              var label = item.title || option.textContent.split(' — ')[0].trim();
+              var requiredShortcode = row ? (row.getAttribute('data-sav-required-shortcode') || '') : '';
+              if (item.status !== 'publish') label += ' — ' + (item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : 'Unavailable');
+              else if (!item.has_shortcode) label += ' — Missing ' + requiredShortcode;
+              option.textContent = label;
+            }
+          });
+          if (loginDestination && loginDestination.selectedIndex >= 0 && result.data.loginDestination) {
+            loginDestination.options[loginDestination.selectedIndex].setAttribute('data-sav-login-shortcode', result.data.loginDestination.has_login_shortcode ? '1' : '0');
+          }
+          refreshAuthPageStatus();
+          refreshLoginDestination();
+        }).catch(function (error) {
+          window.alert(error && error.message ? error.message : (HMDIA_Registration_Admin.pageStatusError || 'Page status could not be checked. Please try again.'));
+        }).then(function () {
+          checkPageStatusButton.disabled = false;
+          checkPageStatusButton.removeAttribute('aria-busy');
+          if (checkPageStatusLabel) checkPageStatusLabel.textContent = HMDIA_Registration_Admin.pageStatusCheck || 'Check page status';
+        });
+      });
+    }
+
+
+    document.querySelectorAll('[data-sav-page-change]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var row = button.closest('[data-sav-page-setup-row]');
+        var picker = row ? row.querySelector('[data-sav-page-picker]') : null;
+        if (!picker) return;
+        var open = picker.hidden;
+        picker.hidden = !open;
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          var select = picker.querySelector('select');
+          if (select) window.setTimeout(function () { select.focus(); }, 0);
+        }
+      });
+    });
+
+    function savShowPagesCreatedPopup(created, existing, failed, selected, status) {
+      var backdrop = document.createElement('div');
+      backdrop.className = 'sav-pages-created-backdrop';
+      backdrop.setAttribute('data-sav-pages-created-backdrop', '');
+
+      var modal = document.createElement('div');
+      modal.className = 'sav-pages-created-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'sav-pages-created-title');
+
+      var title = document.createElement('h2');
+      title.id = 'sav-pages-created-title';
+      title.textContent = failed > 0 ? 'Some pages need attention' : (created > 0 ? 'Pages created' : 'Pages already exist');
+
+      var text = document.createElement('p');
+      if (failed > 0) {
+        text.textContent = failed + ' selected HMDIA page' + (failed === 1 ? ' could' : 's could') + ' not be created or repaired. ' + (created + existing) + ' page' + ((created + existing) === 1 ? ' is' : 's are') + ' ready.';
+      } else if (created > 0) {
+        var action = status === 'publish' ? 'created and published' : (created === 1 ? 'saved as a draft' : 'saved as drafts');
+        text.textContent = created + ' selected HMDIA page' + (created === 1 ? ' was ' : 's were ') + action + '.';
+        if (existing > 0) {
+          text.textContent += ' ' + existing + ' existing HMDIA page' + (existing === 1 ? ' was' : 's were') + ' left unchanged.';
+        }
+      } else if (existing > 0) {
+        text.textContent = 'The selected HMDIA page' + (existing === 1 ? ' already exists and was' : 's already exist and were') + ' left unchanged.';
+      } else if (selected > 0) {
+        text.textContent = 'No new pages were created.';
+      } else {
+        text.textContent = 'No pages were selected.';
+      }
+
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-primary';
+      button.textContent = 'OK';
+
+      modal.appendChild(title);
+      modal.appendChild(text);
+      modal.appendChild(button);
+      document.body.appendChild(backdrop);
+      document.body.appendChild(modal);
+
+      function close() {
+        backdrop.remove();
+        modal.remove();
+      }
+      button.addEventListener('click', close);
+      backdrop.addEventListener('click', close);
+      document.addEventListener('keydown', function onKey(event) {
+        if (event.key === 'Escape') {
+          document.removeEventListener('keydown', onKey);
+          close();
+        }
+      });
+      window.setTimeout(function () { button.focus(); }, 0);
+    }
+
+    var pageCreatorParams = new URLSearchParams(window.location.search);
+    if (pageCreatorParams.has('pages_created')) {
+      var pagesCreated = parseInt(pageCreatorParams.get('pages_created') || '0', 10) || 0;
+      var pagesExisting = parseInt(pageCreatorParams.get('pages_existing') || '0', 10) || 0;
+      var pagesFailed = parseInt(pageCreatorParams.get('pages_failed') || '0', 10) || 0;
+      var pagesSelected = parseInt(pageCreatorParams.get('pages_selected') || '0', 10) || 0;
+      var pagesStatus = pageCreatorParams.get('pages_status') === 'publish' ? 'publish' : 'draft';
+      savShowPagesCreatedPopup(pagesCreated, pagesExisting, pagesFailed, pagesSelected, pagesStatus);
+
+      if (history.replaceState) {
+        pageCreatorParams.delete('pages_created');
+        pageCreatorParams.delete('pages_existing');
+        pageCreatorParams.delete('pages_failed');
+        pageCreatorParams.delete('pages_selected');
+        pageCreatorParams.delete('pages_status');
+        var cleanQuery = pageCreatorParams.toString();
+        var cleanUrl = window.location.pathname + (cleanQuery ? '?' + cleanQuery : '') + window.location.hash;
+        history.replaceState(null, '', cleanUrl);
+      }
+    }
+
+    // Page Setup health is informational and drives only the page-recovery UI.
+    // The independent WordPress-login destination below controls whether the
+    // wp-login.php redirect switch is available.
+    var authRedirectToggle = document.querySelector('[data-sav-auth-redirect-toggle]');
+    var authRedirectMessage = document.querySelector('[data-sav-auth-redirect-message]');
+    var authRedirectPrimaryAuthentication = document.querySelector('[data-sav-primary-authentication]');
+    var authRedirectPasswordMethod = document.querySelector('[name="sav[signin_password_enabled]"]');
+    var loginDestinationSelect = document.querySelector('[data-sav-wordpress-login-destination]');
+    var loginDestinationWarning = document.querySelector('[data-sav-login-destination-warning]');
+
+    function savAuthPageReady(type, required) {
+      var row = document.querySelector('[data-sav-auth-page-requirement="' + type + '"]');
+      var select = document.querySelector('[data-sav-auth-page-select="' + type + '"]');
+      var option = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      var message = row ? row.querySelector('[data-sav-auth-page-message]') : null;
+      var icon = row ? row.querySelector('.dashicons') : null;
+      var shortcode = row ? (row.getAttribute('data-sav-required-shortcode') || '') : '';
+      var ready = !required || !!(option && option.value !== '0' && option.getAttribute('data-sav-page-ready') === '1');
+
+      if (row) {
+        row.classList.toggle('is-ready', required && ready);
+        row.classList.toggle('is-missing', required && !ready);
+        row.classList.toggle('is-optional', !required);
+      }
+      if (icon) {
+        icon.className = 'dashicons ' + (!required ? 'dashicons-minus' : (ready ? 'dashicons-yes-alt' : 'dashicons-warning'));
+      }
+      if (message) {
+        if (!required) message.textContent = 'Not required';
+        else if (!option || option.value === '0') message.textContent = 'Not assigned';
+        else if (option.getAttribute('data-sav-page-status') !== 'publish') message.textContent = 'Not published';
+        else if (option.getAttribute('data-sav-page-shortcode') !== '1') message.textContent = 'Missing shortcode';
+        else message.textContent = 'Ready';
+      }
+      if (row) {
+        var currentName = row.querySelector('[data-sav-page-current-name]');
+        var changeButton = row.querySelector('[data-sav-page-change]');
+        if (currentName) {
+          var optionName = option && option.value !== '0' ? option.textContent.split(' — ')[0].trim() : 'Not assigned';
+          currentName.textContent = optionName;
+        }
+        if (changeButton) changeButton.textContent = option && option.value !== '0' ? 'Change' : 'Choose page';
+      }
+      return ready;
+    }
+
+    function seedLoginDestination() {
+      if (!loginDestinationSelect || loginDestinationSelect.value) return;
+      var loginSelect = document.querySelector('[data-sav-auth-page-select="login"]');
+      var selected = loginSelect && loginSelect.selectedIndex >= 0 ? loginSelect.options[loginSelect.selectedIndex] : null;
+      if (!selected || selected.getAttribute('data-sav-page-ready') !== '1') return;
+      var value = 'page:' + selected.value;
+      var choice = Array.prototype.find.call(loginDestinationSelect.options, function (option) { return option.value === value; });
+      if (!choice || choice.disabled || choice.getAttribute('data-sav-login-destination-ready') === '0') return;
+      loginDestinationSelect.value = value;
+      loginDestinationSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function refreshAuthPageStatus() {
+      seedLoginDestination();
+      var passwordless = !!(authRedirectPasswordMethod && !authRedirectPasswordMethod.checked);
+      var loginReady = savAuthPageReady('login', true);
+      var registrationReady = savAuthPageReady('registration', true);
+      var resetReady = savAuthPageReady('password_reset', !passwordless);
+      var accountReady = savAuthPageReady('account', true);
+      var ready = loginReady && registrationReady && resetReady && accountReady;
+
+      if (authRedirectMessage) {
+        authRedirectMessage.classList.toggle('is-ready', ready);
+        authRedirectMessage.classList.toggle('is-blocked', !ready);
+        authRedirectMessage.textContent = ready
+          ? 'All HMDIA pages are ready.'
+          : 'Some HMDIA pages still need attention.';
+      }
+      refreshCreateMissingPagesButton();
+      return ready;
+    }
+
+    function refreshLoginDestination() {
+      if (!authRedirectToggle) return false;
+      var option = loginDestinationSelect && loginDestinationSelect.selectedIndex >= 0
+        ? loginDestinationSelect.options[loginDestinationSelect.selectedIndex]
+        : null;
+      var ready = !!(option && option.value && option.getAttribute('data-sav-login-destination-ready') !== '0');
+      authRedirectToggle.disabled = !ready;
+      authRedirectToggle.setAttribute('aria-disabled', ready ? 'false' : 'true');
+      if (!ready && authRedirectToggle.checked) authRedirectToggle.checked = false;
+      if (loginDestinationWarning) {
+        loginDestinationWarning.hidden = !ready || option.getAttribute('data-sav-login-shortcode') === '1';
+      }
+      return ready;
+    }
+
+    document.querySelectorAll('[data-sav-auth-page-select]').forEach(function (select) {
+      select.addEventListener('change', refreshAuthPageStatus);
+    });
+    if (authRedirectPrimaryAuthentication) authRedirectPrimaryAuthentication.addEventListener('change', refreshAuthPageStatus);
+    if (authRedirectPasswordMethod) authRedirectPasswordMethod.addEventListener('change', refreshAuthPageStatus);
+    if (loginDestinationSelect) loginDestinationSelect.addEventListener('change', refreshLoginDestination);
+    refreshAuthPageStatus();
+    refreshLoginDestination();
+
+    document.querySelectorAll('.sav-copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var code = btn.parentNode.querySelector('code');
+        if (!code) return;
+        navigator.clipboard.writeText(code.textContent).then(function () {
+          var isIcon = btn.hasAttribute('data-sav-copy-icon');
+          if (isIcon) {
+            var oldTitle = btn.getAttribute('title') || 'Copy shortcode';
+            var oldLabel = btn.getAttribute('aria-label') || 'Copy shortcode';
+            var icon = btn.querySelector('.dashicons');
+            var oldIconClass = icon ? icon.className : '';
+            btn.classList.add('is-copied');
+            btn.setAttribute('title', 'Copied');
+            btn.setAttribute('aria-label', 'Copied');
+            if (icon) icon.className = 'dashicons dashicons-yes-alt';
+            setTimeout(function () {
+              btn.classList.remove('is-copied');
+              btn.setAttribute('title', oldTitle);
+              btn.setAttribute('aria-label', oldLabel);
+              if (icon) icon.className = oldIconClass;
+            }, 1200);
+          } else {
+            var old = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          }
+        });
+      });
+    });
+
+    var registrationVariableMap = {
+      first_name: 'reg_show_first_name',
+      last_name: 'reg_show_last_name',
+      phone: 'reg_show_phone'
+    };
+    function refreshRegistrationEmailVariables() {
+      Object.keys(registrationVariableMap).forEach(function (variable) {
+        var toggle = document.querySelector('[name="sav[' + registrationVariableMap[variable] + ']"]');
+        document.querySelectorAll('[data-sav-registration-variable="' + variable + '"]').forEach(function (item) {
+          item.hidden = !(toggle && toggle.checked);
+        });
+      });
+    }
+    Object.keys(registrationVariableMap).forEach(function (variable) {
+      var toggle = document.querySelector('[name="sav[' + registrationVariableMap[variable] + ']"]');
+      if (toggle) toggle.addEventListener('change', refreshRegistrationEmailVariables);
+    });
+    refreshRegistrationEmailVariables();
+
+    document.querySelectorAll('[data-sav-role-redirect-group]').forEach(function (group) {
+      var roleRedirectToggle = group.querySelector('input[type="checkbox"]');
+      var roleRedirectPanel = group.querySelector('[data-sav-role-redirect-dependent]');
+      function refreshRoleRedirects() {
+        if (!roleRedirectPanel) return;
+        roleRedirectPanel.hidden = !(roleRedirectToggle && roleRedirectToggle.checked);
+      }
+      if (roleRedirectToggle) roleRedirectToggle.addEventListener('change', refreshRoleRedirects);
+      refreshRoleRedirects();
+    });
+
+    document.querySelectorAll('.sav-email-editor').forEach(function (editor) {
+      var codeTab = editor.querySelector('.wp-switch-editor.switch-html');
+      if (codeTab) codeTab.textContent = 'Code';
+    });
+
+    function savNormalizeHex(value) {
+      var hex = (value || '').trim();
+      if (hex.charAt(0) !== '#') hex = '#' + hex;
+      if (/^#[0-9a-fA-F]{3}$/.test(hex)) {
+        hex = '#' + hex.slice(1).split('').map(function (c) { return c + c; }).join('');
+      }
+      return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : '';
+    }
+
+    function savHexToHsv(hex) {
+      var normalized = savNormalizeHex(hex) || '#000000';
+      var r = parseInt(normalized.slice(1, 3), 16) / 255;
+      var g = parseInt(normalized.slice(3, 5), 16) / 255;
+      var b = parseInt(normalized.slice(5, 7), 16) / 255;
+      var max = Math.max(r, g, b);
+      var min = Math.min(r, g, b);
+      var d = max - min;
+      var h = 0;
+      if (d) {
+        if (max === r) h = 60 * (((g - b) / d) % 6);
+        else if (max === g) h = 60 * (((b - r) / d) + 2);
+        else h = 60 * (((r - g) / d) + 4);
+      }
+      if (h < 0) h += 360;
+      return {
+        h: h,
+        s: max === 0 ? 0 : d / max,
+        v: max
+      };
+    }
+
+    function savHsvToHex(h, sValue, vValue) {
+      var s = Math.max(0, Math.min(1, sValue));
+      var v = Math.max(0, Math.min(1, vValue));
+      var c = v * s;
+      var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      var m = v - c;
+      var rp = 0, gp = 0, bp = 0;
+      if (h < 60) { rp = c; gp = x; }
+      else if (h < 120) { rp = x; gp = c; }
+      else if (h < 180) { gp = c; bp = x; }
+      else if (h < 240) { gp = x; bp = c; }
+      else if (h < 300) { rp = x; bp = c; }
+      else { rp = c; bp = x; }
+      function channel(value) {
+        return Math.round((value + m) * 255).toString(16).padStart(2, '0');
+      }
+      return ('#' + channel(rp) + channel(gp) + channel(bp)).toUpperCase();
+    }
+
+    var savColorPicker = document.createElement('div');
+    savColorPicker.className = 'sav-color-popover';
+    savColorPicker.hidden = true;
+    savColorPicker.setAttribute('role', 'dialog');
+    savColorPicker.setAttribute('aria-label', 'Choose color');
+    savColorPicker.innerHTML = '' +
+      '<div class="sav-color-sv" data-sav-picker-sv><span class="sav-color-sv-handle" data-sav-picker-sv-handle></span></div>' +
+      '<div class="sav-color-picker-row">' +
+        '<span class="sav-color-picker-preview" data-sav-picker-preview aria-hidden="true"></span>' +
+        '<div class="sav-color-hue" data-sav-picker-hue><span class="sav-color-hue-handle" data-sav-picker-hue-handle></span></div>' +
+      '</div>' +
+      '<label class="sav-color-picker-hex"><span>HEX</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off" data-sav-picker-hex aria-label="HEX color value"></label>';
+    document.body.appendChild(savColorPicker);
+
+    var pickerSv = savColorPicker.querySelector('[data-sav-picker-sv]');
+    var pickerSvHandle = savColorPicker.querySelector('[data-sav-picker-sv-handle]');
+    var pickerHue = savColorPicker.querySelector('[data-sav-picker-hue]');
+    var pickerHueHandle = savColorPicker.querySelector('[data-sav-picker-hue-handle]');
+    var pickerPreview = savColorPicker.querySelector('[data-sav-picker-preview]');
+    var pickerHex = savColorPicker.querySelector('[data-sav-picker-hex]');
+    var activeColorControl = null;
+    var activeColorInput = null;
+    var activeColorSwatch = null;
+    var pickerState = { h: 0, s: 0, v: 0 };
+    var pickerIsApplying = false;
+
+    function savUpdatePickerUi() {
+      var hex = savHsvToHex(pickerState.h, pickerState.s, pickerState.v);
+      savColorPicker.style.setProperty('--sav-picker-hue', 'hsl(' + pickerState.h + ',100%,50%)');
+      pickerPreview.style.background = hex;
+      pickerHex.value = hex;
+      pickerSvHandle.style.left = (pickerState.s * 100) + '%';
+      pickerSvHandle.style.top = ((1 - pickerState.v) * 100) + '%';
+      pickerHueHandle.style.left = ((pickerState.h / 360) * 100) + '%';
+    }
+
+    function savApplyPickerColor(hex, dispatchChange) {
+      var normalized = savNormalizeHex(hex);
+      if (!normalized || !activeColorInput || !activeColorSwatch) return;
+      activeColorInput.value = normalized;
+      activeColorInput.classList.remove('is-invalid');
+      activeColorSwatch.style.setProperty('--sav-swatch-color', normalized);
+      pickerPreview.style.background = normalized;
+      pickerHex.value = normalized;
+      pickerIsApplying = true;
+      activeColorInput.dispatchEvent(new Event('input', { bubbles: true }));
+      if (dispatchChange) activeColorInput.dispatchEvent(new Event('change', { bubbles: true }));
+      pickerIsApplying = false;
+    }
+
+    function savPositionColorPicker(anchor) {
+      var rect = anchor.getBoundingClientRect();
+      var width = Math.min(360, Math.max(280, window.innerWidth - 24));
+      savColorPicker.style.width = width + 'px';
+      savColorPicker.hidden = false;
+      var pickerRect = savColorPicker.getBoundingClientRect();
+      var left = rect.left;
+      var top = rect.bottom + 8;
+      if (left + pickerRect.width > window.innerWidth - 12) left = window.innerWidth - pickerRect.width - 12;
+      if (left < 12) left = 12;
+      if (top + pickerRect.height > window.innerHeight - 12 && rect.top > pickerRect.height + 12) {
+        top = rect.top - pickerRect.height - 8;
+      }
+      if (top < 12) top = 12;
+      savColorPicker.style.left = Math.round(left) + 'px';
+      savColorPicker.style.top = Math.round(top) + 'px';
+    }
+
+    function savOpenColorPicker(control, swatch, input) {
+      activeColorControl = control;
+      activeColorInput = input;
+      activeColorSwatch = swatch;
+      pickerState = savHexToHsv(input.value);
+      savUpdatePickerUi();
+      savPositionColorPicker(control);
+      swatch.setAttribute('aria-expanded', 'true');
+    }
+
+    function savCloseColorPicker() {
+      if (activeColorSwatch) activeColorSwatch.setAttribute('aria-expanded', 'false');
+      savColorPicker.hidden = true;
+      activeColorControl = null;
+      activeColorInput = null;
+      activeColorSwatch = null;
+    }
+
+    function savSetSvFromPointer(event) {
+      var rect = pickerSv.getBoundingClientRect();
+      pickerState.s = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      pickerState.v = 1 - Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+      savUpdatePickerUi();
+      savApplyPickerColor(savHsvToHex(pickerState.h, pickerState.s, pickerState.v), false);
+    }
+
+    function savSetHueFromPointer(event) {
+      var rect = pickerHue.getBoundingClientRect();
+      var ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      pickerState.h = ratio * 360;
+      savUpdatePickerUi();
+      savApplyPickerColor(savHsvToHex(pickerState.h, pickerState.s, pickerState.v), false);
+    }
+
+    [pickerSv, pickerHue].forEach(function (surface) {
+      surface.addEventListener('pointerdown', function (event) {
+        event.preventDefault();
+        surface.setPointerCapture(event.pointerId);
+        if (surface === pickerSv) savSetSvFromPointer(event);
+        else savSetHueFromPointer(event);
+      });
+      surface.addEventListener('pointermove', function (event) {
+        if (!surface.hasPointerCapture(event.pointerId)) return;
+        if (surface === pickerSv) savSetSvFromPointer(event);
+        else savSetHueFromPointer(event);
+      });
+      surface.addEventListener('pointerup', function (event) {
+        if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
+        if (activeColorInput) activeColorInput.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      surface.addEventListener('pointercancel', function (event) {
+        if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
+      });
+    });
+
+    pickerHex.addEventListener('input', function () {
+      var normalized = savNormalizeHex(pickerHex.value);
+      pickerHex.classList.toggle('is-invalid', !normalized);
+      if (!normalized) return;
+      pickerState = savHexToHsv(normalized);
+      savUpdatePickerUi();
+      savApplyPickerColor(normalized, false);
+    });
+    pickerHex.addEventListener('change', function () {
+      var normalized = savNormalizeHex(pickerHex.value);
+      if (!normalized) return;
+      pickerHex.value = normalized;
+      pickerHex.classList.remove('is-invalid');
+      savApplyPickerColor(normalized, true);
+    });
+
+    // Keep duplicate controls for shared Login navigation-link styling synchronized.
+    // This lets the same saved Link font settings appear directly beneath both
+    // "Don't have an account?" and "Lost your password?" without diverging.
+    var savDuplicateFieldSync = false;
+    function savSyncDuplicateSettingInput(source) {
+      if (savDuplicateFieldSync || !source || !source.name || source.type === 'checkbox' || source.type === 'radio') return;
+      var peers = document.getElementsByName(source.name);
+      if (!peers || peers.length < 2) return;
+      savDuplicateFieldSync = true;
+      Array.prototype.forEach.call(peers, function (peer) {
+        if (peer === source) return;
+        peer.value = source.value;
+        peer.dispatchEvent(new Event('input', { bubbles: false }));
+      });
+      savDuplicateFieldSync = false;
+    }
+    document.addEventListener('input', function (event) {
+      savSyncDuplicateSettingInput(event.target);
+    });
+    document.addEventListener('change', function (event) {
+      savSyncDuplicateSettingInput(event.target);
+    });
+
+    // Add-ons may expose one shared setting (for example, notification
+    // recipients) beside several email templates. Before serialization, copy
+    // the currently visible editor value to every same-name field so a hidden
+    // panel can never overwrite the administrator's edit in FormData/PHP.
+    function savSyncSharedEmailFieldsBeforeSave() {
+      var fields = document.querySelectorAll('[data-sav-shared-email-field][name]');
+      var names = {};
+      Array.prototype.forEach.call(fields, function (field) {
+        names[field.name] = names[field.name] || [];
+        names[field.name].push(field);
+      });
+      Object.keys(names).forEach(function (name) {
+        var peers = names[name];
+        if (peers.length < 2) return;
+        var source = peers.filter(function (peer) {
+          var panel = peer.closest('[data-email-section-panel]');
+          return panel && !panel.hidden;
+        })[0] || peers[0];
+        savSyncDuplicateSettingInput(source);
+      });
+    }
+
+    function savInitializeColorControl(control) {
+      if (!control || control.getAttribute('data-sav-color-control-ready') === '1') return;
+      var swatch = control.querySelector('[data-sav-color-swatch]');
+      var valueInput = control.querySelector('[data-sav-color-value]');
+      if (!swatch || !valueInput) return;
+      control.setAttribute('data-sav-color-control-ready', '1');
+
+      function updateSwatch(hex) {
+        swatch.style.setProperty('--sav-swatch-color', hex || '#000000');
+      }
+      swatch.setAttribute('aria-haspopup', 'dialog');
+      swatch.setAttribute('aria-expanded', 'false');
+      swatch.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (activeColorControl === control && !savColorPicker.hidden) {
+          savCloseColorPicker();
+          return;
+        }
+        savOpenColorPicker(control, swatch, valueInput);
+      });
+      valueInput.addEventListener('input', function () {
+        var normalized = savNormalizeHex(valueInput.value);
+        valueInput.classList.toggle('is-invalid', !normalized);
+        if (normalized) {
+          updateSwatch(normalized);
+          if (activeColorInput === valueInput && !pickerIsApplying) {
+            pickerState = savHexToHsv(normalized);
+            savUpdatePickerUi();
+          }
+        }
+      });
+      valueInput.addEventListener('blur', function () {
+        var normalized = savNormalizeHex(valueInput.value);
+        if (normalized) {
+          valueInput.value = normalized;
+          updateSwatch(normalized);
+          valueInput.classList.remove('is-invalid');
+        }
+      });
+      updateSwatch(savNormalizeHex(valueInput.value) || '#000000');
+    }
+
+    function savInitializeColorControls(scope) {
+      if (!scope) return;
+      var selector = '[data-sav-hex-color]';
+      if (scope === document) {
+        document.querySelectorAll(selector).forEach(savInitializeColorControl);
+        return;
+      }
+      if (scope.matches && scope.matches(selector)) savInitializeColorControl(scope);
+      if (scope.querySelectorAll) scope.querySelectorAll(selector).forEach(savInitializeColorControl);
+    }
+
+    savInitializeColorControls(document);
+
+    document.addEventListener('pointerdown', function (event) {
+      if (savColorPicker.hidden) return;
+      if (savColorPicker.contains(event.target)) return;
+      if (activeColorControl && activeColorControl.contains(event.target)) return;
+      savCloseColorPicker();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !savColorPicker.hidden) savCloseColorPicker();
+    });
+    window.addEventListener('resize', function () {
+      if (!savColorPicker.hidden && activeColorControl) savPositionColorPicker(activeColorControl);
+    });
+    window.addEventListener('scroll', function () {
+      if (!savColorPicker.hidden && activeColorControl) savPositionColorPicker(activeColorControl);
+    }, true);
+
+    var emailSectionTabs = document.querySelectorAll('[data-email-section-tab]');
+    var emailSectionPanels = document.querySelectorAll('[data-email-section-panel]');
+    var emailSourceTabs = document.querySelectorAll('[data-email-source-tab]');
+    var emailSourceNavGroups = document.querySelectorAll('[data-email-source-nav]');
+    var activeEmailSource = 'design';
+    var emailTemplateToggleMap = {};
+    var emailDesignToggleMap = {};
+    var emailDesignOptionToggleMap = {
+      logo: 'email_logo_enabled',
+      footer: 'email_footer_enabled'
+    };
+
+    function savSyncEmailDesignOptions(sectionName) {
+      var settingName = emailDesignOptionToggleMap[sectionName];
+      if (!settingName) return;
+      var toggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      var options = document.querySelector('[data-email-design-options="' + sectionName + '"]');
+      var enabled = !!(toggle && toggle.checked);
+      if (options) {
+        options.hidden = !enabled;
+        options.setAttribute('aria-hidden', enabled ? 'false' : 'true');
+      }
+    }
+
+    Object.keys(emailDesignOptionToggleMap).forEach(function (sectionName) {
+      var settingName = emailDesignOptionToggleMap[sectionName];
+      var toggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      savSyncEmailDesignOptions(sectionName);
+      if (toggle) {
+        toggle.addEventListener('change', function () {
+          savSyncEmailDesignOptions(sectionName);
+          savScheduleEmailPreview(document.querySelector('[data-email-section-panel="' + sectionName + '"]'), 40);
+        });
+      }
+    });
+
+    var savVerificationEmailMap = {
+      registration_verification: 'email_registration_otp_active',
+      registration_verification_link: 'email_registration_link_active',
+      login_verification: 'email_otp_active',
+      login_verification_link: 'email_login_link_active'
+    };
+    var savVerificationEmailReverseMap = {};
+    Object.keys(savVerificationEmailMap).forEach(function (featureSetting) {
+      savVerificationEmailReverseMap[savVerificationEmailMap[featureSetting]] = featureSetting;
+    });
+
+    function savEmailSettingIsActive(settingName) {
+      if (settingName === 'registration_access_mode') {
+        var approvalMode = document.querySelector('select[name="sav[registration_access_mode]"]');
+        return !!(approvalMode && approvalMode.value === 'admin_approval');
+      }
+      var verificationSetting = savVerificationEmailReverseMap[settingName];
+      if (verificationSetting) {
+        var verificationToggle = document.querySelector('[name="sav[' + verificationSetting + ']"]');
+        return !!(verificationToggle && verificationToggle.checked && !savToggleIsProLocked(verificationToggle));
+      }
+      var toggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      return !!(toggle && toggle.checked && !toggle.disabled);
+    }
+
+    function savSyncManagedEmailVisibility(settingName, active) {
+      if (!settingName) return;
+      document.querySelectorAll('[data-sav-managed-email-setting="' + settingName + '"]').forEach(function (row) {
+        row.hidden = !active;
+        row.setAttribute('aria-hidden', active ? 'false' : 'true');
+        var tab = row.querySelector('[data-email-section-tab]');
+        if (tab) tab.tabIndex = active ? 0 : -1;
+        if (!active && tab && tab.classList.contains('active')) activateEmailSection('canvas');
+      });
+    }
+
+    function savUpdateEmailStatusBadge(settingName) {
+      if (!settingName) return;
+      var active = savEmailSettingIsActive(settingName);
+      document.querySelectorAll('[data-email-status-for="' + settingName + '"]').forEach(function (badge) {
+        badge.textContent = active ? 'Active' : 'Inactive';
+        badge.classList.toggle('is-active', active);
+        badge.classList.toggle('is-inactive', !active);
+      });
+      document.querySelectorAll('[data-email-managed-status-for="' + settingName + '"]').forEach(function (badge) {
+        badge.textContent = active ? 'Active' : 'Inactive';
+        badge.classList.toggle('is-active', active);
+        badge.classList.toggle('is-inactive', !active);
+      });
+      var verificationSetting = savVerificationEmailReverseMap[settingName];
+      if (verificationSetting) {
+        document.querySelectorAll('[data-email-managed-status-for="' + verificationSetting + '"]').forEach(function (badge) {
+          badge.textContent = active ? 'Active' : 'Inactive';
+          badge.classList.toggle('is-active', active);
+          badge.classList.toggle('is-inactive', !active);
+        });
+      }
+      savSyncManagedEmailVisibility(settingName, active);
+    }
+
+    function savSyncVerificationEmail(settingName) {
+      var emailSetting = savVerificationEmailMap[settingName];
+      if (!emailSetting) return;
+      // Verification email delivery is derived from the matching General setting.
+      // There is intentionally no editable Active email checkbox for these templates.
+      savUpdateEmailStatusBadge(emailSetting);
+    }
+
+    function savSyncAllVerificationEmails() {
+      Object.keys(savVerificationEmailMap).forEach(function (settingName) {
+        savSyncVerificationEmail(settingName);
+      });
+    }
+
+    var savManagedEmailSettings = {};
+    document.querySelectorAll('[data-sav-managed-email-setting]').forEach(function (row) {
+      var settingName = row.getAttribute('data-sav-managed-email-setting') || '';
+      if (settingName) savManagedEmailSettings[settingName] = true;
+    });
+    Object.keys(savManagedEmailSettings).forEach(function (settingName) {
+      savUpdateEmailStatusBadge(settingName);
+      var controlName = savVerificationEmailReverseMap[settingName] || settingName;
+      var control = document.querySelector('[name="sav[' + controlName + ']"]');
+      if (control) control.addEventListener('change', function () { savUpdateEmailStatusBadge(settingName); });
+    });
+
+    Object.keys(savVerificationEmailMap).forEach(function (settingName) {
+      var featureToggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      if (featureToggle) {
+        featureToggle.addEventListener('change', function () {
+          savSyncVerificationEmail(settingName);
+        });
+      }
+    });
+
+    document.querySelectorAll('.sav-email-active-toggle input[type="checkbox"]').forEach(function (toggle) {
+      var match = toggle.name && toggle.name.match(/^sav\[([^\]]+)\]$/);
+      if (!match) return;
+      var settingName = match[1];
+      savUpdateEmailStatusBadge(settingName);
+      toggle.addEventListener('change', function () {
+        savUpdateEmailStatusBadge(settingName);
+      });
+    });
+
+    document.querySelectorAll('[data-addon-email-active]').forEach(function (toggle) {
+      var templateId = toggle.getAttribute('data-addon-email-active') || '';
+      function syncAddonStatus() {
+        document.querySelectorAll('[data-addon-email-status="' + templateId + '"]').forEach(function (badge) {
+          badge.textContent = toggle.checked ? 'Active' : 'Inactive';
+          badge.classList.toggle('is-active', toggle.checked);
+          badge.classList.toggle('is-inactive', !toggle.checked);
+        });
+      }
+      syncAddonStatus();
+      toggle.addEventListener('change', syncAddonStatus);
+    });
+
+    function savEmailSectionEnabled(name) {
+      var settingName = emailTemplateToggleMap[name] || emailDesignToggleMap[name];
+      if (!settingName) return true;
+      var toggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      return !!(toggle && toggle.checked);
+    }
+
+    function savSyncEmailTemplateVisibility() {
+      Object.keys(emailTemplateToggleMap).concat(Object.keys(emailDesignToggleMap)).forEach(function (name) {
+        var enabled = savEmailSectionEnabled(name);
+        var nav = document.querySelector('[data-email-section-tab="' + name + '"]');
+        var panel = document.querySelector('[data-email-section-panel="' + name + '"]');
+        if (nav) {
+          nav.hidden = !enabled;
+          nav.setAttribute('aria-hidden', enabled ? 'false' : 'true');
+        }
+        if (panel && !enabled) {
+          panel.hidden = true;
+          panel.classList.remove('active');
+        }
+      });
+
+      var activeTemplate = document.querySelector('.sav-email-nav-card button.active[data-email-section-tab]');
+      if (activeTemplate && !savEmailSectionEnabled(activeTemplate.getAttribute('data-email-section-tab'))) {
+        activateEmailSection('canvas');
+      }
+    }
+
+    function savEmailPanelSource(panel) {
+      return panel ? (panel.getAttribute('data-email-source-panel') || 'core') : '';
+    }
+
+    function savEmailTabSource(button) {
+      if (!button) return '';
+      var owner = button.closest('[data-email-source-nav]');
+      if (owner) return owner.getAttribute('data-email-source-nav') || '';
+      var panel = document.querySelector('[data-email-section-panel="' + button.getAttribute('data-email-section-tab') + '"]');
+      return savEmailPanelSource(panel);
+    }
+
+    function savFirstEmailSection(sourceName) {
+      var first = '';
+      emailSectionTabs.forEach(function (button) {
+        if (first || button.hidden || button.closest('[hidden]') || savEmailTabSource(button) !== sourceName) return;
+        var name = button.getAttribute('data-email-section-tab') || '';
+        if (name && savEmailSectionEnabled(name)) first = name;
+      });
+      return first;
+    }
+
+    function savEmailSectionTabAvailable(name, sourceName) {
+      var available = false;
+      emailSectionTabs.forEach(function (button) {
+        if (available || button.getAttribute('data-email-section-tab') !== name || savEmailTabSource(button) !== sourceName || button.hidden) return;
+        var row = button.closest('.sav-email-template-nav-row');
+        if (row && row.hidden) return;
+        var managedRow = button.closest('[data-sav-managed-email-setting]');
+        if (managedRow && managedRow.hidden) return;
+        available = true;
+      });
+      return available;
+    }
+
+    function activateEmailSource(sourceName, preferredSection) {
+      var sourceTab = document.querySelector('[data-email-source-tab="' + sourceName + '"]');
+      if (!sourceTab) {
+        sourceName = 'design';
+        sourceTab = document.querySelector('[data-email-source-tab="design"]');
+      }
+      activeEmailSource = sourceName;
+      emailSourceTabs.forEach(function (button) {
+        var active = button.getAttribute('data-email-source-tab') === sourceName;
+        button.classList.toggle('active', active);
+        button.removeAttribute('aria-selected');
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      emailSourceNavGroups.forEach(function (group) {
+        var active = group.getAttribute('data-email-source-nav') === sourceName;
+        group.hidden = !active;
+        group.setAttribute('aria-hidden', active ? 'false' : 'true');
+      });
+      var preferredPanel = preferredSection ? document.querySelector('[data-email-section-panel="' + preferredSection + '"]') : null;
+      var sectionName = preferredPanel && savEmailPanelSource(preferredPanel) === sourceName && savEmailSectionEnabled(preferredSection) && savEmailSectionTabAvailable(preferredSection, sourceName)
+        ? preferredSection
+        : savFirstEmailSection(sourceName);
+      if (!sectionName) {
+        sourceName = 'design';
+        activeEmailSource = sourceName;
+        emailSourceTabs.forEach(function (button) {
+          var active = button.getAttribute('data-email-source-tab') === sourceName;
+          button.classList.toggle('active', active);
+          button.removeAttribute('aria-selected');
+          if (active) button.setAttribute('aria-current', 'page');
+          else button.removeAttribute('aria-current');
+        });
+        emailSourceNavGroups.forEach(function (group) {
+          var active = group.getAttribute('data-email-source-nav') === sourceName;
+          group.hidden = !active;
+          group.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
+        sectionName = 'canvas';
+      }
+      try { window.sessionStorage.setItem('savEmailDesignerSource', sourceName); } catch (e) {}
+      activateEmailSection(sectionName, true);
+    }
+
+    function activateEmailSection(name, sourceAlreadyActive) {
+      var requestedPanel = document.querySelector('[data-email-section-panel="' + name + '"]');
+      var requestedSource = savEmailPanelSource(requestedPanel);
+      if (!requestedPanel || !savEmailSectionEnabled(name) || !savEmailSectionTabAvailable(name, requestedSource)) {
+        name = savFirstEmailSection(activeEmailSource) || 'canvas';
+        requestedPanel = document.querySelector('[data-email-section-panel="' + name + '"]');
+        requestedSource = savEmailPanelSource(requestedPanel);
+      }
+      if (!sourceAlreadyActive && requestedSource && requestedSource !== activeEmailSource) {
+        activateEmailSource(requestedSource, name);
+        return;
+      }
+      emailSectionTabs.forEach(function (button) {
+        var tabName = button.getAttribute('data-email-section-tab');
+        var available = savEmailSectionEnabled(tabName);
+        var active = available && savEmailTabSource(button) === activeEmailSource && tabName === name;
+        button.classList.toggle('active', active);
+        button.removeAttribute('aria-selected');
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      emailSectionPanels.forEach(function (panel) {
+        var panelName = panel.getAttribute('data-email-section-panel');
+        var active = savEmailPanelSource(panel) === activeEmailSource && savEmailSectionEnabled(panelName) && panelName === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+      });
+      try { window.sessionStorage.setItem('savEmailDesignerSection', name); } catch (e) {}
+      savScheduleEmailPreview(document.querySelector('[data-email-section-panel="' + name + '"]'), 40);
+      setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 40);
+    }
+    emailSectionTabs.forEach(function (button) {
+      button.addEventListener('click', function () { activateEmailSection(button.getAttribute('data-email-section-tab')); });
+    });
+    emailSourceTabs.forEach(function (button) {
+      button.addEventListener('click', function () { activateEmailSource(button.getAttribute('data-email-source-tab')); });
+    });
+    savSyncEmailTemplateVisibility();
+    var initialEmailSource = 'design';
+    var initialEmailSection = 'canvas';
+    try {
+      initialEmailSource = window.sessionStorage.getItem('savEmailDesignerSource') || initialEmailSource;
+      initialEmailSection = window.sessionStorage.getItem('savEmailDesignerSection') || initialEmailSection;
+    } catch (e) {}
+    activateEmailSource(initialEmailSource, initialEmailSection);
+    Object.keys(emailTemplateToggleMap).concat(Object.keys(emailDesignToggleMap)).forEach(function (name) {
+      var settingName = emailTemplateToggleMap[name] || emailDesignToggleMap[name];
+      var toggle = document.querySelector('[name="sav[' + settingName + ']"]');
+      if (toggle) toggle.addEventListener('change', savSyncEmailTemplateVisibility);
+    });
+
+    // Mirror the simple primary-authentication choices into the established
+    // compatibility flags used by previews, email delivery, and front-end forms.
+    var codeVerification = document.querySelector('[name="sav[login_verification]"]');
+    var linkVerification = document.querySelector('[name="sav[login_verification_link]"]');
+    var regCodeVerification = document.querySelector('[name="sav[registration_verification]"]');
+    var regLinkVerification = document.querySelector('[name="sav[registration_verification_link]"]');
+    var regSmsVerification = document.querySelector('[name="sav[registration_verification_sms]"]');
+    var passwordlessToggle = document.querySelector('[name="sav[passwordless_enabled]"]');
+    var passwordlessMethod = document.querySelector('[data-sav-passwordless-method]');
+    var passwordlessOptions = document.querySelector('[data-sav-passwordless-options]');
+    var primaryAuthentication = document.querySelector('[data-sav-primary-authentication]');
+    var signinPasswordEnabled = document.querySelector('[name="sav[signin_password_enabled]"]');
+    var signinEmailCodeEnabled = document.querySelector('[name="sav[signin_email_code_enabled]"]');
+    var signinMagicLinkEnabled = document.querySelector('[name="sav[signin_magic_link_enabled]"]');
+    var signinSmsEnabled = document.querySelector('[name="sav[signin_sms_enabled]"]');
+    var registrationMethod = document.querySelector('[data-sav-registration-method]');
+    var registrationVerificationMethod = document.querySelector('[data-sav-registration-verification-method]');
+    var registrationVerificationWrap = document.querySelector('[data-sav-registration-verification-wrap]');
+    var codeDeliverySettings = document.querySelector('[data-sav-code-delivery-settings]');
+    var emailOtpSettings = document.querySelector('[data-sav-email-otp-settings]');
+    var registrationSmsMessage = document.querySelector('[data-sav-registration-sms-message]');
+    var registrationPasswordPolicy = document.querySelector('[data-sav-registration-password-policy]');
+    var passwordCodeSettings = document.querySelector('[data-sav-password-code-settings]');
+    var registrationVerificationLastValid = 'email_otp';
+    var registrationMethodLastValue = registrationMethod ? (registrationMethod.value || 'password') : 'password';
+    if (registrationVerificationMethod) {
+      var initialRegistrationOption = registrationVerificationMethod.options[registrationVerificationMethod.selectedIndex];
+      registrationVerificationLastValid = initialRegistrationOption && initialRegistrationOption.hasAttribute('data-sav-sms-needs-configuration')
+        ? 'email_otp'
+        : (registrationVerificationMethod.value === 'magic_link' ? 'magic_link' : 'email_otp');
+    }
+    var authSelectRefreshers = [];
+
+    var authInlinePreviews = Array.prototype.slice.call(document.querySelectorAll('[data-sav-auth-inline-preview]'));
+    var authInlinePreviewTimers = new Map();
+    var authInlinePreviewControllers = new Map();
+    var authPreviewSettingsForm = document.querySelector('form.sav-settings-form') || document.querySelector('form[action*="hmdia_registration_save_settings"]');
+
+    function savAuthPreviewSettingAllowed(name, prefix) {
+      if (!name || name.indexOf('sav[') !== 0) return false;
+      if (name.indexOf('sav[' + prefix + '_') === 0) return true;
+      return [
+        'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+        'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
+        'sav[passwordless_enabled]', 'sav[passwordless_method]',
+        'sav[registration_verification]', 'sav[registration_verification_link]', 'sav[registration_verification_sms]',
+        'sav[login_verification]', 'sav[login_verification_link]',
+        'sav[two_factor_enabled]', 'sav[captcha_provider]', 'sav[captcha_registration]', 'sav[captcha_login]',
+        'sav[recaptcha_site_key]', 'sav[turnstile_site_key]'
+      ].indexOf(name) !== -1;
+    }
+
+    function savCollectAuthPreviewSettings(prefix) {
+      var params = new URLSearchParams();
+      if (!authPreviewSettingsForm) return params.toString();
+      authPreviewSettingsForm.querySelectorAll('[name]').forEach(function (control) {
+        var name = control.getAttribute('name') || '';
+        if (!savAuthPreviewSettingAllowed(name, prefix) || control.disabled) return;
+        var tag = String(control.tagName || '').toLowerCase();
+        var type = String(control.getAttribute('type') || '').toLowerCase();
+        if (type === 'checkbox') {
+          params.append(name, control.checked ? (control.value || '1') : '0');
+          return;
+        }
+        if (type === 'radio') {
+          if (control.checked) params.append(name, control.value || '');
+          return;
+        }
+        if (tag === 'select' && control.multiple) {
+          Array.prototype.forEach.call(control.options || [], function (option) {
+            if (option.selected) params.append(name, option.value);
+          });
+          return;
+        }
+        params.append(name, control.value == null ? '' : control.value);
+      });
+      return params.toString();
+    }
+
+    function savApplyAuthInlinePreviewScale(box) {
+      if (!box) return;
+      var frame = box.querySelector('[data-sav-auth-inline-preview-frame]');
+      var stage = box.querySelector('[data-sav-auth-inline-preview-stage]');
+      if (!frame || !stage) return;
+      var naturalHeight = Math.max(260, parseInt(box.getAttribute('data-sav-auth-preview-height'), 10) || 520);
+      var stageWidth = Math.max(260, stage.clientWidth || box.clientWidth || 420);
+      var widthScale = Math.max(0.45, (stageWidth - 12) / 480);
+      var heightScale = 440 / naturalHeight;
+      var scale = Math.max(0.58, Math.min(0.78, widthScale, heightScale));
+      frame.style.width = (100 / scale).toFixed(3) + '%';
+      frame.style.height = naturalHeight + 'px';
+      frame.style.transformOrigin = 'top center';
+      frame.style.transform = 'translateX(-50%) scale(' + scale.toFixed(3) + ')';
+      stage.style.height = Math.ceil(naturalHeight * scale) + 'px';
+    }
+
+    function savLoadAuthInlinePreview(box) {
+      if (!box || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.formPreviewNonce) return;
+      var prefix = box.getAttribute('data-preview-prefix') === 'login' ? 'login' : 'reg';
+      var frame = box.querySelector('[data-sav-auth-inline-preview-frame]');
+      var loading = box.querySelector('[data-sav-auth-inline-preview-loading]');
+      if (!frame) return;
+
+      var oldController = authInlinePreviewControllers.get(box);
+      if (oldController && typeof oldController.abort === 'function') oldController.abort();
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      authInlinePreviewControllers.set(box, controller);
+      if (loading) {
+        loading.textContent = 'Updating…';
+        loading.hidden = false;
+      }
+
+      var body = new URLSearchParams();
+      body.set('action', 'hmdia_registration_form_preview');
+      body.set('nonce', HMDIA_Registration_Admin.formPreviewNonce);
+      body.set('prefix', prefix);
+      body.set('settings', savCollectAuthPreviewSettings(prefix));
+      fetch(HMDIA_Registration_Admin.ajaxUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: body.toString(),
+        signal: controller ? controller.signal : undefined
+      }).then(function (response) { return response.json(); }).then(function (payload) {
+        if (!payload || !payload.success || !payload.data || !payload.data.html) throw new Error('Preview unavailable');
+        frame.srcdoc = savDesignInjectPreviewHtml(payload.data.html, prefix === 'reg' ? 'registration' : 'login', prefix);
+      }).catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        if (loading) {
+          loading.hidden = false;
+          loading.textContent = 'Preview unavailable';
+        }
+      });
+    }
+
+    function savScheduleAuthInlinePreview(box, delay) {
+      if (!box) return;
+      var oldTimer = authInlinePreviewTimers.get(box);
+      if (oldTimer) window.clearTimeout(oldTimer);
+      authInlinePreviewTimers.set(box, window.setTimeout(function () {
+        authInlinePreviewTimers.delete(box);
+        savLoadAuthInlinePreview(box);
+      }, typeof delay === 'number' ? delay : 160));
+    }
+
+    authInlinePreviews.forEach(function (box) {
+      var frame = box.querySelector('[data-sav-auth-inline-preview-frame]');
+      var loading = box.querySelector('[data-sav-auth-inline-preview-loading]');
+      if (frame) {
+        frame.addEventListener('load', function () {
+          if (loading) loading.hidden = true;
+          window.requestAnimationFrame(function () { savApplyAuthInlinePreviewScale(box); });
+        });
+      }
+    });
+
+    window.addEventListener('message', function (event) {
+      if (!event.data || event.data.type !== 'savFormPreviewHeight') return;
+      authInlinePreviews.forEach(function (box) {
+        var frame = box.querySelector('[data-sav-auth-inline-preview-frame]');
+        var prefix = box.getAttribute('data-preview-prefix') === 'login' ? 'login' : 'reg';
+        if (!frame || !frame.contentWindow || event.source !== frame.contentWindow || event.data.prefix !== prefix) return;
+        var height = Math.max(260, Math.min(2400, parseInt(event.data.height, 10) || 520));
+        box.setAttribute('data-sav-auth-preview-height', String(height));
+        savApplyAuthInlinePreviewScale(box);
+        var loading = box.querySelector('[data-sav-auth-inline-preview-loading]');
+        if (loading) loading.hidden = true;
+      });
+    });
+
+    if (authPreviewSettingsForm && authInlinePreviews.length) {
+      ['input', 'change'].forEach(function (eventName) {
+        authPreviewSettingsForm.addEventListener(eventName, function (event) {
+          var target = event.target;
+          var name = target && target.getAttribute ? target.getAttribute('name') || '' : '';
+          if (!name) return;
+          authInlinePreviews.forEach(function (box) {
+            var prefix = box.getAttribute('data-preview-prefix') === 'login' ? 'login' : 'reg';
+            if (savAuthPreviewSettingAllowed(name, prefix)) savScheduleAuthInlinePreview(box, 180);
+          });
+        });
+      });
+      window.addEventListener('resize', function () {
+        authInlinePreviews.forEach(savApplyAuthInlinePreviewScale);
+      });
+    }
+
+
+    function savHideAuthenticationNativeSelect(select) {
+      select.hidden = true;
+      select.tabIndex = -1;
+      select.setAttribute('aria-hidden', 'true');
+      select.style.setProperty('display', 'none', 'important');
+    }
+
+    function savRemoveGenericAuthenticationSelect(select) {
+      var genericRoot = select ? select.closest('[data-sav-admin-select]') : null;
+      if (!genericRoot || !genericRoot.parentNode) return;
+
+      var parent = genericRoot.parentNode;
+      var genericTrigger = genericRoot.querySelector('[data-sav-admin-select-trigger]');
+      var genericMenuId = genericTrigger ? genericTrigger.getAttribute('aria-controls') : '';
+      var genericMenu = genericMenuId ? document.getElementById(genericMenuId) : null;
+      var existingAuthRoot = genericRoot.querySelector('.sav-auth-choice-select');
+
+      parent.insertBefore(select, genericRoot);
+      if (existingAuthRoot) parent.insertBefore(existingAuthRoot, genericRoot);
+      if (genericMenu && genericMenu.parentNode && !genericRoot.contains(genericMenu)) {
+        genericMenu.parentNode.removeChild(genericMenu);
+      }
+      parent.removeChild(genericRoot);
+
+      select.removeAttribute('data-sav-select-enhanced');
+      select.classList.remove('sav-admin-native-select');
+      select.removeAttribute('aria-hidden');
+      select.removeAttribute('tabindex');
+      select.hidden = false;
+      select.style.removeProperty('display');
+    }
+
+    function savEnhanceAuthenticationSelect(select) {
+      if (!select) return;
+      savRemoveGenericAuthenticationSelect(select);
+
+      var existingRoot = select.nextElementSibling && select.nextElementSibling.classList.contains('sav-auth-choice-select')
+        ? select.nextElementSibling
+        : null;
+      if (select.getAttribute('data-sav-auth-select-enhanced') === '1' && existingRoot) {
+        savHideAuthenticationNativeSelect(select);
+        return;
+      }
+      select.removeAttribute('data-sav-auth-select-enhanced');
+      select.setAttribute('data-sav-auth-select-enhanced', '1');
+      select.classList.add('sav-auth-native-select');
+      var owner = select.closest('.sav-field');
+      if (owner) owner.classList.add('sav-auth-enhanced-field');
+      var root = document.createElement('div');
+      root.className = 'sav-auth-choice-select';
+      var trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'sav-auth-choice-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.innerHTML = '<span data-sav-auth-choice-label></span><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span>';
+      var popover = document.createElement('div');
+      popover.className = 'sav-auth-choice-popover';
+      popover.setAttribute('role', 'listbox');
+      popover.hidden = true;
+      root.appendChild(trigger);
+      root.appendChild(popover);
+      select.insertAdjacentElement('afterend', root);
+      savHideAuthenticationNativeSelect(select);
+
+      function close() {
+        popover.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+      function refresh() {
+        popover.innerHTML = '';
+        Array.prototype.forEach.call(select.options || [], function (option) {
+          if (option.hidden) return;
+          var button = document.createElement('button');
+          var proFeature = option.getAttribute('data-sav-pro-feature') || '';
+          var proLocked = !!proFeature && !!option.disabled;
+          var smsNeedsConfiguration = option.hasAttribute('data-sav-sms-needs-configuration');
+          button.type = 'button';
+          button.setAttribute('role', 'option');
+          button.setAttribute('data-value', option.value);
+          if (proLocked) {
+            button.classList.add('is-pro-locked');
+            button.setAttribute('aria-disabled', 'true');
+            var crown = document.createElement('span');
+            crown.className = 'sav-pro-badge sav-auth-option-pro-badge';
+            crown.setAttribute('data-sav-pro-feature', proFeature);
+            crown.setAttribute('aria-hidden', 'true');
+            crown.textContent = 'PRO';
+            var optionLabel = document.createElement('span');
+            optionLabel.className = 'sav-auth-option-label';
+            optionLabel.textContent = option.textContent || option.value;
+            button.appendChild(crown);
+            button.appendChild(optionLabel);
+          } else {
+            button.textContent = option.textContent || option.value;
+            button.disabled = !!option.disabled;
+          }
+          if (smsNeedsConfiguration) button.setAttribute('data-sav-sms-needs-configuration', '');
+          var active = option.value === select.value;
+          button.classList.toggle('is-selected', active);
+          button.setAttribute('aria-selected', active ? 'true' : 'false');
+          button.addEventListener('click', function () {
+            if (proLocked) {
+              savOpenProPopover(button, proFeature);
+              return;
+            }
+            if (smsNeedsConfiguration) {
+              close();
+              trigger.focus();
+              savShowSmsConfigurationMessage(select === registrationMethod ? 'registration_method' : 'registration_verification');
+              return;
+            }
+            if (button.disabled) return;
+            select.value = option.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            close();
+            trigger.focus();
+          });
+          popover.appendChild(button);
+        });
+        var selectedOption = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+        var label = trigger.querySelector('[data-sav-auth-choice-label]');
+        if (label) {
+          label.innerHTML = '';
+          var selectedProFeature = selectedOption ? (selectedOption.getAttribute('data-sav-pro-feature') || '') : '';
+          if (selectedProFeature && selectedOption.disabled) {
+            var selectedCrown = document.createElement('span');
+            selectedCrown.className = 'sav-pro-badge sav-auth-option-pro-badge';
+            selectedCrown.setAttribute('data-sav-pro-feature', selectedProFeature);
+            selectedCrown.setAttribute('aria-hidden', 'true');
+            selectedCrown.textContent = 'PRO';
+            label.appendChild(selectedCrown);
+          }
+          var selectedLabel = document.createElement('span');
+          selectedLabel.textContent = selectedOption ? selectedOption.textContent : '';
+          label.appendChild(selectedLabel);
+        }
+        trigger.disabled = !!select.disabled;
+      }
+      trigger.addEventListener('click', function () {
+        if (trigger.disabled) return;
+        var opening = popover.hidden;
+        document.querySelectorAll('.sav-auth-choice-popover').forEach(function (other) { if (other !== popover) other.hidden = true; });
+        popover.hidden = !opening;
+        trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      });
+      document.addEventListener('pointerdown', function (event) { if (!root.contains(event.target)) close(); });
+      root.addEventListener('keydown', function (event) { if (event.key === 'Escape') { close(); trigger.focus(); } });
+      select.addEventListener('change', refresh);
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(refresh).observe(select, { attributes: true, subtree: true, attributeFilter: ['disabled'] });
+      }
+      authSelectRefreshers.push(refresh);
+      refresh();
+    }
+
+    function savRefreshAuthenticationSelects() {
+      authSelectRefreshers.forEach(function (refresh) { refresh(); });
+    }
+    savEnhanceAuthenticationSelect(primaryAuthentication);
+    savEnhanceAuthenticationSelect(registrationMethod);
+    savEnhanceAuthenticationSelect(registrationVerificationMethod);
+
+    function savSetToggleDisabled(toggle, disabled) {
+      if (!toggle) return;
+      toggle.disabled = !!disabled;
+      var row = toggle.closest('.sav-toggle-row');
+      if (row) row.classList.toggle('is-disabled', !!disabled);
+    }
+
+    function savToggleIsProLocked(toggle) {
+      var row = toggle ? toggle.closest('.sav-toggle-row') : null;
+      return !!(row && row.classList.contains('sav-pro-option'));
+    }
+
+    function savHasVerification(prefix) {
+      var isLogin = prefix === 'login';
+      var code = isLogin ? codeVerification : regCodeVerification;
+      var link = isLogin ? linkVerification : regLinkVerification;
+      return !!((code && code.checked) || (link && link.checked));
+    }
+
+    var savRuleToastTimer = null;
+    function savHidePasswordRuleMessage() {
+      var toast = document.querySelector('[data-sav-password-rule-toast]');
+      var backdrop = document.querySelector('[data-sav-password-rule-backdrop]');
+      if (toast) toast.classList.remove('is-visible');
+      if (backdrop) backdrop.classList.remove('is-visible');
+    }
+
+    function savShowPasswordRuleMessage(prefix, customMessage) {
+      var backdrop = document.querySelector('[data-sav-password-rule-backdrop]');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.className = 'sav-admin-rule-backdrop';
+        backdrop.setAttribute('data-sav-password-rule-backdrop', '');
+        backdrop.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(backdrop);
+        backdrop.addEventListener('click', savHidePasswordRuleMessage);
+      }
+
+      var toast = document.querySelector('[data-sav-password-rule-toast]');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.className = 'sav-admin-rule-toast';
+        toast.setAttribute('data-sav-password-rule-toast', '');
+        toast.setAttribute('role', 'alert');
+        toast.setAttribute('aria-live', 'assertive');
+        document.body.appendChild(toast);
+      }
+
+      if (customMessage) {
+        toast.textContent = customMessage;
+      } else if (prefix === 'login') {
+        toast.textContent = 'To hide the password field, first enable “Email code” or “Magic Link” in General → Authentication.';
+      } else {
+        toast.textContent = 'To hide the password field, first enable “Email code” or “Magic Link” in General → Authentication.';
+      }
+
+      backdrop.classList.add('is-visible');
+      toast.classList.add('is-visible');
+      if (savRuleToastTimer) window.clearTimeout(savRuleToastTimer);
+      savRuleToastTimer = window.setTimeout(savHidePasswordRuleMessage, 5200);
+    }
+
+    function savPasswordlessActive() {
+      return !!(signinPasswordEnabled && !signinPasswordEnabled.checked);
+    }
+
+    function savRegistrationPasswordlessActive() {
+      return !!(registrationMethod && registrationMethod.value && registrationMethod.value !== 'password');
+    }
+
+    function savRegistrationSmsActive() {
+      return !!(registrationMethod && registrationMethod.value === 'sms_code');
+    }
+
+    function savLockControl(control, locked, reason) {
+      if (!control) return;
+      control.disabled = !!locked;
+      var owner = control.closest('.sav-toggle-row, .sav-built-in-field, .sav-field, .sav-custom-fields, .ui-field, .ui-registration-core-row, .ui-custom-fields-builder');
+      if (owner) {
+        owner.classList.toggle('is-auth-locked', !!locked);
+        if (locked && reason) owner.setAttribute('data-sav-auth-lock-reason', reason);
+        else owner.removeAttribute('data-sav-auth-lock-reason');
+      }
+    }
+
+    function savSyncAuthenticationLocks() {
+      var method = registrationMethod ? (registrationMethod.value || 'password') : 'password';
+      var phoneRegistration = method === 'sms_code';
+      var emailRegistration = !phoneRegistration;
+      var identityReason = phoneRegistration
+        ? 'Phone number registration uses the phone number as the login identity.'
+        : 'Email registration uses the email address as the login identity.';
+      var smsReason = 'Phone number is required while Phone number registration is active.';
+
+      var phone = document.querySelector('[name="sav[reg_show_phone]"]');
+      var phoneRequired = document.querySelector('[name="sav[reg_required_icon_phone]"]');
+      var emailToggle = document.querySelector('[name="sav[reg_show_email]"]');
+      var emailRequiredPill = document.querySelector('[data-sav-registration-email-required]');
+      var emailToggleWrap = document.querySelector('[data-sav-registration-email-toggle]');
+
+      if (emailRequiredPill) emailRequiredPill.hidden = phoneRegistration;
+      if (emailToggleWrap) emailToggleWrap.hidden = !phoneRegistration;
+      if (emailToggle && emailRegistration) emailToggle.checked = true;
+
+      if (phoneRegistration) {
+        if (phone) phone.checked = true;
+        if (phoneRequired) phoneRequired.checked = true;
+      }
+      savLockControl(phone, phoneRegistration, smsReason);
+      savLockControl(phoneRequired, phoneRegistration, smsReason);
+
+      var loginIdentity = document.querySelector('[name="sav[login_identity]"]');
+      if (loginIdentity) loginIdentity.value = phoneRegistration ? 'phone' : 'email';
+      savLockControl(loginIdentity, true, identityReason);
+
+      if (registrationVerificationWrap) {
+        registrationVerificationWrap.hidden = false;
+        registrationVerificationWrap.classList.toggle('is-auth-locked', phoneRegistration);
+        if (phoneRegistration) registrationVerificationWrap.setAttribute('data-sav-auth-lock-reason', 'Phone number registration is verified with SMS code.');
+        else registrationVerificationWrap.removeAttribute('data-sav-auth-lock-reason');
+      }
+      if (registrationVerificationMethod) {
+        Array.prototype.forEach.call(registrationVerificationMethod.options || [], function (option) {
+          var noneOption = option.value === 'none';
+          var phoneOption = option.value === 'sms_otp';
+          var emailOption = option.value === 'email_otp' || option.value === 'magic_link';
+          var visible = phoneRegistration ? phoneOption : (method === 'password' ? (noneOption || emailOption) : emailOption);
+          option.hidden = !visible;
+          option.disabled = !visible;
+        });
+        if (phoneRegistration) {
+          registrationVerificationMethod.value = 'sms_otp';
+        } else if (method === 'passwordless') {
+          if (registrationVerificationMethod.value !== 'email_otp' && registrationVerificationMethod.value !== 'magic_link') {
+            registrationVerificationMethod.value = registrationVerificationLastValid === 'magic_link' ? 'magic_link' : 'email_otp';
+          }
+        } else if (registrationVerificationMethod.value !== 'none' && registrationVerificationMethod.value !== 'email_otp' && registrationVerificationMethod.value !== 'magic_link') {
+          registrationVerificationMethod.value = 'none';
+        }
+        registrationVerificationMethod.disabled = phoneRegistration;
+      }
+      savRefreshAuthenticationSelects();
+    }
+    document.addEventListener('pointerdown', function (event) {
+      var locked = event.target.closest('[data-sav-auth-lock-reason]');
+      if (!locked) return;
+      event.preventDefault();
+      savShowPasswordRuleMessage('', locked.getAttribute('data-sav-auth-lock-reason'));
+    }, true);
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        savHidePasswordRuleMessage();
+      }
+    });
+
+    function savSyncPasswordRules(prefix) {
+      var password = document.querySelector('[name="sav[' + prefix + '_show_password]"]');
+      if (!password) return;
+
+      var isLogin = prefix === 'login';
+      var hasVerification = savHasVerification(prefix);
+      var confirm = document.querySelector('[name="sav[' + prefix + '_show_password_confirm]"]');
+      var lost = isLogin ? document.querySelector('[name="sav[login_show_lost_password]"]') : null;
+      var passwordlessActive = prefix === 'reg'
+        ? savRegistrationPasswordlessActive()
+        : !!(passwordlessToggle && passwordlessToggle.checked && passwordlessMethod && (passwordlessMethod.value === 'code' || passwordlessMethod.value === 'link' || passwordlessMethod.value === 'sms'));
+      var changed = false;
+
+      if (passwordlessActive) {
+        if (password.checked) {
+          password.checked = false;
+          changed = true;
+        }
+        if (confirm && confirm.checked) {
+          confirm.checked = false;
+          changed = true;
+        }
+        // Keep the saved Lost password preference intact; it is simply hidden
+        // while Passwordless is active and returns when normal password login does.
+        savSetToggleDisabled(password, true);
+        savSetToggleDisabled(confirm, true);
+        savSetToggleDisabled(lost, true);
+      } else {
+        if (!hasVerification && !password.checked) {
+          password.checked = true;
+          changed = true;
+        }
+
+        // Keep Show Password interactive so an attempted invalid change can explain
+        // what the administrator needs to enable first instead of silently disabling it.
+        savSetToggleDisabled(password, false);
+
+        if (!password.checked) {
+          if (confirm && confirm.checked) {
+            confirm.checked = false;
+            changed = true;
+          }
+          if (lost && lost.checked) {
+            lost.checked = false;
+            changed = true;
+          }
+        }
+        savSetToggleDisabled(confirm, !password.checked);
+        savSetToggleDisabled(lost, !password.checked);
+      }
+
+      if (changed) {
+        document.dispatchEvent(new CustomEvent('sav:password-rules-updated', { detail: { prefix: prefix } }));
+      }
+    }
+
+    function savForcePasswordFieldsOn(prefix) {
+      var prefixes = prefix ? [prefix] : ['reg', 'login'];
+      prefixes.forEach(function (currentPrefix) {
+        var password = document.querySelector('[name="sav[' + currentPrefix + '_show_password]"]');
+        var confirm = currentPrefix === 'reg' ? document.querySelector('[name="sav[reg_show_password_confirm]"]') : null;
+        var changed = false;
+        if (password && !password.checked) {
+          password.checked = true;
+          changed = true;
+        }
+
+        if (changed) {
+          document.dispatchEvent(new CustomEvent('sav:password-rules-updated', { detail: { prefix: currentPrefix } }));
+        }
+      });
+    }
+
+    function savSyncWooPopupOptions() {
+      var toggle = document.querySelector('[name="sav[woo_popup_enabled]"]');
+      var enabled = !!(toggle && toggle.checked);
+      document.querySelectorAll('[data-sav-woo-popup-options], [data-sav-popup-design-navigation]').forEach(function (options) {
+        options.hidden = !enabled;
+      });
+      document.querySelectorAll('[data-sav-popup-settings-tab]').forEach(function (button) {
+        var general = button.getAttribute('data-sav-popup-settings-tab') === 'general';
+        button.disabled = !enabled && !general;
+        button.hidden = !enabled && !general;
+      });
+      if (!enabled) {
+        document.querySelectorAll('.sav-popup-settings-content [data-sav-page-select-popover]').forEach(function (popover) { popover.hidden = true; });
+        document.querySelectorAll('.sav-popup-settings-content [data-sav-page-select-trigger]').forEach(function (trigger) { trigger.setAttribute('aria-expanded', 'false'); });
+        var generalTab = document.querySelector('[data-sav-popup-settings-tab="general"]');
+        if (generalTab && !generalTab.classList.contains('active')) generalTab.click();
+      }
+    }
+    function savSyncPopupButtonOptions() {
+      var toggle = document.querySelector('[name="sav[woo_popup_button_enabled]"]');
+      var options = document.querySelector('[data-sav-popup-button-options]');
+      if (options) options.hidden = !(toggle && toggle.checked);
+    }
+    var savWooPopupToggle = document.querySelector('[name="sav[woo_popup_enabled]"]');
+    var savPopupButtonToggle = document.querySelector('[name="sav[woo_popup_button_enabled]"]');
+    if (savWooPopupToggle) savWooPopupToggle.addEventListener('change', savSyncWooPopupOptions);
+    if (savPopupButtonToggle) savPopupButtonToggle.addEventListener('change', savSyncPopupButtonOptions);
+    savSyncWooPopupOptions();
+    savSyncPopupButtonOptions();
+
+    document.querySelectorAll('[data-sav-popup-transparent-color]').forEach(function (control) {
+      var opacityInput = control.querySelector('[data-sav-popup-opacity]');
+      var opacityOutput = control.querySelector('[data-sav-popup-opacity-output]');
+      function updateTransparencyOutput() {
+        if (!opacityInput || !opacityOutput) return;
+        opacityOutput.textContent = (100 - Math.max(0, Math.min(100, parseInt(opacityInput.value, 10) || 0))) + '%';
+      }
+      if (opacityInput) {
+        opacityInput.addEventListener('input', updateTransparencyOutput);
+        opacityInput.addEventListener('change', updateTransparencyOutput);
+      }
+      updateTransparencyOutput();
+    });
+
+    document.querySelectorAll('[data-sav-page-multiselect]').forEach(function (root) {
+      var trigger = root.querySelector('[data-sav-page-select-trigger]');
+      var popover = root.querySelector('[data-sav-page-select-popover]');
+      var summary = root.querySelector('[data-sav-page-select-summary]');
+      var search = root.querySelector('[data-sav-page-search]');
+      var selectAll = root.querySelector('[data-sav-page-select-all]');
+      var options = Array.prototype.slice.call(root.querySelectorAll('[data-sav-page-option]'));
+      var selectedHost = root.querySelector('[data-sav-page-selected]');
+      if (!trigger || !popover) return;
+
+      function checks() { return options.map(function (option) { return option.querySelector('input[type="checkbox"]'); }).filter(Boolean); }
+      function update() {
+        var all = checks();
+        var selected = all.filter(function (input) { return input.checked; });
+        if (selectedHost) {
+          selectedHost.textContent = '';
+          selected.forEach(function (input) {
+            var label = input.closest('[data-sav-page-option]').querySelector('strong');
+            var title = label ? label.textContent : input.value;
+            var chip = document.createElement('span');
+            chip.className = 'sav-role-chip'; chip.setAttribute('data-sav-page-chip', input.value);
+            var text = document.createElement('span'); text.textContent = title;
+            var remove = document.createElement('button'); remove.type = 'button';
+            remove.setAttribute('data-sav-page-remove', input.value);
+            remove.setAttribute('aria-label', (root.getAttribute('data-sav-page-chips-label') || 'Remove page') + ': ' + title);
+            remove.innerHTML = '<span class="dashicons dashicons-no-alt" aria-hidden="true"></span>';
+            chip.appendChild(text); chip.appendChild(remove); selectedHost.appendChild(chip);
+          });
+        }
+        if (summary) summary.textContent = selected.length ? (selected.length + (selected.length === 1 ? ' page selected' : ' pages selected')) : 'Select pages';
+        if (selectAll) {
+          selectAll.checked = all.length > 0 && selected.length === all.length;
+          selectAll.indeterminate = selected.length > 0 && selected.length < all.length;
+        }
+      }
+      function close() { popover.hidden = true; trigger.setAttribute('aria-expanded','false'); }
+      function open() { popover.hidden = false; trigger.setAttribute('aria-expanded','true'); if (search) window.setTimeout(function(){search.focus();},0); }
+      trigger.addEventListener('click', function () { popover.hidden ? open() : close(); });
+      if (search) search.addEventListener('input', function () {
+        var needle = String(search.value || '').toLowerCase().trim();
+        options.forEach(function (option) { option.hidden = !!needle && String(option.getAttribute('data-search') || '').indexOf(needle) === -1; });
+      });
+      if (selectAll) selectAll.addEventListener('change', function () { checks().forEach(function (input) { input.checked = selectAll.checked; }); update(); });
+      root.addEventListener('change', function (event) { if (event.target.matches('input[type="checkbox"]')) update(); });
+      if (selectedHost) selectedHost.addEventListener('click', function (event) {
+        var remove = event.target.closest('[data-sav-page-remove]');
+        if (!remove) return;
+        var input = checks().find(function (item) { return item.value === remove.getAttribute('data-sav-page-remove'); });
+        if (!input) return;
+        input.checked = false;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        var nextRemove = selectedHost.querySelector('[data-sav-page-remove]');
+        (nextRemove || trigger).focus();
+      });
+      document.addEventListener('pointerdown', function (event) { if (!popover.hidden && !root.contains(event.target)) close(); });
+      document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !popover.hidden) close(); });
+      update();
+    });
+
+    function savMethodEnabled(toggle) {
+      return !!(toggle && toggle.checked && !toggle.disabled && !savToggleIsProLocked(toggle));
+    }
+
+    function savNormalizeDefaultSigninMethod() {
+      if (!primaryAuthentication) return 'password';
+
+      var enabled = {
+        password: !!(signinPasswordEnabled && signinPasswordEnabled.checked),
+        email_code: savMethodEnabled(signinEmailCodeEnabled),
+        magic_link: savMethodEnabled(signinMagicLinkEnabled),
+        sms_code: savMethodEnabled(signinSmsEnabled)
+      };
+
+      if (!enabled.password && !enabled.email_code && !enabled.magic_link && !enabled.sms_code) {
+        if (signinPasswordEnabled) {
+          signinPasswordEnabled.checked = true;
+          enabled.password = true;
+        }
+      }
+
+      Array.prototype.forEach.call(primaryAuthentication.options || [], function (option) {
+        option.hidden = false;
+        option.disabled = !enabled[option.value];
+      });
+
+      var current = primaryAuthentication.value || '';
+      if (!enabled[current]) {
+        current = ['password', 'email_code', 'magic_link', 'sms_code'].filter(function (method) { return enabled[method]; })[0] || 'password';
+      }
+      primaryAuthentication.value = current;
+      primaryAuthentication.disabled = false;
+      return current;
+    }
+    function savApplyPasswordlessState() {
+      if (!passwordlessToggle || !passwordlessMethod) return;
+      var passwordless = savPasswordlessActive();
+      var defaultMethod = primaryAuthentication ? (primaryAuthentication.value || 'password') : 'password';
+
+      passwordlessToggle.checked = passwordless;
+      passwordlessMethod.value = passwordless
+        ? (defaultMethod === 'sms_code' ? 'sms' : (defaultMethod === 'magic_link' ? 'link' : 'code'))
+        : '';
+
+      if (passwordlessOptions) passwordlessOptions.hidden = !passwordless;
+      passwordlessMethod.required = passwordless;
+      document.querySelectorAll('[data-sav-passwordless-button-setting]').forEach(function (setting) {
+        setting.hidden = !passwordless;
+      });
+
+      document.querySelectorAll('[data-sav-password-option]').forEach(function (item) {
+        item.classList.toggle('sav-password-option-disabled', passwordless);
+        if (passwordless) item.setAttribute('aria-hidden', 'true');
+        else item.removeAttribute('aria-hidden');
+      });
+
+      if (passwordless) {
+        var activePasswordOption = document.querySelector('[data-sav-password-option].active,[data-sav-password-option][aria-selected="true"]');
+        if (activePasswordOption) {
+          var fallback = document.querySelector('[data-email-section-tab="canvas"], [data-preview-nav="profile"]');
+          if (fallback) fallback.click();
+        }
+      }
+    }
+
+    function savApplyRegistrationFieldDefaults(method) {
+      var values = {
+        reg_show_email: method !== 'sms_code',
+        reg_show_password: method === 'password',
+        reg_show_username: false,
+        reg_show_first_name: false,
+        reg_show_last_name: false,
+        reg_show_phone: method === 'sms_code',
+        reg_show_password_confirm: false,
+        reg_required_icon_first_name: false,
+        reg_required_icon_last_name: false,
+        reg_required_icon_phone: method === 'sms_code'
+      };
+      Object.keys(values).forEach(function (key) {
+        var control = document.querySelector('[name="sav[' + key + ']"]');
+        if (control) control.checked = !!values[key];
+      });
+
+    }
+
+    function savSyncSimpleAuthentication() {
+      if (!primaryAuthentication) return;
+
+      var selectedRegistrationMethod = registrationMethod ? (registrationMethod.value || 'password') : 'password';
+      var passwordRegistration = selectedRegistrationMethod === 'password';
+      var passwordlessRegistration = selectedRegistrationMethod === 'passwordless';
+      var phoneRegistration = selectedRegistrationMethod === 'sms_code';
+
+      if (registrationVerificationMethod) {
+        if (phoneRegistration) {
+          registrationVerificationMethod.value = 'sms_otp';
+        } else if (passwordlessRegistration) {
+          if (registrationVerificationMethod.value !== 'email_otp' && registrationVerificationMethod.value !== 'magic_link') {
+            registrationVerificationMethod.value = registrationVerificationLastValid === 'magic_link' ? 'magic_link' : 'email_otp';
+          }
+        } else if (registrationVerificationMethod.value !== 'none' && registrationVerificationMethod.value !== 'email_otp' && registrationVerificationMethod.value !== 'magic_link') {
+          registrationVerificationMethod.value = 'none';
+        }
+      }
+      var registrationVerification = registrationVerificationMethod ? (registrationVerificationMethod.value || (passwordRegistration ? 'none' : 'email_otp')) : (passwordRegistration ? 'none' : 'email_otp');
+      var defaultMethod = savNormalizeDefaultSigninMethod();
+      var passwordEnabled = !!(signinPasswordEnabled && signinPasswordEnabled.checked);
+      var emailCodeEnabled = savMethodEnabled(signinEmailCodeEnabled);
+      var magicLinkEnabled = savMethodEnabled(signinMagicLinkEnabled);
+      var passwordless = !passwordEnabled;
+
+      var smsMessageNeeded = phoneRegistration || !!(twoFactorSmsToggle && twoFactorSmsToggle.checked);
+      if (emailOtpSettings) emailOtpSettings.hidden = false;
+      if (registrationSmsMessage) registrationSmsMessage.hidden = !smsMessageNeeded;
+      if (codeDeliverySettings) codeDeliverySettings.hidden = false;
+      if (registrationPasswordPolicy) registrationPasswordPolicy.hidden = !passwordRegistration;
+      if (passwordCodeSettings) passwordCodeSettings.hidden = false;
+
+      document.querySelectorAll('[data-sav-registration-password-option]').forEach(function (item) {
+        item.classList.toggle('sav-password-option-disabled', !passwordRegistration);
+        if (!passwordRegistration) item.setAttribute('aria-hidden', 'true');
+        else item.removeAttribute('aria-hidden');
+      });
+      document.querySelectorAll('[data-sav-registration-passwordless-button-setting]').forEach(function (setting) {
+        setting.hidden = passwordRegistration;
+      });
+
+      if (passwordlessToggle) passwordlessToggle.checked = passwordless;
+      if (passwordlessMethod) {
+        passwordlessMethod.value = passwordless
+          ? (defaultMethod === 'sms_code' ? 'sms' : (defaultMethod === 'magic_link' ? 'link' : 'code'))
+          : '';
+      }
+
+      var legacyPrimary = document.querySelector('input[type="hidden"][name="sav[primary_authentication]"]');
+      if (legacyPrimary) {
+        legacyPrimary.value = defaultMethod === 'sms_code' ? 'sms_otp' : (defaultMethod === 'email_code' ? 'email_otp' : defaultMethod);
+      }
+
+      if (codeVerification) codeVerification.checked = emailCodeEnabled;
+      if (linkVerification) linkVerification.checked = magicLinkEnabled;
+      if (regCodeVerification) regCodeVerification.checked = !phoneRegistration && registrationVerification === 'email_otp';
+      if (regLinkVerification) regLinkVerification.checked = !phoneRegistration && registrationVerification === 'magic_link';
+      if (regSmsVerification) regSmsVerification.checked = phoneRegistration;
+
+      savApplyPasswordlessState();
+      savSyncAllVerificationEmails();
+      savSyncPasswordRules('reg');
+      savSyncPasswordRules('login');
+      savSyncAuthenticationLocks();
+      savRefreshAuthenticationSelects();
+      refreshAuthPageStatus();
+
+      document.dispatchEvent(new CustomEvent('sav:password-rules-updated', { detail: { prefix: 'reg' } }));
+      document.dispatchEvent(new CustomEvent('sav:password-rules-updated', { detail: { prefix: 'login' } }));
+    }
+    [signinPasswordEnabled, signinEmailCodeEnabled, signinMagicLinkEnabled, signinSmsEnabled].forEach(function (toggle) {
+      if (!toggle) return;
+      toggle.addEventListener('change', function () {
+        if (toggle === signinPasswordEnabled && signinPasswordEnabled.checked) {
+          savForcePasswordFieldsOn('login');
+        }
+        savSyncSimpleAuthentication();
+      });
+    });
+
+    if (signinSmsEnabled) signinSmsEnabled.addEventListener('change', function () {
+      var row = signinSmsEnabled.closest('.sav-toggle-row');
+      if (!signinSmsEnabled.checked || !row || !row.classList.contains('sav-sms-needs-configuration')) return;
+      signinSmsEnabled.checked = false;
+      savSyncSimpleAuthentication();
+      savShowSmsConfigurationMessage('signin_sms');
+    });
+
+    if (primaryAuthentication) primaryAuthentication.addEventListener('change', savSyncSimpleAuthentication);
+    if (registrationMethod) registrationMethod.addEventListener('change', function () {
+      var nextMethod = registrationMethod.value || 'password';
+
+      if (registrationVerificationMethod) {
+        if (nextMethod === 'sms_code') {
+          registrationVerificationMethod.value = 'sms_otp';
+        } else if (nextMethod === 'password') {
+          registrationVerificationMethod.value = 'none';
+        } else {
+          var preferredVerification = registrationVerificationLastValid === 'magic_link' ? 'magic_link' : 'email_otp';
+          registrationVerificationMethod.value = preferredVerification;
+        }
+      }
+      if (primaryAuthentication) {
+        if (nextMethod === 'password') primaryAuthentication.value = 'password';
+        else if (nextMethod === 'sms_code') primaryAuthentication.value = 'sms_code';
+      }
+
+      savApplyRegistrationFieldDefaults(nextMethod);
+      registrationMethodLastValue = nextMethod;
+      savSyncSimpleAuthentication();
+    });
+    if (registrationVerificationMethod) registrationVerificationMethod.addEventListener('change', function () {
+      var selectedOption = registrationVerificationMethod.options[registrationVerificationMethod.selectedIndex];
+      if (registrationVerificationMethod.value === 'sms_otp' && selectedOption && selectedOption.hasAttribute('data-sav-sms-needs-configuration')) {
+        registrationVerificationMethod.value = registrationVerificationLastValid;
+        savSyncSimpleAuthentication();
+        savShowSmsConfigurationMessage('registration_verification');
+        return;
+      }
+      if (registrationVerificationMethod.value === 'email_otp' || registrationVerificationMethod.value === 'magic_link') {
+        registrationVerificationLastValid = registrationVerificationMethod.value;
+      }
+      savSyncSimpleAuthentication();
+    });
+
+    // Strong-authentication controls stay compact until the main 2FA switch is on.
+    var twoFactorToggle = document.querySelector('[name="sav[two_factor_enabled]"], [data-sav-pro-preview-setting="two_factor_enabled"]');
+    var twoFactorPreviewOnly = !!(twoFactorToggle && (twoFactorToggle.hasAttribute('data-sav-pro-preview-setting') || twoFactorToggle.closest('.sav-free-two-factor-toggle')));
+    var twoFactorOptions = document.querySelector('[data-sav-two-factor-options]');
+    function savSyncTwoFactorOptions() {
+      if (!twoFactorOptions) return;
+      twoFactorOptions.hidden = !(twoFactorToggle && twoFactorToggle.checked);
+    }
+    var twoFactorMethodToggles = Array.prototype.slice.call(document.querySelectorAll('[name="sav[two_factor_totp_enabled]"], [name="sav[two_factor_passkey_enabled]"], [name="sav[two_factor_sms_enabled]"], [name="sav[two_factor_email_enabled]"]'));
+    var twoFactorRoleToggles = Array.prototype.slice.call(document.querySelectorAll('[name="sav[two_factor_required_roles][]"]'));
+    var twoFactorRoleGrid = document.querySelector('[data-sav-two-factor-role-grid]');
+    var twoFactorSmsToggle = document.querySelector('[name="sav[two_factor_sms_enabled]"]');
+    var twoFactorEmailToggle = document.querySelector('[name="sav[two_factor_email_enabled]"]');
+    function savHasTwoFactorMethod() {
+      return twoFactorMethodToggles.some(function (toggle) { return toggle.checked; });
+    }
+    function savClearTwoFactorValidation() {
+      if (twoFactorOptions) twoFactorOptions.classList.remove('has-method-error');
+      if (twoFactorRoleGrid) {
+        twoFactorRoleGrid.classList.remove('has-error');
+        twoFactorRoleGrid.removeAttribute('aria-invalid');
+      }
+    }
+    function savHasTwoFactorRole() {
+      return twoFactorRoleToggles.some(function (toggle) { return toggle.checked; });
+    }
+    function savSyncTwoFactorRequirementState() {
+      if (!twoFactorRoleGrid) return;
+      // Validation appears when Save is attempted, not simply because the
+      // administrator has just switched 2FA on and is still choosing a role.
+      if (!twoFactorToggle || !twoFactorToggle.checked || savHasTwoFactorRole()) {
+        twoFactorRoleGrid.classList.remove('has-error');
+        twoFactorRoleGrid.removeAttribute('aria-invalid');
+      }
+    }
+    function savValidateTwoFactorPolicy(showMessage) {
+      savClearTwoFactorValidation();
+      if (twoFactorPreviewOnly) return true;
+      if (!twoFactorToggle || !twoFactorToggle.checked) return true;
+      var hasMethod = savHasTwoFactorMethod();
+      var hasRole = savHasTwoFactorRole();
+      if (!hasMethod && twoFactorOptions) twoFactorOptions.classList.add('has-method-error');
+      if (!hasRole && twoFactorRoleGrid) {
+        twoFactorRoleGrid.classList.add('has-error');
+        twoFactorRoleGrid.setAttribute('aria-invalid', 'true');
+      }
+      if (!hasMethod || !hasRole) {
+        if (showMessage) {
+          activateGeneralSection('authentication');
+          activate('general', true);
+          savShowPasswordRuleMessage('', 'Select at least one 2FA method and at least one user role before saving.');
+          window.setTimeout(function () {
+            var target = !hasMethod ? twoFactorOptions : twoFactorRoleGrid;
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
+        return false;
+      }
+      return true;
+    }
+    if (twoFactorToggle) twoFactorToggle.addEventListener('change', function () {
+      savClearTwoFactorValidation();
+      // Turning the master switch off must always be saveable and should not
+      // destroy the administrator's selected methods, roles, or grace period.
+      savSyncTwoFactorOptions();
+      savSyncTwoFactorRequirementState();
+      savSyncSimpleAuthentication();
+    });
+    twoFactorMethodToggles.forEach(function (toggle) {
+      toggle.addEventListener('change', function () {
+        savClearTwoFactorValidation();
+        savSyncTwoFactorRequirementState();
+        if (toggle === twoFactorSmsToggle) savSyncSimpleAuthentication();
+      });
+    });
+    twoFactorRoleToggles.forEach(function (toggle) {
+      toggle.addEventListener('change', function () {
+        savClearTwoFactorValidation();
+        savSyncTwoFactorRequirementState();
+      });
+    });
+    if (twoFactorSmsToggle) twoFactorSmsToggle.addEventListener('change', function () {
+      var row = twoFactorSmsToggle.closest('.sav-toggle-row');
+      if (!twoFactorSmsToggle.checked || !row || !row.classList.contains('sav-sms-needs-configuration')) return;
+      twoFactorSmsToggle.checked = false;
+      savSyncSimpleAuthentication();
+      savShowSmsConfigurationMessage();
+    });
+    savSyncTwoFactorOptions();
+    savSyncTwoFactorRequirementState();
+
+    function savOpenSmsSettings() {
+      activateGeneralSection('sms');
+      activate('general', true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function savShowSmsConfigurationMessage(context) {
+      var message = context === 'registration_method'
+        ? 'Configure and save SMS settings in General → SMS before selecting SMS code as the Registration method.'
+        : (context === 'registration_verification'
+          ? 'Configure and save SMS settings in General → SMS before selecting SMS code for Registration verification.'
+          : (context === 'signin_sms'
+            ? 'Connect Twilio in General → SMS before enabling SMS code as a sign-in method.'
+            : 'Connect Twilio in General → SMS before enabling SMS as a two-factor method.'));
+      savShowPasswordRuleMessage('', message);
+      var toast = document.querySelector('[data-sav-password-rule-toast]');
+      if (!toast || toast.querySelector('[data-sav-open-sms-settings]')) return;
+      var spacer = document.createTextNode(' ');
+      var link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'sav-admin-rule-link';
+      link.setAttribute('data-sav-open-sms-settings', '');
+      link.textContent = 'Open SMS settings';
+      link.addEventListener('click', function () {
+        savHidePasswordRuleMessage();
+        savOpenSmsSettings();
+      });
+      toast.appendChild(spacer);
+      toast.appendChild(link);
+    }
+    var twoFactorGraceToggle = document.querySelector('[data-sav-two-factor-grace-enabled]');
+    var twoFactorGraceDays = document.querySelector('[data-sav-two-factor-grace-select]');
+    function savSyncTwoFactorGrace() {
+      if (!twoFactorGraceDays || !twoFactorGraceToggle) return;
+      twoFactorGraceToggle.disabled = parseInt(twoFactorGraceDays.value, 10) < 1;
+    }
+    if (twoFactorGraceDays) twoFactorGraceDays.addEventListener('change', savSyncTwoFactorGrace);
+    savSyncTwoFactorGrace();
+    ['reg', 'login'].forEach(function (prefix) {
+      var password = document.querySelector('[name="sav[' + prefix + '_show_password]"]');
+      if (!password) return;
+      password.addEventListener('change', function () {
+        if (!password.checked && !savHasVerification(prefix)) {
+          password.checked = true;
+          savShowPasswordRuleMessage(prefix);
+          savSyncPasswordRules(prefix);
+          document.dispatchEvent(new CustomEvent('sav:password-rules-updated', { detail: { prefix: prefix } }));
+          return;
+        }
+        savSyncPasswordRules(prefix);
+      });
+    });
+
+    function savSyncAllPasswordRules() {
+      savSyncPasswordRules('reg');
+      savSyncPasswordRules('login');
+    }
+
+    function savHandleVerificationPairChange(primaryToggle, primarySetting, otherToggle, otherSetting, prefix) {
+      if (primaryToggle && primaryToggle.checked && otherToggle && otherToggle.checked) {
+        // Switching methods must fully turn the previous method OFF. Setting
+        // checkbox.checked programmatically does not fire a change event, so we
+        // explicitly resync both dependent email-delivery states below.
+        otherToggle.checked = false;
+      }
+      savSyncVerificationEmail(primarySetting);
+      savSyncVerificationEmail(otherSetting);
+      savSyncPasswordRules(prefix);
+    }
+
+    if (codeVerification && linkVerification) {
+      codeVerification.addEventListener('change', function () {
+        savHandleVerificationPairChange(
+          codeVerification,
+          'login_verification',
+          linkVerification,
+          'login_verification_link',
+          'login'
+        );
+      });
+      linkVerification.addEventListener('change', function () {
+        savHandleVerificationPairChange(
+          linkVerification,
+          'login_verification_link',
+          codeVerification,
+          'login_verification',
+          'login'
+        );
+      });
+    }
+
+    if (regCodeVerification && regLinkVerification) {
+      regCodeVerification.addEventListener('change', function () {
+        savHandleVerificationPairChange(
+          regCodeVerification,
+          'registration_verification',
+          regLinkVerification,
+          'registration_verification_link',
+          'reg'
+        );
+      });
+      regLinkVerification.addEventListener('change', function () {
+        savHandleVerificationPairChange(
+          regLinkVerification,
+          'registration_verification_link',
+          regCodeVerification,
+          'registration_verification',
+          'reg'
+        );
+      });
+    }
+
+    var captchaProvider = document.querySelector('[name="sav[captcha_provider]"]');
+    function refreshCaptchaSettings() {
+      if (!captchaProvider) return;
+      document.querySelectorAll('[data-sav-captcha-settings]').forEach(function (panel) {
+        var providers = (panel.getAttribute('data-sav-captcha-settings') || '').split(',');
+        panel.hidden = providers.indexOf(captchaProvider.value) === -1;
+      });
+      var providerVisual = document.querySelector('[data-sav-provider-select]');
+      if (providerVisual) providerVisual.setAttribute('data-provider', captchaProvider.value || 'none');
+    }
+    if (captchaProvider) captchaProvider.addEventListener('change', refreshCaptchaSettings);
+    refreshCaptchaSettings();
+
+    var captchaTestPanel = document.querySelector('[data-sav-captcha-test-panel]');
+    var captchaTestButton = document.querySelector('[data-sav-captcha-test]');
+    var captchaTestStatus = document.querySelector('[data-sav-captcha-test-status]');
+    var captchaTestWidget = document.querySelector('[data-sav-captcha-test-widget]');
+    var captchaTestWidgetId = null;
+
+    function savCaptchaField(name) {
+      var field = document.querySelector('[name="sav[' + name + ']"]');
+      return field ? String(field.value || '').trim() : '';
+    }
+
+    function savSetCaptchaTestStatus(type, message) {
+      if (!captchaTestStatus) return;
+      captchaTestStatus.className = 'sav-captcha-test-status' + (type ? ' is-' + type : '');
+      captchaTestStatus.textContent = message || '';
+      captchaTestStatus.hidden = !message;
+    }
+
+    function savSetCaptchaTesting(testing) {
+      if (!captchaTestButton) return;
+      captchaTestButton.disabled = !!testing;
+      captchaTestButton.classList.toggle('is-loading', !!testing);
+      var label = captchaTestButton.querySelector('[data-sav-captcha-test-label]');
+      if (label) {
+        label.textContent = testing
+          ? ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaTestingLabel) || 'Testing…')
+          : ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaTestLabel) || 'Test connection');
+      }
+    }
+
+    function savLoadCaptchaScript(id, src, readyTest) {
+      return new Promise(function (resolve, reject) {
+        if (readyTest && readyTest()) {
+          resolve();
+          return;
+        }
+        var existing = document.getElementById(id);
+        if (existing) {
+          var started = Date.now();
+          var timer = window.setInterval(function () {
+            if (readyTest && readyTest()) {
+              window.clearInterval(timer);
+              resolve();
+            } else if (Date.now() - started > 12000) {
+              window.clearInterval(timer);
+              reject(new Error((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaLoadError) || 'Provider script could not be loaded.'));
+            }
+          }, 100);
+          return;
+        }
+        var script = document.createElement('script');
+        script.id = id;
+        script.src = src;
+        script.async = true;
+        script.defer = true;
+        script.onload = function () {
+          if (!readyTest || readyTest()) resolve();
+          else window.setTimeout(function () {
+            if (readyTest && readyTest()) resolve();
+            else reject(new Error((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaLoadError) || 'Provider script could not be loaded.'));
+          }, 300);
+        };
+        script.onerror = function () {
+          reject(new Error((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaLoadError) || 'Provider script could not be loaded.'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    function savVerifyCaptchaTest(provider, token) {
+      if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.captchaTestNonce) {
+        return Promise.reject(new Error('The connection-test endpoint is unavailable. Refresh this page and try again.'));
+      }
+      var secretName = provider === 'recaptcha_v3' ? 'recaptcha_secret_key' : 'turnstile_secret_key';
+      var data = new FormData();
+      data.set('action', 'hmdia_registration_test_captcha');
+      data.set('nonce', HMDIA_Registration_Admin.captchaTestNonce);
+      data.set('provider', provider);
+      data.set('secret', savCaptchaField(secretName));
+      data.set('token', token || '');
+      data.set('minimum_score', savCaptchaField('recaptcha_v3_score') || '0.5');
+
+      return fetch(HMDIA_Registration_Admin.ajaxUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: data
+      }).then(function (response) {
+        return response.json().catch(function () { return null; });
+      }).then(function (result) {
+        if (!result || !result.success) {
+          var error = new Error(result && result.data && result.data.message ? result.data.message : 'The provider connection test failed.');
+          if (result && result.data && result.data.connected) error.connected = true;
+          throw error;
+        }
+        return result.data || {};
+      });
+    }
+
+    function savFinishCaptchaTest(provider, token) {
+      return savVerifyCaptchaTest(provider, token).then(function (data) {
+        var detail = data && data.message ? data.message : ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaConnectedLabel) || 'Connected and verified.');
+        if (provider === 'recaptcha_v3' && data && typeof data.score !== 'undefined') {
+          detail += ' Score: ' + Number(data.score).toFixed(2) + '.';
+        }
+        savSetCaptchaTestStatus('success', detail);
+        savSetCaptchaTesting(false);
+        return data;
+      }).catch(function (error) {
+        savSetCaptchaTestStatus(error && error.connected ? 'warning' : 'error', error && error.message ? error.message : 'The provider connection test failed.');
+        savSetCaptchaTesting(false);
+        throw error;
+      });
+    }
+
+    function savTestRecaptcha(siteKey) {
+      if (captchaTestWidget) captchaTestWidget.hidden = true;
+      var src = 'https://www.google.com/recaptcha/api.js?render=' + encodeURIComponent(siteKey);
+      return savLoadCaptchaScript('sav-admin-recaptcha-test-script', src, function () {
+        return !!(window.grecaptcha && typeof window.grecaptcha.ready === 'function' && typeof window.grecaptcha.execute === 'function');
+      }).then(function () {
+        return new Promise(function (resolve, reject) {
+          window.grecaptcha.ready(function () {
+            window.grecaptcha.execute(siteKey, { action: 'sav_admin_test' }).then(resolve).catch(reject);
+          });
+        });
+      }).then(function (token) {
+        return savFinishCaptchaTest('recaptcha_v3', token);
+      });
+    }
+
+    function savTestTurnstile(siteKey) {
+      if (!captchaTestWidget) return Promise.reject(new Error('Turnstile test container is unavailable.'));
+      captchaTestWidget.hidden = false;
+      captchaTestWidget.innerHTML = '';
+      return savLoadCaptchaScript('sav-admin-turnstile-test-script', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', function () {
+        return !!(window.turnstile && typeof window.turnstile.render === 'function');
+      }).then(function () {
+        return new Promise(function (resolve, reject) {
+          try {
+            if (captchaTestWidgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+              try { window.turnstile.remove(captchaTestWidgetId); } catch (e) {}
+              captchaTestWidgetId = null;
+            }
+            captchaTestWidget.innerHTML = '';
+            captchaTestWidgetId = window.turnstile.render(captchaTestWidget, {
+              sitekey: siteKey,
+              action: 'sav_admin_test',
+              theme: 'auto',
+              callback: function (token) { resolve(token); },
+              'error-callback': function (code) {
+                reject(new Error('Cloudflare Turnstile could not complete the browser test' + (code ? ' (error ' + code + ')' : '') + '. Check the site key and authorized hostname.'));
+                return true;
+              },
+              'expired-callback': function () {
+                reject(new Error('The Turnstile test expired. Click Test connection and try again.'));
+              }
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }).then(function (token) {
+        return savFinishCaptchaTest('turnstile', token);
+      });
+    }
+
+    function savRefreshCaptchaTestPanel() {
+      if (!captchaTestPanel || !captchaProvider) return;
+      var active = captchaProvider.value === 'recaptcha_v3' || captchaProvider.value === 'turnstile';
+      captchaTestPanel.hidden = !active;
+      if (!active) {
+        savSetCaptchaTestStatus('', '');
+        if (captchaTestWidget) captchaTestWidget.hidden = true;
+      }
+    }
+
+    if (captchaProvider) {
+      captchaProvider.addEventListener('change', function () {
+        savRefreshCaptchaTestPanel();
+        savSetCaptchaTestStatus('', '');
+        if (captchaTestWidget) {
+          captchaTestWidget.hidden = true;
+          captchaTestWidget.innerHTML = '';
+        }
+      });
+    }
+    savRefreshCaptchaTestPanel();
+
+    if (captchaTestButton) {
+      captchaTestButton.addEventListener('click', function () {
+        var provider = captchaProvider ? captchaProvider.value : 'none';
+        var siteKey = provider === 'recaptcha_v3' ? savCaptchaField('recaptcha_site_key') : savCaptchaField('turnstile_site_key');
+        var secretKey = provider === 'recaptcha_v3' ? savCaptchaField('recaptcha_secret_key') : savCaptchaField('turnstile_secret_key');
+        if (!siteKey || !secretKey) {
+          savSetCaptchaTestStatus('error', (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.captchaMissingKeys) || 'Enter both the site key and secret key before testing.');
+          return;
+        }
+        savSetCaptchaTestStatus('progress', provider === 'recaptcha_v3' ? 'Requesting a Google reCAPTCHA test token…' : 'Complete the Turnstile check below to verify the connection.');
+        savSetCaptchaTesting(true);
+
+        var test = provider === 'recaptcha_v3' ? savTestRecaptcha(siteKey) : savTestTurnstile(siteKey);
+        test.catch(function (error) {
+          if (captchaTestStatus && captchaTestStatus.classList.contains('is-progress')) {
+            savSetCaptchaTestStatus('error', error && error.message ? error.message : 'The provider connection test failed.');
+          }
+          savSetCaptchaTesting(false);
+        });
+      });
+    }
+
+    var smsTestButton = document.querySelector('[data-sav-sms-test]');
+    var smsTestStatus = document.querySelector('[data-sav-sms-test-status]');
+    function savSetSmsTestStatus(type, message) {
+      if (!smsTestStatus) return;
+      smsTestStatus.hidden = !message;
+      smsTestStatus.className = 'sav-captcha-test-status sav-sms-test-status' + (type ? ' is-' + type : '');
+      smsTestStatus.textContent = message || '';
+    }
+    function savSetSmsTesting(testing) {
+      if (!smsTestButton) return;
+      smsTestButton.disabled = !!testing;
+      smsTestButton.classList.toggle('is-loading', !!testing);
+      var label = smsTestButton.querySelector('[data-sav-sms-test-label]');
+      if (label) label.textContent = testing
+        ? ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.smsTestingLabel) || 'Testing…')
+        : ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.smsTestLabel) || 'Test connection');
+    }
+    if (smsTestButton) {
+      smsTestButton.addEventListener('click', function () {
+        var sidInput = document.querySelector('[name="sav[twilio_account_sid]"]');
+        var tokenInput = document.querySelector('[name="sav[twilio_auth_token]"]');
+        var fromInput = document.querySelector('[name="sav[twilio_from_number]"]');
+        var sid = sidInput ? String(sidInput.value || '').trim() : '';
+        var token = tokenInput ? String(tokenInput.value || '').trim() : '';
+        var hasSavedToken = !!(tokenInput && tokenInput.getAttribute('placeholder'));
+        var from = fromInput ? String(fromInput.value || '').trim() : '';
+        if (!sid || (!token && !hasSavedToken) || !from) {
+          savSetSmsTestStatus('error', (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.smsMissingFields) || 'Enter the Account SID, Auth Token, and From sender before testing.');
+          return;
+        }
+        if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.smsTestNonce) {
+          savSetSmsTestStatus('error', 'The SMS connection test is unavailable. Reload the page and try again.');
+          return;
+        }
+        savSetSmsTesting(true);
+        savSetSmsTestStatus('progress', 'Connecting to Twilio…');
+        var body = new FormData();
+        body.set('action', 'hmdia_registration_test_sms');
+        body.set('nonce', HMDIA_Registration_Admin.smsTestNonce);
+        body.set('account_sid', sid);
+        body.set('auth_token', token);
+        body.set('from', from);
+        fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+          .then(function (response) { return response.json(); })
+          .then(function (payload) {
+            if (!payload || !payload.success) throw new Error(payload && payload.data && payload.data.message ? payload.data.message : 'Twilio connection test failed.');
+            savSetSmsTestStatus('success', payload.data && payload.data.message ? payload.data.message : ((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.smsConnectedLabel) || 'Twilio connection verified.'));
+          })
+          .catch(function (error) { savSetSmsTestStatus('error', error && error.message ? error.message : 'Twilio connection test failed.'); })
+          .then(function () { savSetSmsTesting(false); });
+      });
+    }
+
+    var formDesignerTabs = document.querySelectorAll('[data-form-designer-tab]');
+    var formDesignerPanels = document.querySelectorAll('[data-form-designer-panel]');
+    var formAccordionGroups = document.querySelectorAll('[data-sav-form-accordion-group]');
+    function activateFormDesigner(name) {
+      if (!document.querySelector('[data-form-designer-panel="' + name + '"]')) name = 'reg';
+      var formsWorkbench = document.querySelector('[data-sav-forms-workbench]');
+      if (formsWorkbench) formsWorkbench.setAttribute('data-active-form', name);
+      var activatedPanel = null;
+      formDesignerTabs.forEach(function (btn) {
+        var active = btn.getAttribute('data-form-designer-tab') === name;
+        btn.classList.toggle('active', active);
+        btn.removeAttribute('aria-selected');
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+      formAccordionGroups.forEach(function (group) {
+        var activeGroup = group.getAttribute('data-sav-form-accordion-group') === name;
+        group.hidden = !activeGroup;
+      });
+      formDesignerPanels.forEach(function (panel) {
+        var active = panel.getAttribute('data-form-designer-panel') === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+        if (active) activatedPanel = panel;
+      });
+      if (activatedPanel) {
+        window.requestAnimationFrame(function () {
+          activatedPanel.dispatchEvent(new Event('savFormDesignerActivated'));
+        });
+      }
+      try { window.sessionStorage.setItem('savFormDesignerForm', name); } catch (e) {}
+    }
+    formDesignerTabs.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activateFormDesigner(btn.getAttribute('data-form-designer-tab'));
+      });
+    });
+    var initialDesigner = initialFormDesignerSource || 'reg';
+    if (!initialFormDesignerSource) {
+      try { initialDesigner = window.sessionStorage.getItem('savFormDesignerForm') || 'reg'; } catch (e) {}
+    }
+    activateFormDesigner(initialDesigner);
+
+    document.querySelectorAll('.sav-form-designer').forEach(function (box) {
+      var prefix = box.dataset.prefix;
+      function input(name) { return box.querySelector('[name="sav[' + prefix + '_' + name + ']"]'); }
+      var passwordToggle = input('show_password');
+      var confirmToggle = input('show_password_confirm');
+      var widthInput = input('max_width');
+      var unitSelect = input('max_width_unit');
+      var preview = box.querySelector('[data-sav-form-preview]');
+      var previewFrame = box.querySelector('[data-sav-form-preview-frame]');
+      var previewLoading = box.querySelector('[data-sav-form-preview-loading]');
+      var previewStage = box.querySelector('.sav-form-preview-stage');
+      var previewDeviceButtons = box.querySelectorAll('[data-sav-preview-device]');
+      var workspaceViewButtons = box.querySelectorAll('[data-sav-form-workspace-view]');
+      var settingsContent = box.querySelector('.sav-form-settings-content');
+      var settingsPaneTitle = box.querySelector('[data-sav-form-settings-title]');
+      var previewNaturalHeight = 640;
+      var previewZoomMode = '90';
+      var previewRequestTimer = null;
+      var previewRequestController = null;
+      var previewRequestVersion = 0;
+
+      function savPreviewSettingNameAllowed(name) {
+        if (!name || name.indexOf('sav[') !== 0) return false;
+        if (name.indexOf('sav[' + prefix + '_') === 0) return true;
+        return [
+          'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+          'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
+          'sav[passwordless_enabled]', 'sav[passwordless_method]',
+          'sav[registration_verification]', 'sav[registration_verification_link]',
+          'sav[login_verification]', 'sav[login_verification_link]',
+          'sav[two_factor_enabled]', 'sav[two_factor_sms_enabled]',
+          'sav[captcha_provider]', 'sav[captcha_registration]', 'sav[captcha_login]',
+          'sav[recaptcha_site_key]', 'sav[turnstile_site_key]', 'sav[reg_required_icon_color]'
+        ].indexOf(name) !== -1;
+      }
+
+      function savCollectFormPreviewSettings() {
+        var settingsForm = box.closest('form') || document.querySelector('form[action*="hmdia_registration_save_settings"]');
+        var params = new URLSearchParams();
+        if (!settingsForm) return params.toString();
+        settingsForm.querySelectorAll('[name]').forEach(function (control) {
+          var name = control.getAttribute('name') || '';
+          if (!savPreviewSettingNameAllowed(name) || control.disabled) return;
+          var tag = (control.tagName || '').toLowerCase();
+          var type = (control.getAttribute('type') || '').toLowerCase();
+          if (type === 'checkbox') {
+            params.append(name, control.checked ? (control.value || '1') : '0');
+            return;
+          }
+          if (type === 'radio') {
+            if (control.checked) params.append(name, control.value || '');
+            return;
+          }
+          if (tag === 'select' && control.multiple) {
+            Array.prototype.forEach.call(control.options || [], function (option) {
+              if (option.selected) params.append(name, option.value);
+            });
+            return;
+          }
+          params.append(name, control.value == null ? '' : control.value);
+        });
+        return params.toString();
+      }
+
+      function savLoadRealFormPreview(requestVersion) {
+        if (!previewFrame || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.formPreviewNonce) return;
+        if (typeof requestVersion !== 'number') requestVersion = ++previewRequestVersion;
+        if (previewRequestController && typeof previewRequestController.abort === 'function') previewRequestController.abort();
+        previewRequestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (previewLoading) { previewLoading.hidden = false; previewLoading.textContent = 'Loading preview…'; }
+        var body = new URLSearchParams();
+        body.set('action', 'hmdia_registration_form_preview');
+        body.set('nonce', HMDIA_Registration_Admin.formPreviewNonce);
+        body.set('prefix', prefix);
+        body.set('settings', savCollectFormPreviewSettings());
+        fetch(HMDIA_Registration_Admin.ajaxUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: body.toString(),
+          signal: previewRequestController ? previewRequestController.signal : undefined
+        }).then(function (response) { return response.json(); }).then(function (payload) {
+          if (requestVersion !== previewRequestVersion) return;
+          if (!payload || !payload.success || !payload.data || !payload.data.html) throw new Error('Preview unavailable');
+          previewFrame.srcdoc = savDesignInjectPreviewHtml(payload.data.html, prefix === 'reg' ? 'registration' : 'login', prefix);
+        }).catch(function (error) {
+          if (requestVersion !== previewRequestVersion) return;
+          if (error && error.name === 'AbortError') return;
+          if (previewLoading) { previewLoading.hidden = false; previewLoading.textContent = 'Preview could not be loaded.'; }
+        });
+      }
+
+      function savScheduleRealFormPreview(delay) {
+        if (!previewFrame) return;
+        var requestVersion = ++previewRequestVersion;
+        if (previewRequestTimer) window.clearTimeout(previewRequestTimer);
+        if (previewRequestController && typeof previewRequestController.abort === 'function') {
+          previewRequestController.abort();
+          previewRequestController = null;
+        }
+        previewRequestTimer = window.setTimeout(function () {
+          previewRequestTimer = null;
+          savLoadRealFormPreview(requestVersion);
+        }, typeof delay === 'number' ? delay : 120);
+      }
+
+      function applyPreviewZoom() {
+        if (!previewFrame || !previewStage) return;
+        var scale = 0.9;
+        previewFrame.style.transformOrigin = 'top center';
+        previewFrame.style.transform = scale < 0.999 ? 'scale(' + scale.toFixed(3) + ')' : 'none';
+        previewStage.style.height = Math.ceil(previewNaturalHeight * scale) + 'px';
+        previewStage.setAttribute('data-preview-zoom', previewZoomMode);
+      }
+
+      function activatePreviewZoom() {
+        previewZoomMode = '90';
+        window.requestAnimationFrame(applyPreviewZoom);
+      }
+
+      function activateWorkspaceView(name) {
+        if (name !== 'preview') name = 'settings';
+        box.setAttribute('data-sav-workspace-view', name);
+        workspaceViewButtons.forEach(function (btn) {
+          var active = btn.getAttribute('data-sav-form-workspace-view') === name;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (name === 'preview') window.requestAnimationFrame(applyPreviewZoom);
+        try { window.sessionStorage.setItem('savFormWorkspaceView_' + prefix, name); } catch (e) {}
+      }
+
+      if (previewFrame) {
+        previewFrame.addEventListener('load', function () {
+          if (previewLoading) previewLoading.hidden = true;
+          window.requestAnimationFrame(applyPreviewZoom);
+        });
+        window.addEventListener('message', function (event) {
+          if (!previewFrame.contentWindow || event.source !== previewFrame.contentWindow || !event.data || event.data.type !== 'savFormPreviewHeight' || event.data.prefix !== prefix) return;
+          var height = Math.max(320, Math.min(3200, parseInt(event.data.height, 10) || 640));
+          previewNaturalHeight = height;
+          previewFrame.style.height = height + 'px';
+          applyPreviewZoom();
+          if (previewLoading) previewLoading.hidden = true;
+        });
+      }
+      var formSettingsTabs = box.querySelectorAll('[data-form-settings-tab]');
+      var formSettingsPanels = box.querySelectorAll('[data-form-settings-panel]');
+
+      if (previewFrame) {
+        document.addEventListener('input', function (event) {
+          var target = event.target;
+          if (!target || !savPreviewSettingNameAllowed(target.getAttribute ? target.getAttribute('name') : '')) return;
+          savScheduleRealFormPreview();
+        });
+        document.addEventListener('change', function (event) {
+          var target = event.target;
+          if (!target || !savPreviewSettingNameAllowed(target.getAttribute ? target.getAttribute('name') : '')) return;
+          savScheduleRealFormPreview();
+        });
+      }
+
+      function activatePreviewDevice(name) {
+        if (name !== 'mobile') name = 'desktop';
+        previewDeviceButtons.forEach(function (btn) {
+          var active = btn.getAttribute('data-sav-preview-device') === name;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (previewStage) previewStage.classList.toggle('is-mobile', name === 'mobile');
+        window.requestAnimationFrame(applyPreviewZoom);
+        try { window.sessionStorage.setItem('savFormPreviewDevice_' + prefix, name); } catch (e) {}
+      }
+
+      previewDeviceButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () { activatePreviewDevice(btn.getAttribute('data-sav-preview-device')); });
+      });
+      var storedPreviewDevice = '';
+      try { storedPreviewDevice = window.sessionStorage.getItem('savFormPreviewDevice_' + prefix) || ''; } catch (e) {}
+      if (!storedPreviewDevice) storedPreviewDevice = window.matchMedia && window.matchMedia('(max-width: 600px)').matches ? 'mobile' : 'desktop';
+      activatePreviewDevice(storedPreviewDevice);
+
+      activatePreviewZoom();
+
+      workspaceViewButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () { activateWorkspaceView(btn.getAttribute('data-sav-form-workspace-view')); });
+      });
+      var storedWorkspaceView = 'settings';
+      try { storedWorkspaceView = window.sessionStorage.getItem('savFormWorkspaceView_' + prefix) || 'settings'; } catch (e) {}
+      activateWorkspaceView(storedWorkspaceView);
+
+      var formAccordionSettingTabs = document.querySelectorAll('[data-sav-form-accordion-nav="' + prefix + '"] [data-sav-form-accordion-setting]');
+      function activateFormSettings(name) {
+        if (!box.querySelector('[data-form-settings-panel="' + name + '"]')) name = 'general';
+        var activeTab = null;
+        formSettingsTabs.forEach(function (btn) {
+          var active = btn.getAttribute('data-form-settings-tab') === name;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active) activeTab = btn;
+        });
+        formAccordionSettingTabs.forEach(function (btn) {
+          var active = btn.getAttribute('data-sav-form-accordion-setting') === name;
+          btn.classList.toggle('active', active);
+          btn.removeAttribute('aria-selected');
+          if (active) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        });
+        formSettingsPanels.forEach(function (panel) {
+          var active = panel.getAttribute('data-form-settings-panel') === name;
+          panel.classList.toggle('active', active);
+          panel.hidden = !active;
+        });
+        if (settingsPaneTitle && activeTab) {
+          var label = activeTab.querySelector('span:last-child');
+          settingsPaneTitle.textContent = label ? label.textContent : 'General';
+        }
+        if (settingsContent) settingsContent.scrollTop = 0;
+        try { window.sessionStorage.setItem('savFormDesignerSection_' + prefix, name); } catch (e) {}
+      }
+
+      formSettingsTabs.forEach(function (btn) {
+        btn.addEventListener('click', function () { activateFormSettings(btn.getAttribute('data-form-settings-tab')); });
+      });
+      formAccordionSettingTabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activateFormDesigner(prefix);
+          activateFormSettings(btn.getAttribute('data-sav-form-accordion-setting'));
+        });
+      });
+      var storedFormSettings = 'general';
+      try { storedFormSettings = window.sessionStorage.getItem('savFormDesignerSection_' + prefix) || 'general'; } catch (e) {}
+      activateFormSettings(storedFormSettings);
+
+      function value(name, fallback) {
+        var el = input(name);
+        return el ? el.value : fallback;
+      }
+      function checked(name) {
+        var el = input(name);
+        return !!(el && el.checked);
+      }
+      function setPreviewText(selector, text) {
+        if (!preview) return;
+        var el = preview.querySelector(selector);
+        if (el) el.textContent = text || '';
+      }
+      function setPreviewVisible(selector, visible) {
+        if (!preview) return;
+        var el = preview.querySelector(selector);
+        if (el) el.hidden = !visible;
+      }
+      function refreshPreview() {
+        if (!preview) return;
+        setPreviewText('[data-preview-title]', value('title', ''));
+        setPreviewText('[data-preview-subtitle]', value('subtitle', ''));
+        var passwordlessActive = !!(passwordlessToggle && passwordlessToggle.checked && passwordlessMethod && (passwordlessMethod.value === 'code' || passwordlessMethod.value === 'link'));
+        var previewButtonText = value('button', '');
+        var passwordlessNote = '';
+        if (passwordlessActive) {
+          var customPasswordlessButton = String(value('passwordless_button', '') || '').trim();
+          if (passwordlessMethod.value === 'link') {
+            previewButtonText = customPasswordlessButton || 'Send Magic Link';
+            passwordlessNote = prefix === 'reg'
+              ? 'No password needed. We’ll send a Magic Link to verify your email and create your account.'
+              : 'No password needed. We’ll send a Magic Link to finish signing in.';
+          } else {
+            previewButtonText = customPasswordlessButton || 'Send email code';
+            passwordlessNote = prefix === 'reg'
+              ? 'No password needed. We’ll send an email code to verify your email and create your account.'
+              : 'No password needed. We’ll send an email code to finish signing in.';
+          }
+        }
+        setPreviewText('[data-preview-button]', previewButtonText);
+        setPreviewText('[data-preview-passwordless-note]', passwordlessNote);
+        setPreviewVisible('[data-preview-passwordless-note]', passwordlessActive);
+        preview.style.setProperty('--sav-preview-primary', value('primary', '#4f46e5'));
+        preview.style.setProperty('--sav-preview-bg', value('background', '#ffffff'));
+        preview.style.setProperty('--sav-preview-text', value('text', '#111827'));
+        preview.style.setProperty('--sav-preview-muted', value('muted', '#6b7280'));
+        preview.style.setProperty('--sav-preview-border', value('border', '#dbe4ff'));
+        preview.style.setProperty('--sav-preview-label-size', (parseInt(value('label_font_size', '13'), 10) || 13) + 'px');
+        preview.style.setProperty('--sav-preview-label-weight', parseInt(value('label_font_weight', '650'), 10) || 650);
+        preview.style.setProperty('--sav-preview-label-color', value('label_color', '#111827'));
+        preview.style.setProperty('--sav-preview-label-margin-top', (parseInt(value('label_margin_top', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-label-margin-right', (parseInt(value('label_margin_right', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-label-margin-bottom', (parseInt(value('label_margin_bottom', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-label-margin-left', (parseInt(value('label_margin_left', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-bg', value('field_background', '#ffffff'));
+        preview.style.setProperty('--sav-preview-field-text', value('field_text', '#111827'));
+        preview.style.setProperty('--sav-preview-field-size', (parseInt(value('field_font_size', '15'), 10) || 15) + 'px');
+        preview.style.setProperty('--sav-preview-field-border', value('field_border_color', '#dbe4ff'));
+        preview.style.setProperty('--sav-preview-field-border-top', (parseInt(value('field_border_width_top', '1'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-border-right', (parseInt(value('field_border_width_right', '1'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-border-bottom', (parseInt(value('field_border_width_bottom', '1'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-border-left', (parseInt(value('field_border_width_left', '1'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-padding-top', (parseInt(value('field_padding_top', '11'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-padding-right', (parseInt(value('field_padding_right', '13'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-padding-bottom', (parseInt(value('field_padding_bottom', '11'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-padding-left', (parseInt(value('field_padding_left', '13'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-margin-top', (parseInt(value('field_margin_top', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-margin-right', (parseInt(value('field_margin_right', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-margin-bottom', (parseInt(value('field_margin_bottom', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-margin-left', (parseInt(value('field_margin_left', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-radius-tl', (parseInt(value('field_radius_top_left', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-radius-tr', (parseInt(value('field_radius_top_right', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-radius-br', (parseInt(value('field_radius_bottom_right', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-field-radius-bl', (parseInt(value('field_radius_bottom_left', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-bg', value('button_background', '#4f46e5'));
+        preview.style.setProperty('--sav-preview-button-hover-bg', value('button_hover_background', '#4338ca'));
+        preview.style.setProperty('--sav-preview-button-text', value('button_text_color', '#ffffff'));
+        preview.style.setProperty('--sav-preview-button-hover-text', value('button_hover_text_color', '#ffffff'));
+        preview.style.setProperty('--sav-preview-button-size', (parseInt(value('button_font_size', '15'), 10) || 15) + 'px');
+        preview.style.setProperty('--sav-preview-button-weight', parseInt(value('button_font_weight', '700'), 10) || 700);
+        preview.style.setProperty('--sav-preview-button-margin-top', (parseInt(value('button_margin_top', '0'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-margin-bottom', (parseInt(value('button_margin_bottom', '0'), 10) || 0) + 'px');
+        var requiredColorInput = box.querySelector('[name="sav[' + prefix + '_required_icon_color]"]');
+        if (!requiredColorInput && prefix === 'login') {
+          requiredColorInput = document.querySelector('[name="sav[login_required_icon_color]"]');
+        }
+        preview.style.setProperty('--sav-preview-required-color', requiredColorInput && requiredColorInput.value ? requiredColorInput.value : '#ff0000');
+        preview.style.setProperty('--sav-preview-link-text-size', (parseInt(value('link_text_font_size', '13'), 10) || 13) + 'px');
+        preview.style.setProperty('--sav-preview-link-text-weight', parseInt(value('link_text_font_weight', '400'), 10) || 400);
+        preview.style.setProperty('--sav-preview-link-text-color', value('link_text_color', '#6b7280'));
+        preview.style.setProperty('--sav-preview-link-anchor-size', (parseInt(value('link_anchor_font_size', '13'), 10) || 13) + 'px');
+        preview.style.setProperty('--sav-preview-link-anchor-weight', parseInt(value('link_anchor_font_weight', '650'), 10) || 650);
+        preview.style.setProperty('--sav-preview-link-anchor-color', value('link_anchor_color', '#4f46e5'));
+        if (prefix === 'reg') {
+          preview.style.setProperty('--sav-preview-terms-text-size', (parseInt(value('terms_text_font_size', '13'), 10) || 13) + 'px');
+          preview.style.setProperty('--sav-preview-terms-text-color', value('terms_text_color', '#6b7280'));
+          preview.style.setProperty('--sav-preview-terms-link-color', value('terms_link_color', '#4f46e5'));
+          preview.style.setProperty('--sav-preview-terms-box-size', (parseInt(value('terms_checkbox_size', '18'), 10) || 18) + 'px');
+          preview.style.setProperty('--sav-preview-terms-box-bg', value('terms_checkbox_background', '#ffffff'));
+          preview.style.setProperty('--sav-preview-terms-box-border', value('terms_checkbox_border_color', '#cbd5e1'));
+          preview.style.setProperty('--sav-preview-terms-box-border-width', (parseInt(value('terms_checkbox_border_width', '1'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-terms-box-radius', (parseInt(value('terms_checkbox_radius', '4'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-terms-box-checked', value('terms_checkbox_checked_background', '#4f46e5'));
+          preview.style.setProperty('--sav-preview-terms-check', value('terms_checkbox_check_color', '#ffffff'));
+          preview.style.setProperty('--sav-preview-terms-margin-top', (parseInt(value('terms_margin_top', '8'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-terms-margin-bottom', (parseInt(value('terms_margin_bottom', '10'), 10) || 0) + 'px');
+        } else {
+          preview.style.setProperty('--sav-preview-remember-text-size', (parseInt(value('remember_font_size', '13'), 10) || 13) + 'px');
+          preview.style.setProperty('--sav-preview-remember-text-color', value('remember_text_color', '#6b7280'));
+          preview.style.setProperty('--sav-preview-remember-box-size', (parseInt(value('remember_checkbox_size', '16'), 10) || 16) + 'px');
+          preview.style.setProperty('--sav-preview-remember-box-bg', value('remember_checkbox_background', '#ffffff'));
+          preview.style.setProperty('--sav-preview-remember-box-border', value('remember_checkbox_border_color', '#cbd5e1'));
+          preview.style.setProperty('--sav-preview-remember-box-border-width', (parseInt(value('remember_checkbox_border_width', '1'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-remember-box-radius', (parseInt(value('remember_checkbox_radius', '4'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-remember-box-checked', value('remember_checkbox_checked_background', '#4f46e5'));
+          preview.style.setProperty('--sav-preview-remember-check', value('remember_checkbox_check_color', '#ffffff'));
+          preview.style.setProperty('--sav-preview-remember-margin-top', (parseInt(value('remember_margin_top', '10'), 10) || 0) + 'px');
+          preview.style.setProperty('--sav-preview-remember-margin-bottom', (parseInt(value('remember_margin_bottom', '10'), 10) || 0) + 'px');
+        }
+        preview.style.setProperty('--sav-preview-radius-tl', (parseInt(value('radius_top_left', '18'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-radius-tr', (parseInt(value('radius_top_right', '18'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-radius-br', (parseInt(value('radius_bottom_right', '18'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-radius-bl', (parseInt(value('radius_bottom_left', '18'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-radius-tl', (parseInt(value('button_radius_top_left', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-radius-tr', (parseInt(value('button_radius_top_right', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-radius-br', (parseInt(value('button_radius_bottom_right', '10'), 10) || 0) + 'px');
+        preview.style.setProperty('--sav-preview-button-radius-bl', (parseInt(value('button_radius_bottom_left', '10'), 10) || 0) + 'px');
+        var previewWidth = parseInt(value('max_width', prefix === 'reg' ? '520' : '460'), 10) || (prefix === 'reg' ? 520 : 460);
+        var previewUnit = value('max_width_unit', 'px');
+        preview.style.width = previewUnit === '%' ? Math.max(20, Math.min(100, previewWidth)) + '%' : 'min(100%, ' + Math.max(240, Math.min(1200, previewWidth)) + 'px)';
+        preview.classList.toggle('has-shadow', checked('shadow'));
+        var fields = preview.querySelector('[data-preview-fields]');
+        if (fields) fields.classList.toggle('hide-labels', !checked('show_labels'));
+        setPreviewVisible('[data-preview-field="password"]', checked('show_password'));
+        setPreviewVisible('[data-preview-field="confirm"]', checked('show_password') && checked('show_password_confirm'));
+        if (prefix === 'reg') {
+          setPreviewVisible('[data-preview-field="username"]', checked('show_username'));
+          setPreviewVisible('[data-preview-field="first_name"]', checked('show_first_name'));
+          setPreviewVisible('[data-preview-field="last_name"]', checked('show_last_name'));
+          setPreviewVisible('[data-preview-field="phone"]', checked('show_phone'));
+          ['username','email','password','password_confirm'].forEach(function (fieldName) {
+            setPreviewVisible('[data-preview-required="' + fieldName + '"]', true);
+          });
+          ['first_name','last_name','phone'].forEach(function (fieldName) {
+            setPreviewVisible('[data-preview-required="' + fieldName + '"]', checked('required_icon_' + fieldName));
+          });
+          setPreviewVisible('[data-preview-crosslink]', checked('show_login_prompt'));
+          setPreviewText('[data-preview-prompt-text]', value('login_prompt_text', ''));
+          setPreviewText('[data-preview-prompt-link]', value('login_prompt_link_text', ''));
+          setPreviewVisible('[data-preview-terms]', checked('terms_enabled'));
+          setPreviewText('[data-preview-terms-text]', value('terms_text', 'I agree to the'));
+          setPreviewText('[data-preview-terms-link]', value('terms_link_text', 'Terms & Conditions'));
+        } else {
+          var identityMode = value('identity', 'username_email');
+          if (identityMode === 'username') {
+            setPreviewText('[data-preview-identity-label]', 'Username');
+            setPreviewText('[data-preview-identity-placeholder]', 'Username');
+          } else if (identityMode === 'email') {
+            setPreviewText('[data-preview-identity-label]', 'Email address');
+            setPreviewText('[data-preview-identity-placeholder]', 'name@example.com');
+          } else {
+            setPreviewText('[data-preview-identity-label]', 'Username or email');
+            setPreviewText('[data-preview-identity-placeholder]', 'Username or email');
+          }
+          setPreviewVisible('[data-preview-required="identity"]', true);
+          setPreviewVisible('[data-preview-required="password"]', true);
+          setPreviewVisible('[data-preview-required="password_confirm"]', true);
+          setPreviewVisible('[data-preview-crosslink]', checked('show_register_prompt'));
+          setPreviewText('[data-preview-prompt-text]', value('register_prompt_text', ''));
+          setPreviewText('[data-preview-prompt-link]', value('register_prompt_link_text', ''));
+          setPreviewVisible('[data-preview-lost]', checked('show_password') && checked('show_lost_password'));
+          setPreviewText('[data-preview-lost]', value('lost_password_text', 'Lost your password?'));
+          setPreviewVisible('[data-preview-remember]', checked('show_remember_me'));
+        }
+      }
+
+      function refreshVisibility() {
+        savSyncPasswordRules(prefix);
+      }
+
+      function refreshLinkDependencies() {
+        box.querySelectorAll('[data-sav-link-dependent]').forEach(function (panel) {
+          var setting = panel.getAttribute('data-sav-link-dependent');
+          var toggle = setting ? box.querySelector('[name="sav[' + setting + ']"]') : null;
+          panel.hidden = !(toggle && toggle.checked);
+        });
+        box.querySelectorAll('[data-sav-link-any]').forEach(function (panel) {
+          var settings = (panel.getAttribute('data-sav-link-any') || '').split(',').map(function (name) { return name.trim(); }).filter(Boolean);
+          var visible = settings.some(function (setting) {
+            var toggle = box.querySelector('[name="sav[' + setting + ']"]');
+            return !!(toggle && toggle.checked);
+          });
+          panel.hidden = !visible;
+        });
+        box.querySelectorAll('[data-sav-terms-dependent]').forEach(function (panel) {
+          var setting = panel.getAttribute('data-sav-terms-dependent');
+          var toggle = setting ? box.querySelector('[name="sav[' + setting + ']"]') : null;
+          panel.hidden = !(toggle && toggle.checked);
+        });
+      }
+
+      function refreshWidthUnit() {
+        if (!widthInput || !unitSelect) return;
+        if (unitSelect.value === '%') {
+          widthInput.min = '20';
+          widthInput.max = '100';
+          if (parseInt(widthInput.value, 10) > 100) widthInput.value = '100';
+        } else {
+          widthInput.min = '240';
+          widthInput.max = '1200';
+          if (parseInt(widthInput.value, 10) < 240) widthInput.value = prefix === 'reg' ? '520' : '460';
+        }
+      }
+
+      if (passwordToggle) passwordToggle.addEventListener('change', refreshVisibility);
+      document.addEventListener('sav:password-rules-updated', function (event) {
+        if (!event.detail || event.detail.prefix !== prefix) return;
+        refreshPreview();
+        savScheduleRealFormPreview();
+        refreshLinkDependencies();
+      });
+      document.addEventListener('sav:registration-fields-updated', function () {
+        if (prefix === 'reg') savScheduleRealFormPreview(30);
+      });
+      if (prefix === 'reg' && typeof MutationObserver !== 'undefined') {
+        var registrationFieldList = document.querySelector('[data-ui-registration-fields-list]');
+        if (registrationFieldList) {
+          var registrationPreviewObserver = new MutationObserver(function (mutations) {
+            var structuralChange = mutations.some(function (mutation) { return mutation.type === 'childList'; });
+            if (structuralChange) savScheduleRealFormPreview(35);
+          });
+          registrationPreviewObserver.observe(registrationFieldList, { childList: true, subtree: true });
+        }
+      }
+      if (unitSelect) unitSelect.addEventListener('change', refreshWidthUnit);
+      var registrationRequiredColor = prefix === 'reg' ? box.querySelector('[name="sav[reg_required_icon_color]"]') : null;
+      if (registrationRequiredColor) {
+        registrationRequiredColor.addEventListener('input', function () {
+          document.dispatchEvent(new CustomEvent('sav:registration-required-color-updated'));
+        });
+        registrationRequiredColor.addEventListener('change', function () {
+          document.dispatchEvent(new CustomEvent('sav:registration-required-color-updated'));
+        });
+      }
+      box.querySelectorAll('input,select,textarea').forEach(function (control) {
+        control.addEventListener('input', function () {
+          refreshPreview();
+          savScheduleRealFormPreview();
+        });
+        control.addEventListener('change', function () {
+          refreshPreview();
+          savScheduleRealFormPreview();
+          refreshLinkDependencies();
+        });
+      });
+      refreshVisibility();
+      refreshLinkDependencies();
+      refreshWidthUnit();
+      refreshPreview();
+      savScheduleRealFormPreview();
+      window.addEventListener('resize', applyPreviewZoom);
+      box.addEventListener('savFormDesignerActivated', function () {
+        window.requestAnimationFrame(applyPreviewZoom);
+      });
+      window.requestAnimationFrame(applyPreviewZoom);
+    });
+
+    // Form links become mandatory only while their matching front-end option
+    // is enabled. Keep this validation explicit instead of using the native
+    // required attribute because these controls can live inside hidden designer
+    // panels when the administrator clicks Save settings.
+    var savConditionalFormUrlRules = [
+      { toggle: 'reg_terms_enabled', field: 'reg_terms_url', prefix: 'reg', section: 'terms' },
+      { toggle: 'reg_show_login_prompt', field: 'reg_login_url', prefix: 'reg', section: 'links', page: 'login' },
+      { toggle: 'login_show_register_prompt', field: 'login_register_url', prefix: 'login', section: 'links', page: 'registration' }
+    ];
+
+    function savConditionalFormUrlControls(rule) {
+      var pageSelect = rule.page ? document.querySelector('[data-sav-auth-page-select="' + rule.page + '"]') : null;
+      return {
+        toggle: document.querySelector('[name="sav[' + rule.toggle + ']"]'),
+        input: document.querySelector('[name="sav[' + rule.field + ']"]'),
+        pageSelect: pageSelect,
+        pageOption: pageSelect && pageSelect.selectedIndex >= 0 ? pageSelect.options[pageSelect.selectedIndex] : null
+      };
+    }
+
+    function savConditionalFormUrlIsValid(input) {
+      var value = input ? String(input.value || '').trim() : '';
+      if (!value) return false;
+      try {
+        var parsed = new window.URL(value);
+        return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !!parsed.hostname;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function savFillConditionalFormUrlFromPage(rule, controls) {
+      controls = controls || savConditionalFormUrlControls(rule);
+      if (!rule.page || !controls.input || String(controls.input.value || '').trim() || !controls.pageOption) return;
+      var pageUrl = String(controls.pageOption.getAttribute('data-sav-page-url') || '').trim();
+      if (savConditionalFormUrlIsValid({ value: pageUrl })) controls.input.value = pageUrl;
+    }
+
+    function savSetConditionalFormUrlError(input, message) {
+      var field = input && input.closest ? input.closest('.sav-field') : null;
+      if (!field) return;
+      var error = field.querySelector('[data-sav-conditional-url-error]');
+      if (!error && message) {
+        error = document.createElement('small');
+        error.className = 'sav-conditional-url-error';
+        error.setAttribute('data-sav-conditional-url-error', '');
+        error.setAttribute('role', 'alert');
+        field.appendChild(error);
+      }
+      if (!error) return;
+      error.textContent = message || '';
+      error.hidden = !message;
+    }
+
+    function savSyncConditionalFormUrlRule(rule) {
+      var controls = savConditionalFormUrlControls(rule);
+      if (!controls.input) return;
+      savFillConditionalFormUrlFromPage(rule, controls);
+      var enabled = !!(controls.toggle && controls.toggle.checked);
+      var field = controls.input.closest('.sav-field');
+      controls.input.setAttribute('aria-required', enabled ? 'true' : 'false');
+      if (field) field.classList.toggle('is-conditionally-required', enabled);
+      if (!enabled || savConditionalFormUrlIsValid(controls.input)) {
+        controls.input.removeAttribute('aria-invalid');
+        if (field) field.classList.remove('has-conditional-error');
+        savSetConditionalFormUrlError(controls.input, '');
+      }
+    }
+
+    function savRevealConditionalFormUrl(rule, input) {
+      activate('forms', true);
+      activateFormDesigner(rule.prefix);
+      var designer = input.closest('.sav-form-designer');
+      var settingsView = designer ? designer.querySelector('[data-sav-form-workspace-view="settings"]') : null;
+      if (settingsView) settingsView.click();
+      var sectionButton = document.querySelector('[data-sav-form-accordion-nav="' + rule.prefix + '"] [data-sav-form-accordion-setting="' + rule.section + '"]');
+      if (sectionButton) sectionButton.click();
+      window.requestAnimationFrame(function () {
+        if (typeof input.scrollIntoView === 'function') input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      });
+    }
+
+    function savValidateConditionalFormUrls(focusInvalid) {
+      var invalid = null;
+      savConditionalFormUrlRules.forEach(function (rule) {
+        var controls = savConditionalFormUrlControls(rule);
+        savFillConditionalFormUrlFromPage(rule, controls);
+        var enabled = !!(controls.toggle && controls.toggle.checked);
+        if (!enabled || (controls.input && savConditionalFormUrlIsValid(controls.input))) {
+          if (controls.input) savSetConditionalFormUrlError(controls.input, '');
+          return;
+        }
+        if (!controls.input) return;
+        var field = controls.input.closest('.sav-field');
+        var message = controls.input.getAttribute('data-sav-required-message') || 'Enter a valid page URL beginning with http:// or https://.';
+        controls.input.setAttribute('aria-invalid', 'true');
+        if (field) field.classList.add('has-conditional-error');
+        savSetConditionalFormUrlError(controls.input, message);
+        if (!invalid) invalid = { rule: rule, input: controls.input, message: message };
+      });
+      if (invalid && focusInvalid) savRevealConditionalFormUrl(invalid.rule, invalid.input);
+      return invalid;
+    }
+
+    savConditionalFormUrlRules.forEach(function (rule) {
+      var controls = savConditionalFormUrlControls(rule);
+      if (controls.toggle) controls.toggle.addEventListener('change', function () { savSyncConditionalFormUrlRule(rule); });
+      if (controls.input) {
+        controls.input.addEventListener('input', function () { savSyncConditionalFormUrlRule(rule); });
+        controls.input.addEventListener('change', function () { savSyncConditionalFormUrlRule(rule); });
+      }
+      if (controls.pageSelect) controls.pageSelect.addEventListener('change', function () { savSyncConditionalFormUrlRule(rule); });
+      savSyncConditionalFormUrlRule(rule);
+    });
+
+    // A non-empty malformed type=url value is rejected by the browser before
+    // the form's submit event. Reveal its designer panel so the invalid control
+    // is always focusable and understandable.
+    if (settingsForm) {
+      settingsForm.addEventListener('invalid', function (event) {
+        var input = event.target && event.target.matches && event.target.matches('[data-sav-required-when]') ? event.target : null;
+        if (input) {
+          var rule = savConditionalFormUrlRules.find(function (candidate) { return candidate.field === input.name.replace(/^sav\[|\]$/g, ''); });
+          if (rule) {
+            var message = input.getAttribute('data-sav-required-message') || 'Enter a valid page URL beginning with http:// or https://.';
+            var field = input.closest('.sav-field');
+            input.setAttribute('aria-invalid', 'true');
+            if (field) field.classList.add('has-conditional-error');
+            savSetConditionalFormUrlError(input, message);
+            savRevealConditionalFormUrl(rule, input);
+          }
+          return;
+        }
+
+        var invalidControl = event.target && event.target.closest ? event.target : null;
+        var accordion = invalidControl ? invalidControl.closest('details.sav-design-template-accordion') : null;
+        var templatePanel = invalidControl ? invalidControl.closest('[data-sav-design-template-panel]') : null;
+        if (!accordion || !templatePanel || templatePanel.classList.contains('is-blueprint')) return;
+        activate('forms', true);
+        activateFormDesigner('design-templates');
+        var templateId = templatePanel.getAttribute('data-sav-design-template-panel');
+        Array.prototype.some.call(document.querySelectorAll('[data-sav-design-template-tab]'), function (button) {
+          if (button.getAttribute('data-sav-design-template-tab') !== templateId) return false;
+          button.click();
+          return true;
+        });
+        accordion.open = true;
+        window.requestAnimationFrame(function () {
+          if (typeof invalidControl.scrollIntoView === 'function') invalidControl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          invalidControl.focus();
+        });
+      }, true);
+    }
+
+    document.querySelectorAll('[data-sav-country-select]').forEach(function (countryField) {
+      var nativeSelect = countryField.querySelector('[data-sav-country-native]');
+      var trigger = countryField.querySelector('[data-sav-country-trigger]');
+      var selectedLabel = countryField.querySelector('[data-sav-country-selected]');
+      var popover = countryField.querySelector('[data-sav-country-popover]');
+      var search = countryField.querySelector('[data-sav-country-search]');
+      var options = Array.prototype.slice.call(countryField.querySelectorAll('[data-sav-country-option]'));
+      var empty = countryField.querySelector('[data-sav-country-empty]');
+      if (!nativeSelect || !trigger || !popover) return;
+
+      function closeCountrySelect() {
+        popover.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+      function filterCountries() {
+        var query = search ? String(search.value || '').toLowerCase().trim() : '';
+        var visible = 0;
+        options.forEach(function (option) {
+          var match = !query || String(option.getAttribute('data-search') || '').indexOf(query) !== -1;
+          option.hidden = !match;
+          if (match) visible++;
+        });
+        if (empty) empty.hidden = visible > 0;
+      }
+      trigger.addEventListener('click', function () {
+        var opening = popover.hidden;
+        popover.hidden = !opening;
+        trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening && search) {
+          search.value = '';
+          filterCountries();
+          window.setTimeout(function () { search.focus(); }, 0);
+        }
+      });
+      if (search) search.addEventListener('input', filterCountries);
+      options.forEach(function (option) {
+        option.addEventListener('click', function () {
+          var value = option.getAttribute('data-value') || '';
+          nativeSelect.value = value;
+          if (selectedLabel) selectedLabel.textContent = option.textContent || '';
+          options.forEach(function (candidate) {
+            var active = candidate === option;
+            candidate.classList.toggle('is-selected', active);
+            candidate.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          closeCountrySelect();
+          trigger.focus();
+        });
+      });
+      document.addEventListener('pointerdown', function (event) {
+        if (!countryField.contains(event.target)) closeCountrySelect();
+      });
+      countryField.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          closeCountrySelect();
+          trigger.focus();
+        }
+      });
+    });
+
+    var popupPreview = document.querySelector('[data-sav-popup-preview]');
+    if (popupPreview) {
+      var popupPreviewFrame = popupPreview.querySelector('[data-sav-popup-preview-frame]');
+      var popupPreviewLoading = popupPreview.querySelector('[data-sav-popup-preview-loading]');
+      var popupPreviewOverlay = popupPreview.querySelector('[data-sav-popup-preview-overlay]');
+      var popupPreviewStage = popupPreview.querySelector('[data-sav-popup-preview-stage]');
+      var popupPreviewClose = popupPreview.querySelector('[data-sav-popup-preview-close]');
+      var popupPreviewButton = popupPreview.querySelector('[data-sav-popup-preview-button]');
+      var popupTypeButtons = Array.prototype.slice.call(popupPreview.querySelectorAll('[data-sav-popup-preview-type]'));
+      var popupDeviceButtons = Array.prototype.slice.call(popupPreview.querySelectorAll('[data-sav-popup-preview-device]'));
+      var popupPreviewType = 'login';
+      var popupPreviewTimer = null;
+      var popupPreviewController = null;
+      var popupPreviewNaturalHeight = 640;
+
+      function savPopupControl(name) {
+        return document.querySelector('[name="sav[' + name + ']"]');
+      }
+      function savPopupValue(name, fallback) {
+        var control = savPopupControl(name);
+        return control ? control.value : fallback;
+      }
+      function savPopupChecked(name) {
+        var control = savPopupControl(name);
+        return !!(control && control.checked);
+      }
+      function savPopupPreviewSettingAllowed(name, prefix) {
+        if (!name || name.indexOf('sav[') !== 0) return false;
+        if (name.indexOf('sav[' + prefix + '_') === 0) return true;
+        return [
+          'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+          'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
+          'sav[passwordless_enabled]', 'sav[passwordless_method]',
+          'sav[registration_verification]', 'sav[registration_verification_link]',
+          'sav[registration_verification_sms]', 'sav[login_verification]',
+          'sav[login_verification_link]',
+          'sav[two_factor_enabled]', 'sav[captcha_provider]',
+          'sav[captcha_registration]', 'sav[captcha_login]',
+          'sav[recaptcha_site_key]', 'sav[turnstile_site_key]'
+        ].indexOf(name) !== -1;
+      }
+      function savCollectPopupPreviewSettings(prefix) {
+        var settingsForm = popupPreview.closest('form') || document.querySelector('form[action*="hmdia_registration_save_settings"]');
+        var params = new URLSearchParams();
+        if (!settingsForm) return params.toString();
+        settingsForm.querySelectorAll('[name]').forEach(function (control) {
+          var name = control.getAttribute('name') || '';
+          if (!savPopupPreviewSettingAllowed(name, prefix) || control.disabled) return;
+          var type = String(control.getAttribute('type') || '').toLowerCase();
+          if (type === 'checkbox') params.append(name, control.checked ? (control.value || '1') : '0');
+          else if (type !== 'radio' || control.checked) params.append(name, control.value == null ? '' : control.value);
+        });
+        return params.toString();
+      }
+      function savLoadPopupPreview() {
+        if (!popupPreviewFrame || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.formPreviewNonce) return;
+        var prefix = popupPreviewType === 'reg' ? 'reg' : 'login';
+        if (popupPreviewController && typeof popupPreviewController.abort === 'function') popupPreviewController.abort();
+        popupPreviewController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (popupPreviewLoading) { popupPreviewLoading.hidden = false; popupPreviewLoading.textContent = 'Loading preview…'; }
+        var body = new URLSearchParams();
+        body.set('action', 'hmdia_registration_form_preview');
+        body.set('nonce', HMDIA_Registration_Admin.formPreviewNonce);
+        body.set('prefix', prefix);
+        body.set('settings', savCollectPopupPreviewSettings(prefix));
+        fetch(HMDIA_Registration_Admin.ajaxUrl, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: body.toString(), signal: popupPreviewController ? popupPreviewController.signal : undefined
+        }).then(function (response) { return response.json(); }).then(function (payload) {
+          if (!payload || !payload.success || !payload.data || !payload.data.html) throw new Error('Preview unavailable');
+          popupPreviewFrame.srcdoc = savDesignInjectPreviewHtml(payload.data.html, 'popup', prefix);
+        }).catch(function (error) {
+          if (error && error.name === 'AbortError') return;
+          if (popupPreviewLoading) { popupPreviewLoading.hidden = false; popupPreviewLoading.textContent = 'Preview could not be loaded.'; }
+        });
+      }
+      function savSchedulePopupPreview() {
+        if (popupPreviewTimer) window.clearTimeout(popupPreviewTimer);
+        popupPreviewTimer = window.setTimeout(savLoadPopupPreview, 180);
+      }
+      function savApplyPopupPreviewScale() {
+        if (!popupPreviewFrame || !popupPreviewStage) return;
+        var available = Math.max(430, popupPreviewStage.clientHeight || 620);
+        var scale = Math.max(0.45, Math.min(1, available / popupPreviewNaturalHeight));
+        popupPreviewFrame.style.height = popupPreviewNaturalHeight + 'px';
+        popupPreviewFrame.style.transform = scale < 0.999 ? 'scale(' + scale.toFixed(3) + ')' : 'none';
+      }
+      function savHexToRgba(hex, alpha) {
+        var value = String(hex || '').replace('#', '');
+        if (!/^[0-9a-f]{6}$/i.test(value)) return 'rgba(15,23,42,' + alpha + ')';
+        return 'rgba(' + parseInt(value.slice(0, 2), 16) + ',' + parseInt(value.slice(2, 4), 16) + ',' + parseInt(value.slice(4, 6), 16) + ',' + alpha + ')';
+      }
+      function savRefreshPopupAppearance() {
+        if (!popupPreviewOverlay) return;
+        var background = savPopupValue('woo_popup_background', '#0F172A');
+        var backgroundOpacity = Math.max(0, Math.min(100, parseInt(savPopupValue('woo_popup_background_opacity', '48'), 10) || 0)) / 100;
+        popupPreviewOverlay.style.background = 'linear-gradient(' + savHexToRgba(background, backgroundOpacity) + ',' + savHexToRgba(background, backgroundOpacity) + '), radial-gradient(circle at 80% 10%, rgba(255,255,255,.16), transparent 42%)';
+        popupPreviewOverlay.style.backdropFilter = 'blur(' + (parseInt(savPopupValue('woo_popup_blur', '10'), 10) || 0) + 'px)';
+        popupPreviewOverlay.classList.toggle('is-disabled', !savPopupChecked('woo_popup_enabled'));
+        if (popupPreviewClose) popupPreviewClose.hidden = savPopupChecked('woo_popup_force_open');
+        if (popupPreviewButton) {
+          popupPreviewButton.hidden = !savPopupChecked('woo_popup_button_enabled');
+          popupPreviewButton.textContent = savPopupValue('woo_popup_button_label', 'Home page') || 'Home page';
+          popupPreviewButton.style.background = savPopupValue('woo_popup_button_background', '#4F46E5');
+          popupPreviewButton.style.color = savPopupValue('woo_popup_button_color', '#FFFFFF');
+          popupPreviewButton.style.fontSize = (parseInt(savPopupValue('woo_popup_button_font_size', '14'), 10) || 14) + 'px';
+          popupPreviewButton.style.fontWeight = parseInt(savPopupValue('woo_popup_button_font_weight', '600'), 10) || 600;
+          popupPreviewButton.style.borderWidth = (parseInt(savPopupValue('woo_popup_button_border_width', '0'), 10) || 0) + 'px';
+          popupPreviewButton.style.borderColor = savPopupValue('woo_popup_button_border_color', '#D1D5DB');
+          popupPreviewButton.style.borderRadius = (parseInt(savPopupValue('woo_popup_button_radius', '10'), 10) || 0) + 'px';
+          popupPreviewButton.style.padding = (parseInt(savPopupValue('woo_popup_button_padding', '12'), 10) || 0) + 'px 22px';
+          popupPreviewButton.style.marginTop = (parseInt(savPopupValue('woo_popup_button_margin_top', '0'), 10) || 0) + 'px';
+          popupPreviewButton.style.marginRight = (parseInt(savPopupValue('woo_popup_button_margin_right', '0'), 10) || 0) + 'px';
+          popupPreviewButton.style.marginBottom = (parseInt(savPopupValue('woo_popup_button_margin_bottom', '0'), 10) || 0) + 'px';
+          popupPreviewButton.style.marginLeft = (parseInt(savPopupValue('woo_popup_button_margin_left', '0'), 10) || 0) + 'px';
+        }
+      }
+      popupTypeButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          popupPreviewType = button.getAttribute('data-sav-popup-preview-type') === 'reg' ? 'reg' : 'login';
+          popupTypeButtons.forEach(function (candidate) {
+            var active = candidate === button;
+            candidate.classList.toggle('active', active);
+            candidate.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          savLoadPopupPreview();
+        });
+      });
+      popupDeviceButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          var mobile = button.getAttribute('data-sav-popup-preview-device') === 'mobile';
+          popupDeviceButtons.forEach(function (candidate) {
+            var active = candidate === button;
+            candidate.classList.toggle('active', active);
+            candidate.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          if (popupPreviewStage) popupPreviewStage.classList.toggle('is-mobile', mobile);
+          window.requestAnimationFrame(savApplyPopupPreviewScale);
+        });
+      });
+      if (popupPreviewButton) popupPreviewButton.addEventListener('click', function (event) { event.preventDefault(); });
+      if (popupPreviewFrame) popupPreviewFrame.addEventListener('load', function () {
+        if (popupPreviewLoading) popupPreviewLoading.hidden = true;
+        window.requestAnimationFrame(savApplyPopupPreviewScale);
+      });
+      window.addEventListener('message', function (event) {
+        if (!popupPreviewFrame || !popupPreviewFrame.contentWindow || event.source !== popupPreviewFrame.contentWindow || !event.data || event.data.type !== 'savFormPreviewHeight') return;
+        popupPreviewNaturalHeight = Math.max(320, Math.min(3200, parseInt(event.data.height, 10) || 640));
+        savApplyPopupPreviewScale();
+        if (popupPreviewLoading) popupPreviewLoading.hidden = true;
+      });
+      document.addEventListener('input', function (event) {
+        var target = event.target;
+        var name = target && target.getAttribute ? target.getAttribute('name') || '' : '';
+        if (name.indexOf('sav[woo_popup_') === 0) {
+          savRefreshPopupAppearance();
+          savSchedulePopupPreview();
+        }
+        if (savPopupPreviewSettingAllowed(name, popupPreviewType === 'reg' ? 'reg' : 'login')) savSchedulePopupPreview();
+      });
+      document.addEventListener('change', function (event) {
+        var target = event.target;
+        var name = target && target.getAttribute ? target.getAttribute('name') || '' : '';
+        if (name.indexOf('sav[woo_popup_') === 0) {
+          savRefreshPopupAppearance();
+          savSchedulePopupPreview();
+        }
+        if (savPopupPreviewSettingAllowed(name, popupPreviewType === 'reg' ? 'reg' : 'login')) savSchedulePopupPreview();
+      });
+      var popupPanel = popupPreview.closest('[data-form-designer-panel="popup"]');
+      if (popupPanel) popupPanel.addEventListener('savFormDesignerActivated', function () { window.requestAnimationFrame(savApplyPopupPreviewScale); });
+      window.addEventListener('resize', savApplyPopupPreviewScale);
+      savRefreshPopupAppearance();
+      savSchedulePopupPreview();
+    }
+    savSyncSimpleAuthentication();
+    savSyncAllPasswordRules();
+
+    function savRenderTablePagination(container, currentPage, totalPages, totalItems, perPage, onPageChange) {
+      if (!container) return;
+      container.innerHTML = '';
+      if (!totalItems || totalPages <= 1) {
+        container.hidden = true;
+        return;
+      }
+      container.hidden = false;
+      var previousLabel = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.paginationPrevious) || 'Previous';
+      var nextLabel = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.paginationNext) || 'Next';
+      var pageLabel = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.paginationPage) || 'Page';
+      var list = document.createElement('ul');
+      list.className = 'page-numbers';
+
+      function addControl(label, page, className, current) {
+        var item = document.createElement('li');
+        var control = document.createElement(current ? 'span' : 'button');
+        control.className = 'page-numbers' + (className ? ' ' + className : '') + (current ? ' current' : '');
+        control.textContent = label;
+        if (current) {
+          control.setAttribute('aria-current', 'page');
+        } else {
+          control.type = 'button';
+          control.setAttribute('aria-label', className === 'prev' ? previousLabel : (className === 'next' ? nextLabel : pageLabel + ' ' + page));
+          control.addEventListener('click', function () { onPageChange(page); });
+        }
+        item.appendChild(control);
+        list.appendChild(item);
+      }
+
+      function addDots() {
+        var item = document.createElement('li');
+        var dots = document.createElement('span');
+        dots.className = 'page-numbers dots';
+        dots.textContent = '…';
+        dots.setAttribute('aria-hidden', 'true');
+        item.appendChild(dots);
+        list.appendChild(item);
+      }
+
+      if (currentPage > 1) addControl('« ' + previousLabel, currentPage - 1, 'prev', false);
+      var pages = [];
+      for (var page = 1; page <= totalPages; page += 1) {
+        if (totalPages <= 7 || page === 1 || page === totalPages || Math.abs(page - currentPage) <= 2) pages.push(page);
+      }
+      var lastPage = 0;
+      pages.forEach(function (page) {
+        if (lastPage && page - lastPage > 1) addDots();
+        addControl(String(page), page, '', page === currentPage);
+        lastPage = page;
+      });
+      if (currentPage < totalPages) addControl(nextLabel + ' »', currentPage + 1, 'next', false);
+      container.appendChild(list);
+    }
+
+    var userSearch = document.querySelector('[data-sav-user-search]');
+    if (userSearch) {
+      var userRows = Array.prototype.slice.call(document.querySelectorAll('[data-sav-user-row]'));
+      var visibleCount = document.querySelector('[data-sav-users-visible]');
+      var noResults = document.querySelector('.sav-users-no-results');
+      var usersTableBody = document.querySelector('.sav-users-table tbody');
+      var userSortButtons = Array.prototype.slice.call(document.querySelectorAll('[data-sav-user-sort]'));
+      var userPagination = document.querySelector('[data-sav-user-pagination]');
+      var userFilter = document.querySelector('[data-sav-user-filter]');
+      var userSortState = { key: '', direction: 'asc' };
+      var userCurrentPage = 1;
+      var userPerPage = 50;
+
+      function filterUsers() {
+        userRows = userRows.filter(function (row) { return row && row.isConnected; });
+        var query = (userSearch.value || '').toLowerCase().trim();
+        var selectedFilter = userFilter ? (userFilter.value || 'all') : 'all';
+        var matches = userRows.filter(function (row) {
+          var matchesSearch = !query || (row.getAttribute('data-sav-user-search-text') || '').indexOf(query) !== -1;
+          var matchesFilter = selectedFilter === 'all' || row.getAttribute('data-sav-user-' + selectedFilter) === '1';
+          return matchesSearch && matchesFilter;
+        });
+        var totalPages = Math.max(1, Math.ceil(matches.length / userPerPage));
+        if (userCurrentPage > totalPages) userCurrentPage = totalPages;
+        var offset = (userCurrentPage - 1) * userPerPage;
+        var pageRows = matches.slice(offset, offset + userPerPage);
+        userRows.forEach(function (row) { row.hidden = true; });
+        pageRows.forEach(function (row) { row.hidden = false; });
+        if (visibleCount) visibleCount.textContent = String(pageRows.length);
+        if (noResults) noResults.hidden = matches.length !== 0;
+        savRenderTablePagination(userPagination, userCurrentPage, totalPages, matches.length, userPerPage, function (page) {
+          userCurrentPage = page;
+          filterUsers();
+          var table = document.querySelector('.sav-directory-card .sav-users-table-wrap');
+          if (table && table.scrollIntoView) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+
+      function savUserSortValue(row, key) {
+        if (key === 'role') return String(row.getAttribute('data-sav-sort-role') || '');
+        return Number(row.getAttribute('data-sav-sort-' + key) || 0);
+      }
+
+      function savRefreshUserSortButtons() {
+        userSortButtons.forEach(function (button) {
+          var key = button.getAttribute('data-sav-user-sort') || '';
+          var active = key === userSortState.key;
+          var icon = button.querySelector('i');
+          button.classList.toggle('active', active);
+          if (icon) icon.textContent = active ? (userSortState.direction === 'asc' ? '↑' : '↓') : '↕';
+          var th = button.closest('th');
+          if (th) th.setAttribute('aria-sort', active ? (userSortState.direction === 'asc' ? 'ascending' : 'descending') : 'none');
+        });
+      }
+
+      function savSortUsers(key) {
+        if (!usersTableBody || !key) return;
+        if (userSortState.key === key) {
+          userSortState.direction = userSortState.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+          userSortState.key = key;
+          userSortState.direction = key === 'registered' || key === 'last_login' || key === 'status' ? 'desc' : 'asc';
+        }
+        var direction = userSortState.direction === 'asc' ? 1 : -1;
+        userRows = userRows.filter(function (row) { return row && row.isConnected; });
+        userRows.sort(function (a, b) {
+          // Keep Online users grouped first when sorting any column other than Status.
+          if (key !== 'status') {
+            var aOnline = Number(a.getAttribute('data-sav-sort-status') || 0);
+            var bOnline = Number(b.getAttribute('data-sav-sort-status') || 0);
+            if (aOnline !== bOnline) return bOnline - aOnline;
+          }
+          var aValue = savUserSortValue(a, key);
+          var bValue = savUserSortValue(b, key);
+          var result = 0;
+          if (key === 'role') result = aValue.localeCompare(bValue, undefined, { sensitivity: 'base' });
+          else result = aValue === bValue ? 0 : (aValue < bValue ? -1 : 1);
+          if (result === 0 && key !== 'registered') {
+            var aRegistered = Number(a.getAttribute('data-sav-sort-registered') || 0);
+            var bRegistered = Number(b.getAttribute('data-sav-sort-registered') || 0);
+            result = bRegistered - aRegistered;
+            return result;
+          }
+          return result * direction;
+        });
+        userRows.forEach(function (row) { usersTableBody.appendChild(row); });
+        if (noResults) usersTableBody.appendChild(noResults);
+        userCurrentPage = 1;
+        savRefreshUserSortButtons();
+        filterUsers();
+      }
+
+      userSortButtons.forEach(function (button) {
+        button.addEventListener('click', function () { savSortUsers(button.getAttribute('data-sav-user-sort') || ''); });
+      });
+      userSearch.addEventListener('input', function () { userCurrentPage = 1; filterUsers(); });
+      if (userFilter) userFilter.addEventListener('change', function () { userCurrentPage = 1; filterUsers(); });
+      savRefreshUserSortButtons();
+      filterUsers();
+    }
+
+    var usersViewButtons = Array.prototype.slice.call(document.querySelectorAll('[data-sav-users-view]'));
+    var usersViewPanels = Array.prototype.slice.call(document.querySelectorAll('[data-sav-users-view-panel]'));
+    function activateUsersView(name) {
+      if (!document.querySelector('[data-sav-users-view-panel="' + name + '"]')) name = 'directory';
+      usersViewButtons.forEach(function (button) {
+        var active = button.getAttribute('data-sav-users-view') === name;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      usersViewPanels.forEach(function (panel) {
+        var active = panel.getAttribute('data-sav-users-view-panel') === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+      });
+      try { window.sessionStorage.setItem('sav_users_view', name); } catch (e) {}
+    }
+    usersViewButtons.forEach(function (button) {
+      button.addEventListener('click', function () { activateUsersView(button.getAttribute('data-sav-users-view') || 'directory'); });
+    });
+    var savedUsersView = 'directory';
+    try { savedUsersView = window.sessionStorage.getItem('sav_users_view') || 'directory'; } catch (e) {}
+    activateUsersView(savedUsersView);
+
+    document.querySelectorAll('[data-sav-open-user-directory]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        activate('users', true);
+        activateUsersView('directory');
+        var usersTabs = document.querySelector('.sav-users-view-tabs');
+        if (usersTabs && usersTabs.scrollIntoView) usersTabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    var activitySearch = document.querySelector('[data-sav-activity-search]');
+    var activityStatus = document.querySelector('[data-sav-activity-status]');
+    var activityRows = Array.prototype.slice.call(document.querySelectorAll('[data-sav-activity-row]'));
+    var activityVisible = document.querySelector('[data-sav-activity-visible]');
+    var activityNoResults = document.querySelector('.sav-activity-no-results');
+    var activityPagination = document.querySelector('[data-sav-activity-pagination]');
+    var activityCurrentPage = 1;
+    var activityPerPage = 20;
+    function filterAuthenticationActivity() {
+      var query = activitySearch ? String(activitySearch.value || '').toLowerCase().trim() : '';
+      var status = activityStatus ? activityStatus.value : '';
+      var matches = activityRows.filter(function (row) {
+        var matchesQuery = !query || String(row.getAttribute('data-sav-activity-search-text') || '').indexOf(query) !== -1;
+        var matchesStatus = !status || row.getAttribute('data-sav-activity-status-value') === status;
+        return matchesQuery && matchesStatus;
+      });
+      var totalPages = Math.max(1, Math.ceil(matches.length / activityPerPage));
+      if (activityCurrentPage > totalPages) activityCurrentPage = totalPages;
+      var offset = (activityCurrentPage - 1) * activityPerPage;
+      var pageRows = matches.slice(offset, offset + activityPerPage);
+      activityRows.forEach(function (row) { row.hidden = true; });
+      pageRows.forEach(function (row) { row.hidden = false; });
+      if (activityVisible) activityVisible.textContent = String(pageRows.length);
+      if (activityNoResults) activityNoResults.hidden = matches.length !== 0 || activityRows.length === 0;
+      savRenderTablePagination(activityPagination, activityCurrentPage, totalPages, matches.length, activityPerPage, function (page) {
+        activityCurrentPage = page;
+        filterAuthenticationActivity();
+        var table = document.querySelector('.sav-activity-card .sav-users-table-wrap');
+        if (table && table.scrollIntoView) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+    if (activitySearch) activitySearch.addEventListener('input', function () { activityCurrentPage = 1; filterAuthenticationActivity(); });
+    if (activityStatus) activityStatus.addEventListener('change', function () { activityCurrentPage = 1; filterAuthenticationActivity(); });
+    if (activityRows.length || activityPagination) filterAuthenticationActivity();
+
+    document.querySelectorAll('[data-sav-reject-registration]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        if (!window.confirm('Reject this registration? The account will remain stored but will not be able to sign in.')) event.preventDefault();
+      });
+    });
+
+    var emergencyResetButton = document.querySelector('[data-sav-emergency-reset]');
+    if (emergencyResetButton) {
+      emergencyResetButton.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (!window.confirm('Disable HMDIA authentication, registration, and API restrictions now? Users, pages, activity, design, and credentials will be preserved.')) return;
+        var emergencyForm = document.getElementById('sav-emergency-reset-form');
+        if (!emergencyForm || !savNativeSubmit(emergencyForm)) {
+          window.alert('The recovery request could not be submitted. Reload this screen and try again.');
+        }
+      });
+    }
+    var recoveryCopyButton = document.querySelector('[data-sav-copy-recovery]');
+    if (recoveryCopyButton) {
+      recoveryCopyButton.addEventListener('click', function () {
+        var code = document.querySelector('[data-sav-recovery-code]');
+        var value = code ? code.textContent : '';
+        if (!value) return;
+        var done = function () {
+          var label = recoveryCopyButton.querySelector('span:last-child');
+          if (label) label.textContent = 'Copied';
+          window.setTimeout(function () { if (label) label.textContent = 'Copy'; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done);
+        else {
+          var area = document.createElement('textarea');
+          area.value = value;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          done();
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-sav-force-logout]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+        if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.forceLogoutNonce) return;
+        var userName = btn.getAttribute('data-user-name') || 'this user';
+        var message = (HMDIA_Registration_Admin.forceLogoutConfirm || 'Force logout this user from all devices?').replace('this user', userName);
+        if (!window.confirm(message)) return;
+
+        var label = btn.querySelector('span:last-child');
+        var oldLabel = label ? label.textContent : btn.textContent;
+        btn.disabled = true;
+        btn.classList.add('is-loading');
+        if (label) label.textContent = 'Logging out…';
+
+        var data = new FormData();
+        data.set('action', 'sav_force_logout');
+        data.set('nonce', HMDIA_Registration_Admin.forceLogoutNonce);
+        data.set('user_id', btn.getAttribute('data-user-id') || '0');
+
+        fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+          .then(function (response) { return response.json(); })
+          .then(function (result) {
+            if (!result || !result.success) {
+              throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.forceLogoutError || 'Could not log out the user.'));
+            }
+            var row = btn.closest('[data-sav-user-row]');
+            var status = row ? row.querySelector('[data-sav-user-status]') : null;
+            var wasOnline = status && status.classList.contains('is-online');
+            if (status) {
+              status.classList.remove('is-online');
+              status.classList.add('is-offline');
+              status.innerHTML = '<i aria-hidden="true"></i>Offline';
+            }
+            if (row) row.setAttribute('data-sav-sort-status', '0');
+            if (wasOnline) {
+              var onlineCount = document.querySelector('[data-sav-users-online]');
+              if (onlineCount) onlineCount.textContent = String(Math.max(0, parseInt(onlineCount.textContent, 10) - 1));
+            }
+            if (label) label.textContent = 'Logged out';
+            btn.classList.remove('is-loading');
+            btn.classList.add('is-done', 'is-disabled');
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('title', 'Force logout is available only while the user is Online.');
+          })
+          .catch(function (error) {
+            btn.disabled = false;
+            btn.classList.remove('is-loading');
+            if (label) label.textContent = oldLabel;
+            window.alert(error.message || (HMDIA_Registration_Admin.forceLogoutError || 'Could not log out the user.'));
+          });
+      });
+    });
+
+    // HMDIA User Details right-side drawer. Keep core profile/account editing inside User
+    // Directory while leaving the full WordPress profile available as an
+    // advanced fallback for third-party fields.
+    var savUserModal = document.querySelector('[data-sav-user-modal]');
+    var savUserModalBody = savUserModal ? savUserModal.querySelector('[data-sav-user-modal-body]') : null;
+    var savUserModalLastTrigger = null;
+    var savUserModalCloseTimer = 0;
+    var savUserModalFocusTimer = 0;
+    var savUserModalGeneration = 0;
+    var savUserModalBackground = [];
+
+    // A profile form cannot be inserted inside the page's settings form.
+    if (savUserModal) document.body.appendChild(savUserModal);
+
+    function savUserModalIsolateBackground(isolate) {
+      if (!isolate) {
+        savUserModalBackground.forEach(function (entry) {
+          if (!entry.wasInert) entry.element.removeAttribute('inert');
+        });
+        savUserModalBackground = [];
+        return;
+      }
+      if (savUserModalBackground.length) return;
+      Array.prototype.forEach.call(document.body.children, function (element) {
+        if (element === savUserModal || /^(SCRIPT|STYLE|LINK)$/.test(element.tagName)) return;
+        savUserModalBackground.push({ element: element, wasInert: element.hasAttribute('inert') });
+        element.setAttribute('inert', '');
+      });
+    }
+
+    function savFocusWithoutScroll(element) {
+      if (!element || !element.focus) return;
+      var x = window.pageXOffset || document.documentElement.scrollLeft || 0;
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      try {
+        element.focus({ preventScroll: true });
+      } catch (error) {
+        element.focus();
+        window.scrollTo(x, y);
+      }
+    }
+
+    function savUserModalMessage(message, type) {
+      if (!savUserModalBody) return;
+      var notice = savUserModalBody.querySelector('[data-sav-user-modal-message]');
+      if (!notice) return;
+      notice.hidden = !message;
+      notice.className = 'sav-user-modal-message' + (type ? ' is-' + type : '');
+      notice.textContent = message || '';
+    }
+
+    function savCloseUserModal() {
+      if (!savUserModal || savUserModal.hidden) return;
+      savUserModalGeneration += 1;
+      window.clearTimeout(savUserModalCloseTimer);
+      window.clearTimeout(savUserModalFocusTimer);
+      savUserModal.classList.remove('is-open');
+      savUserModal.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('sav-user-modal-open');
+      document.body.classList.remove('sav-user-modal-open');
+
+      var lastTrigger = savUserModalLastTrigger;
+      savUserModalLastTrigger = null;
+      var finishClose = function () {
+        savUserModal.hidden = true;
+        savUserModalIsolateBackground(false);
+        if (lastTrigger && lastTrigger.focus) savFocusWithoutScroll(lastTrigger);
+      };
+
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finishClose();
+      } else {
+        savUserModalCloseTimer = window.setTimeout(finishClose, 400);
+      }
+    }
+
+    function savUpdateUserDirectoryRow(user) {
+      if (!user || !user.id) return;
+      var row = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(user.id) + '"]');
+      if (!row) return;
+      var name = row.querySelector('[data-sav-user-row-name]');
+      var email = row.querySelector('[data-sav-user-row-email]');
+      var role = row.querySelector('.sav-role-badge');
+      var avatar = row.querySelector('.sav-user-avatar');
+      if (name) name.textContent = user.display_name || user.username || '';
+      if (email) email.textContent = user.email || '';
+      if (role) role.textContent = user.role || '';
+      if (avatar && user.avatar_url) avatar.src = user.avatar_url;
+      row.setAttribute('data-sav-sort-role', user.role_sort || String(user.role || '').toLowerCase());
+      row.setAttribute('data-sav-user-search-text', user.search_text || '');
+    }
+
+    function savRefreshUserModalSummary(user) {
+      if (!savUserModalBody || !user) return;
+      var name = savUserModalBody.querySelector('[data-sav-user-modal-name]');
+      var email = savUserModalBody.querySelector('[data-sav-user-modal-email]');
+      var role = savUserModalBody.querySelector('[data-sav-user-modal-role]');
+      var avatar = savUserModalBody.querySelector('.sav-user-modal-avatar');
+      if (name) name.textContent = user.display_name || user.username || '';
+      if (email) email.textContent = user.email || '';
+      if (role) role.textContent = user.role || '';
+      if (avatar && user.avatar_url) avatar.src = user.avatar_url;
+    }
+
+    function savActivateUserModalTab(name) {
+      if (!savUserModalBody) return;
+      var tabs = Array.prototype.slice.call(savUserModalBody.querySelectorAll('[data-sav-user-modal-tab]'));
+      var panels = Array.prototype.slice.call(savUserModalBody.querySelectorAll('[data-sav-user-modal-panel]'));
+      if (!savUserModalBody.querySelector('[data-sav-user-modal-panel="' + name + '"]')) name = 'profile';
+      tabs.forEach(function (tab) {
+        var active = tab.getAttribute('data-sav-user-modal-tab') === name;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      panels.forEach(function (panel) {
+        var active = panel.getAttribute('data-sav-user-modal-panel') === name;
+        panel.classList.toggle('active', active);
+        panel.hidden = !active;
+      });
+    }
+
+    function savUserManagerRequest(action, values) {
+      if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.userManagerNonce) {
+        return Promise.reject(new Error((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.userManagerError) || 'User management is unavailable.'));
+      }
+      var body = new FormData();
+      body.set('action', action);
+      body.set('nonce', HMDIA_Registration_Admin.userManagerNonce);
+      Object.keys(values || {}).forEach(function (key) { body.set(key, values[key]); });
+      return fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+        .then(function (response) {
+          return response.json().catch(function () { throw new Error((HMDIA_Registration_Admin.userManagerError || 'The request could not be completed.')); });
+        })
+        .then(function (result) {
+          if (!result || !result.success) {
+            throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.userManagerError || 'The request could not be completed.'));
+          }
+          return result.data || {};
+        });
+    }
+
+    function savOpenUserModal(userId, trigger) {
+      if (!savUserModal || !savUserModalBody || !userId) return;
+      var generation = ++savUserModalGeneration;
+      savUserModalLastTrigger = trigger || document.activeElement;
+      window.clearTimeout(savUserModalCloseTimer);
+      window.clearTimeout(savUserModalFocusTimer);
+      savUserModal.classList.remove('is-open');
+      savUserModal.hidden = false;
+      savUserModal.setAttribute('aria-hidden', 'false');
+      savUserModalIsolateBackground(true);
+      document.documentElement.classList.add('sav-user-modal-open');
+      document.body.classList.add('sav-user-modal-open');
+      savUserModalBody.innerHTML = '<div class="sav-user-modal-loading"><span class="spinner is-active" aria-hidden="true"></span><span>Loading user details…</span></div>';
+
+      // Commit the fully off-canvas start position before enabling the transition.
+      // Do not focus anything inside the drawer until it has arrived: focusing an
+      // offscreen transformed element can make Chromium/Brave horizontally scroll
+      // the WordPress admin page, which looks like the drawer shoots left then back.
+      var dialog = savUserModal.querySelector('.sav-user-modal-dialog');
+      if (dialog) void dialog.offsetWidth;
+      window.requestAnimationFrame(function () {
+        if (savUserModal.hidden) return;
+        savUserModal.classList.add('is-open');
+        var close = savUserModal.querySelector('.sav-user-modal-close');
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          savFocusWithoutScroll(close);
+          return;
+        }
+        savUserModalFocusTimer = window.setTimeout(function () {
+          if (!savUserModal.hidden && savUserModal.classList.contains('is-open')) savFocusWithoutScroll(close);
+        }, 420);
+      });
+
+      savUserManagerRequest('hmdia_registration_user_details', { user_id: String(userId) })
+        .then(function (data) {
+          if (generation !== savUserModalGeneration) return;
+          savUserModalBody.innerHTML = data.html || '';
+          savActivateUserModalTab('profile');
+        })
+        .catch(function (error) {
+          if (generation !== savUserModalGeneration) return;
+          savUserModalBody.innerHTML = '<div class="sav-user-modal-load-error"><span class="dashicons dashicons-warning" aria-hidden="true"></span><strong>Could not load user details</strong><p></p><button type="button" class="button" data-sav-user-modal-close>Close</button></div>';
+          var paragraph = savUserModalBody.querySelector('p');
+          if (paragraph) paragraph.textContent = error.message || (HMDIA_Registration_Admin.userManagerError || 'Please try again.');
+        });
+    }
+
+    document.querySelectorAll('[data-sav-user-open]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        savOpenUserModal(button.getAttribute('data-user-id') || '0', button);
+      });
+    });
+
+    if (savUserModal) {
+      savUserModal.addEventListener('click', function (event) {
+        var close = event.target.closest('[data-sav-user-modal-close]');
+        if (close) {
+          event.preventDefault();
+          savCloseUserModal();
+          return;
+        }
+
+        var tab = event.target.closest('[data-sav-user-modal-tab]');
+        if (tab && savUserModalBody && savUserModalBody.contains(tab)) {
+          event.preventDefault();
+          savActivateUserModalTab(tab.getAttribute('data-sav-user-modal-tab') || 'profile');
+          return;
+        }
+
+        var passwordReset = event.target.closest('[data-sav-user-password-reset]');
+        if (passwordReset && savUserModalBody && savUserModalBody.contains(passwordReset)) {
+          event.preventDefault();
+          var form = savUserModalBody.querySelector('[data-sav-user-modal-form]');
+          var userIdField = form ? form.querySelector('[name="user_id"]') : null;
+          var userId = userIdField ? (userIdField.value || '0') : '0';
+          if (!window.confirm('Send a WordPress password reset email to this user?')) return;
+          var oldText = passwordReset.textContent;
+          passwordReset.disabled = true;
+          passwordReset.classList.add('is-loading');
+          var label = passwordReset.querySelector('span:last-child');
+          if (label) label.textContent = 'Sending…';
+          savUserManagerRequest('hmdia_registration_user_password_reset', { user_id: String(userId) })
+            .then(function (data) {
+              savUserModalMessage(data.message || HMDIA_Registration_Admin.userPasswordResetSent || 'Password reset email sent.', 'success');
+              if (label) label.textContent = 'Email sent';
+              window.setTimeout(function () {
+                passwordReset.disabled = false;
+                passwordReset.classList.remove('is-loading');
+                if (label) label.textContent = 'Send password reset email';
+              }, 1200);
+            })
+            .catch(function (error) {
+              passwordReset.disabled = false;
+              passwordReset.classList.remove('is-loading');
+              if (label) label.textContent = oldText.trim() || 'Send password reset email';
+              savUserModalMessage(error.message || 'The password reset email could not be sent.', 'error');
+            });
+          return;
+        }
+
+        var deleteUser = event.target.closest('[data-sav-user-delete]');
+        if (deleteUser && savUserModalBody && savUserModalBody.contains(deleteUser)) {
+          event.preventDefault();
+          var deleteUserId = deleteUser.getAttribute('data-user-id') || '0';
+          var deleteUserName = deleteUser.getAttribute('data-user-name') || 'this user';
+          var deleteMessage = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.userDeleteConfirm) || 'Delete this user? Their WordPress content will be reassigned to your account. This cannot be undone.';
+          deleteMessage = deleteMessage.replace('this user', deleteUserName);
+          if (!window.confirm(deleteMessage)) return;
+          deleteUser.disabled = true;
+          deleteUser.classList.add('is-loading');
+          var deleteLabel = deleteUser.querySelector('span:last-child');
+          if (deleteLabel) deleteLabel.textContent = 'Deleting…';
+          var directoryRow = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(deleteUserId) + '"]');
+          var wasPending = directoryRow && directoryRow.getAttribute('data-sav-user-approval') === 'pending';
+          var wasOnline = directoryRow && Number(directoryRow.getAttribute('data-sav-sort-status') || 0) === 1;
+          savUserManagerRequest('hmdia_registration_user_delete', { user_id: String(deleteUserId) })
+            .then(function (data) {
+              if (directoryRow) directoryRow.remove();
+              var totalUsers = document.querySelector('[data-sav-users-total]');
+              if (totalUsers) totalUsers.textContent = String(Math.max(0, parseInt(totalUsers.textContent, 10) - 1));
+              if (wasPending) {
+                var pendingUsers = document.querySelector('[data-sav-users-pending]');
+                if (pendingUsers) pendingUsers.textContent = String(Math.max(0, parseInt(pendingUsers.textContent, 10) - 1));
+              }
+              if (wasOnline) {
+                var onlineUsers = document.querySelector('[data-sav-users-online]');
+                if (onlineUsers) onlineUsers.textContent = String(Math.max(0, parseInt(onlineUsers.textContent, 10) - 1));
+              }
+              if (deleteLabel) deleteLabel.textContent = 'Deleted';
+              deleteUser.classList.remove('is-loading');
+              savUserModalMessage(data.message || 'User deleted.', 'success');
+              if (userSearch) userSearch.dispatchEvent(new Event('input'));
+              window.setTimeout(function () {
+                savUserModalLastTrigger = userSearch || null;
+                savCloseUserModal();
+              }, 650);
+            })
+            .catch(function (error) {
+              deleteUser.disabled = false;
+              deleteUser.classList.remove('is-loading');
+              if (deleteLabel) deleteLabel.textContent = 'Delete user';
+              savUserModalMessage(error.message || (HMDIA_Registration_Admin.userDeleteError || 'The user could not be deleted.'), 'error');
+            });
+          return;
+        }
+
+        var approval = event.target.closest('[data-sav-user-approval]');
+        if (approval && savUserModalBody && savUserModalBody.contains(approval)) {
+          event.preventDefault();
+          var decision = approval.getAttribute('data-sav-user-approval') || '';
+          var modalForm = savUserModalBody.querySelector('[data-sav-user-modal-form]');
+          var approvalUserIdField = modalForm ? modalForm.querySelector('[name="user_id"]') : null;
+          var approvalUserId = approvalUserIdField ? (approvalUserIdField.value || '0') : '0';
+          if (decision === 'reject' && !window.confirm('Reject this registration? The account will remain stored but will not be able to sign in.')) return;
+          approval.disabled = true;
+          savUserManagerRequest('hmdia_registration_user_registration_decision', { user_id: String(approvalUserId), decision: decision })
+            .then(function (data) {
+              var status = savUserModalBody.querySelector('[data-sav-user-approval-status]');
+              var access = savUserModalBody.querySelector('[data-sav-user-access-status]');
+              var actions = savUserModalBody.querySelector('[data-sav-user-approval-actions]');
+              if (status) {
+                status.textContent = data.label || (decision === 'approve' ? 'Approved' : 'Rejected');
+                status.className = 'sav-user-account-status is-' + (data.status || (decision === 'approve' ? 'approved' : 'rejected'));
+              }
+              if (access) {
+                var allowed = (data.status || '') === 'approved';
+                access.textContent = allowed ? 'Allowed' : 'Blocked';
+                access.className = 'sav-user-account-status ' + (allowed ? 'is-approved' : 'is-rejected');
+              }
+              if (actions) {
+                actions.innerHTML = (data.status === 'rejected') ? '<button type="button" class="button button-primary" data-sav-user-approval="approve"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span><span>Approve registration</span></button>' : '';
+              }
+              var row = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(approvalUserId) + '"]');
+              if (row) {
+                row.setAttribute('data-sav-user-approval', data.status || '');
+                row.querySelectorAll('.sav-approve-user,.sav-reject-user').forEach(function (item) { item.remove(); });
+                var rowApproval = row.querySelector('.sav-approval-status');
+                if (rowApproval) {
+                  rowApproval.textContent = 'Registration: ' + (data.label || '');
+                  rowApproval.className = 'sav-approval-status is-' + (data.status || '');
+                }
+              }
+              savUserModalMessage(data.message || 'Registration updated.', 'success');
+            })
+            .catch(function (error) {
+              approval.disabled = false;
+              savUserModalMessage(error.message || 'The registration could not be updated.', 'error');
+            });
+          return;
+        }
+
+        var modalForceLogout = event.target.closest('[data-sav-user-modal-force-logout]');
+        if (modalForceLogout && savUserModalBody && savUserModalBody.contains(modalForceLogout)) {
+          event.preventDefault();
+          if (modalForceLogout.disabled || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.forceLogoutNonce) return;
+          var forceUserName = modalForceLogout.getAttribute('data-user-name') || 'this user';
+          var forceMessage = (HMDIA_Registration_Admin.forceLogoutConfirm || 'Force logout this user from all devices?').replace('this user', forceUserName);
+          if (!window.confirm(forceMessage)) return;
+          modalForceLogout.disabled = true;
+          var forceLabel = modalForceLogout.querySelector('span:last-child');
+          if (forceLabel) forceLabel.textContent = 'Logging out…';
+          var forceBody = new FormData();
+          forceBody.set('action', 'sav_force_logout');
+          forceBody.set('nonce', HMDIA_Registration_Admin.forceLogoutNonce);
+          forceBody.set('user_id', modalForceLogout.getAttribute('data-user-id') || '0');
+          fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: forceBody })
+            .then(function (response) { return response.json(); })
+            .then(function (result) {
+              if (!result || !result.success) throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.forceLogoutError || 'Could not log out the user.'));
+              var sessionsPanel = savUserModalBody.querySelector('[data-sav-user-modal-panel="sessions"]');
+              var list = sessionsPanel ? sessionsPanel.querySelector('.sav-user-session-list') : null;
+              var summary = sessionsPanel ? sessionsPanel.querySelector('.sav-user-session-summary strong') : null;
+              var presence = sessionsPanel ? sessionsPanel.querySelector('.sav-presence') : null;
+              if (list) list.innerHTML = '<div class="sav-user-session-empty"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span><span>No active WordPress sessions were found.</span></div>';
+              if (summary) summary.textContent = '0 active sessions';
+              if (presence) { presence.className = 'sav-presence is-offline'; presence.innerHTML = '<i aria-hidden="true"></i>Offline'; }
+              if (forceLabel) forceLabel.textContent = 'Logged out';
+              savUserModalMessage(result.data.message || 'User logged out.', 'success');
+              var row = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(modalForceLogout.getAttribute('data-user-id') || '0') + '"]');
+              if (row) {
+                row.setAttribute('data-sav-sort-status', '0');
+                var status = row.querySelector('[data-sav-user-status]');
+                if (status) { status.className = 'sav-presence is-offline'; status.innerHTML = '<i aria-hidden="true"></i>Offline'; }
+                var tableLogout = row.querySelector('[data-sav-force-logout]');
+                if (tableLogout) { tableLogout.disabled = true; tableLogout.classList.add('is-disabled'); tableLogout.setAttribute('aria-disabled', 'true'); }
+              }
+            })
+            .catch(function (error) {
+              modalForceLogout.disabled = false;
+              if (forceLabel) forceLabel.textContent = 'Force logout all sessions';
+              savUserModalMessage(error.message || (HMDIA_Registration_Admin.forceLogoutError || 'Could not log out the user.'), 'error');
+            });
+        }
+      });
+
+      savUserModal.addEventListener('submit', function (event) {
+        var form = event.target.closest('[data-sav-user-modal-form]');
+        if (!form || !savUserModalBody || !savUserModalBody.contains(form)) return;
+        event.preventDefault();
+        if (form.getAttribute('aria-busy') === 'true') return;
+        var save = form.querySelector('[data-sav-user-modal-save]');
+        var label = save ? save.querySelector('span:last-child') : null;
+        var data = new FormData(form);
+        form.setAttribute('aria-busy', 'true');
+        if (save) save.disabled = true;
+        if (label) label.textContent = 'Saving…';
+        var values = {};
+        data.forEach(function (value, key) { values[key] = value; });
+        savUserManagerRequest('hmdia_registration_user_update', values)
+          .then(function (result) {
+            form.removeAttribute('aria-busy');
+            if (save) save.disabled = false;
+            if (label) label.textContent = 'Save changes';
+            savUpdateUserDirectoryRow(result.user || {});
+            if (!savUserModalBody.contains(form)) return;
+            savRefreshUserModalSummary(result.user || {});
+            savUserModalMessage(result.message || HMDIA_Registration_Admin.userManagerSaved || 'User changes saved.', 'success');
+          })
+          .catch(function (error) {
+            form.removeAttribute('aria-busy');
+            if (save) save.disabled = false;
+            if (label) label.textContent = 'Save changes';
+            if (!savUserModalBody.contains(form)) return;
+            savUserModalMessage(error.message || HMDIA_Registration_Admin.userManagerError || 'The user could not be updated.', 'error');
+          });
+      });
+    }
+
+    document.addEventListener('keydown', function (event) {
+      if (!savUserModal || savUserModal.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        savCloseUserModal();
+      } else if (event.key === 'Tab') {
+        var controls = Array.prototype.filter.call(savUserModal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]'), function (element) {
+          return !element.disabled && element.tabIndex >= 0 && element.getClientRects().length;
+        });
+        var first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !savUserModal.contains(document.activeElement))) {
+          event.preventDefault(); savFocusWithoutScroll(last);
+        } else if (!event.shiftKey && (document.activeElement === last || !savUserModal.contains(document.activeElement))) {
+          event.preventDefault(); savFocusWithoutScroll(first);
+        }
+      }
+    });
+
+    // Secret-key visibility toggles for CAPTCHA providers.
+    document.querySelectorAll('[data-sav-secret-key-toggle]').forEach(function (toggle) {
+      var control = toggle.closest('.sav-secret-key-control');
+      var input = control ? control.querySelector('[data-sav-secret-key-input]') : null;
+      if (!input) return;
+      toggle.addEventListener('click', function () {
+        var willShow = input.type === 'password';
+        input.type = willShow ? 'text' : 'password';
+        toggle.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+        toggle.setAttribute('aria-label', willShow ? 'Hide secret key' : 'Show secret key');
+        toggle.setAttribute('title', willShow ? 'Hide secret key' : 'Show secret key');
+        var icon = toggle.querySelector('.dashicons');
+        if (icon) {
+          icon.classList.toggle('dashicons-visibility', !willShow);
+          icon.classList.toggle('dashicons-hidden', willShow);
+        }
+      });
+    });
+
+    // License activation / validation. RLP- is enforced here for immediate
+    // feedback and again by WPLV before either license source is queried.
+    var licenseStatusMessage = document.querySelector('[data-sav-license-status-message]');
+    var licenseKeyInput = document.querySelector('[name="sav[license_key]"]');
+    var licenseKeyToggle = document.querySelector('[data-sav-license-key-toggle]');
+    if (licenseKeyInput && licenseKeyToggle) {
+      licenseKeyToggle.addEventListener('click', function () {
+        var willShow = licenseKeyInput.type === 'password';
+        licenseKeyInput.type = willShow ? 'text' : 'password';
+        licenseKeyToggle.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+        licenseKeyToggle.setAttribute('aria-label', willShow ? 'Hide license key' : 'Show license key');
+        licenseKeyToggle.setAttribute('title', willShow ? 'Hide license key' : 'Show license key');
+        var icon = licenseKeyToggle.querySelector('.dashicons');
+        if (icon) {
+          icon.classList.toggle('dashicons-visibility', !willShow);
+          icon.classList.toggle('dashicons-hidden', willShow);
+        }
+      });
+    }
+    document.querySelectorAll('[data-sav-license-action]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.licenseNonce) return;
+        var mode = button.getAttribute('data-sav-license-action') || '';
+        if (!mode) return;
+        if (mode === 'deactivate' && !window.confirm(HMDIA_Registration_Admin.licenseDeactivateConfirm || 'Deactivate this license on the current website?')) return;
+
+        var key = licenseKeyInput ? String(licenseKeyInput.value || '').trim() : '';
+        if (mode !== 'deactivate' && !key) {
+          if (licenseStatusMessage) {
+            licenseStatusMessage.className = 'sav-license-ajax-status is-error';
+            licenseStatusMessage.textContent = 'Enter a license key.';
+          }
+          return;
+        }
+        if (mode !== 'deactivate' && key.toUpperCase().indexOf('RLP-') !== 0) {
+          if (licenseStatusMessage) {
+            licenseStatusMessage.className = 'sav-license-ajax-status is-error';
+            licenseStatusMessage.textContent = 'HMDIA Login & Registration license keys must start with RLP-.';
+          }
+          if (licenseKeyInput) licenseKeyInput.focus();
+          return;
+        }
+
+        var oldHtml = button.innerHTML;
+        var loadingText = mode === 'activate' ? (HMDIA_Registration_Admin.licenseActivating || 'Activating…') : (mode === 'check' ? (HMDIA_Registration_Admin.licenseChecking || 'Checking…') : (HMDIA_Registration_Admin.licenseDeactivating || 'Deactivating…'));
+        button.disabled = true;
+        button.classList.add('is-loading');
+        button.textContent = loadingText;
+        if (licenseStatusMessage) {
+          licenseStatusMessage.className = 'sav-license-ajax-status';
+          licenseStatusMessage.textContent = loadingText;
+        }
+
+        var data = new FormData();
+        data.set('action', 'sav_license_' + mode);
+        data.set('nonce', HMDIA_Registration_Admin.licenseNonce);
+        if (mode !== 'deactivate') data.set('license_key', key);
+
+        fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+          .then(function (response) { return response.json(); })
+          .then(function (result) {
+            if (!result || !result.success) {
+              throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.licenseError || 'The license request could not be completed.'));
+            }
+            if (licenseStatusMessage) {
+              licenseStatusMessage.className = 'sav-license-ajax-status is-success';
+              licenseStatusMessage.textContent = result.data && result.data.message ? result.data.message : 'License updated.';
+            }
+            window.setTimeout(function () { window.location.reload(); }, 650);
+          })
+          .catch(function (error) {
+            button.disabled = false;
+            button.classList.remove('is-loading');
+            button.innerHTML = oldHtml;
+            if (licenseStatusMessage) {
+              licenseStatusMessage.className = 'sav-license-ajax-status is-error';
+              licenseStatusMessage.textContent = error.message || (HMDIA_Registration_Admin.licenseError || 'The license request could not be completed.');
+            }
+          });
+      });
+    });
+
+    if (settingsForm) {
+      var mainSaveButton = settingsForm.querySelector('[data-sav-save-settings]');
+      var mainSaveLabelNode = mainSaveButton ? mainSaveButton.querySelector('[data-sav-save-label]') : null;
+      var mainSaveIcon = mainSaveButton ? mainSaveButton.querySelector('.dashicons') : null;
+      var mainSaveLabel = mainSaveLabelNode ? mainSaveLabelNode.textContent : 'Save Changes';
+      var settingsSaveBar = window.HMDIA_Registration_SettingsSaveBar ? window.HMDIA_Registration_SettingsSaveBar(settingsForm) : null;
+      var mainSaveLastSubmitter = null;
+
+      // SubmitEvent.submitter is missing in older Safari/WebViews. Remember the
+      // clicked submit control so utility/reset buttons are never mistaken for
+      // the main AJAX Save settings button.
+      settingsForm.addEventListener('click', function (event) {
+        var target = event.target && event.target.closest ? event.target.closest('button[type="submit"],input[type="submit"]') : null;
+        if (target && (target.form === settingsForm || settingsForm.contains(target))) mainSaveLastSubmitter = target;
+      }, true);
+
+      function setMainSaveLabel(label) {
+        if (mainSaveLabelNode) mainSaveLabelNode.textContent = label;
+      }
+
+      function setMainSaveDirty() {
+        if (settingsSaveBar) settingsSaveBar.refresh();
+      }
+
+      function resetMainSaveLoading() {
+        if (!mainSaveButton) return;
+        mainSaveButton.classList.remove('is-loading', 'is-saved');
+        mainSaveButton.removeAttribute('aria-busy');
+        if (mainSaveIcon) mainSaveIcon.className = 'dashicons dashicons-yes-alt';
+        setMainSaveLabel(mainSaveLabel);
+        setMainSaveDirty();
+      }
+
+      var uninstallCleanupToggle = settingsForm.querySelector('input[name="sav[uninstall_cleanup]"]');
+      var uninstallPagesToggle = settingsForm.querySelector('input[name="sav[uninstall_pages]"]');
+      var uninstallPagesOption = settingsForm.querySelector('[data-sav-uninstall-pages]');
+      function syncUninstallPagesVisibility() {
+        if (uninstallPagesOption) uninstallPagesOption.hidden = !uninstallCleanupToggle.checked;
+        if (uninstallPagesToggle && !uninstallCleanupToggle.checked) uninstallPagesToggle.checked = false;
+      }
+      function setUninstallControlsBusy(busy) {
+        if (uninstallCleanupToggle) uninstallCleanupToggle.disabled = busy;
+        if (uninstallPagesToggle) uninstallPagesToggle.disabled = busy;
+      }
+      if (uninstallCleanupToggle) {
+        syncUninstallPagesVisibility();
+        uninstallCleanupToggle.addEventListener('change', syncUninstallPagesVisibility);
+      }
+
+      settingsForm.addEventListener('input', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions]')) return;
+        setMainSaveDirty(true);
+      }, true);
+      settingsForm.addEventListener('change', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions]')) return;
+        setMainSaveDirty(true);
+      }, true);
+
+      setMainSaveDirty(false);
+
+      function clearMainSaveNotice() {
+        var notice = settingsForm.querySelector('[data-sav-ajax-save-notice]');
+        if (notice) notice.remove();
+      }
+
+      function showMainSaveError(message) {
+        clearMainSaveNotice();
+        var notice = document.createElement('div');
+        notice.className = 'notice notice-error sav-ajax-save-notice';
+        notice.setAttribute('data-sav-ajax-save-notice', '');
+        notice.setAttribute('role', 'alert');
+        var paragraph = document.createElement('p');
+        paragraph.textContent = message || 'The settings could not be saved. Please try again.';
+        notice.appendChild(paragraph);
+        var tabsNav = settingsForm.querySelector('.sav-tabs');
+        if (tabsNav && tabsNav.parentNode) tabsNav.parentNode.insertBefore(notice, tabsNav.nextSibling);
+        else settingsForm.insertBefore(notice, settingsForm.firstChild);
+      }
+
+      settingsForm.addEventListener('submit', function (event) {
+        if (settingsSaveBar && settingsSaveBar.isBusy()) { event.preventDefault(); return; }
+        if (window.tinyMCE && typeof window.tinyMCE.triggerSave === 'function') window.tinyMCE.triggerSave();
+        savPrepareContactFieldsForSave();
+        savSyncSharedEmailFieldsBeforeSave();
+
+        if (!mainSaveButton) return;
+        var resetInput = settingsForm.querySelector('[data-sav-reset-section-input]');
+        var isResetSubmit = !!(resetInput && resetInput.value);
+        var submitter = event.submitter || mainSaveLastSubmitter || document.activeElement;
+        mainSaveLastSubmitter = null;
+        var isOtherSubmitButton = !!(submitter && submitter !== mainSaveButton && submitter.matches && submitter.matches('button[type="submit"],input[type="submit"]'));
+
+        if (!isResetSubmit && !isOtherSubmitButton) {
+          var conditionalFormUrlError = savValidateConditionalFormUrls(true);
+          if (conditionalFormUrlError) {
+            event.preventDefault();
+            resetMainSaveLoading();
+            showMainSaveError(conditionalFormUrlError.message);
+            return;
+          }
+        }
+
+        if (!isResetSubmit && !isOtherSubmitButton && !savValidateTwoFactorPolicy(true)) {
+          event.preventDefault();
+          resetMainSaveLoading();
+          return;
+        }
+
+        // Reset and utility submits intentionally retain their normal request
+        // behavior. The shared save action refreshes after a successful response.
+        if (isResetSubmit || isOtherSubmitButton) return;
+        if (settingsSaveBar && !settingsSaveBar.isDirty()) { event.preventDefault(); return; }
+        if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || typeof window.fetch !== 'function') return;
+
+        event.preventDefault();
+        clearMainSaveNotice();
+        mainSaveButton.disabled = true;
+        mainSaveButton.classList.remove('is-pristine', 'is-saved');
+        mainSaveButton.classList.add('is-loading');
+        mainSaveButton.setAttribute('aria-busy', 'true');
+        mainSaveButton.setAttribute('aria-disabled', 'true');
+        setMainSaveLabel((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.savingSettings) || 'Saving…');
+
+        var payload = new FormData(settingsForm);
+        payload.set('action', 'hmdia_registration_save_settings');
+        // Collect every pending setting before disabling the form controls.
+        if (settingsSaveBar) settingsSaveBar.setBusy(true);
+        else setUninstallControlsBusy(true);
+        var reloading = false;
+        var controller = window.AbortController ? new AbortController() : null;
+        var saveTimeout = controller ? window.setTimeout(function () { controller.abort(); }, 30000) : 0;
+        var request = {
+          method: 'POST',
+          credentials: 'same-origin',
+          body: payload
+        };
+        if (controller) request.signal = controller.signal;
+        fetch(HMDIA_Registration_Admin.ajaxUrl, request)
+          .then(function (response) {
+            return response.text().then(function (body) {
+              var result = null;
+              try { result = JSON.parse(body); } catch (e) {}
+              if (!result) throw new Error('The settings request returned an invalid response.');
+              if (!response.ok) throw new Error(result.data && result.data.message ? result.data.message : 'The settings could not be saved. Please try again.');
+              return result;
+            });
+          })
+          .then(function (result) {
+            if (!result || !result.success) {
+              var message = result && result.data && result.data.message
+                ? result.data.message
+                : 'The settings could not be saved. Please try again.';
+              throw new Error(message);
+            }
+            clearMainSaveNotice();
+            setMainSaveLabel((window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.settingsSaved) || 'Saved');
+            if (window.tinymce && window.tinymce.editors) window.tinymce.editors.forEach(function (editor) {
+              var field = editor.getElement && editor.getElement();
+              if (field && field.form === settingsForm && editor.setDirty) editor.setDirty(false);
+            });
+            document.dispatchEvent(new CustomEvent('sav:settings-saved'));
+            window.location.reload();
+            reloading = true;
+          })
+          .catch(function (error) {
+            if (settingsSaveBar) settingsSaveBar.setBusy(false);
+            resetMainSaveLoading();
+            setMainSaveDirty(true);
+            showMainSaveError(error && error.name !== 'AbortError' && error.message ? error.message : 'The settings could not be saved. Please try again.');
+          })
+          .then(function () {
+            window.clearTimeout(saveTimeout);
+            if (!reloading) {
+              if (settingsSaveBar) settingsSaveBar.setBusy(false);
+              else setUninstallControlsBusy(false);
+            }
+          });
+      });
+
+      window.addEventListener('pageshow', function () {
+        if (!settingsSaveBar || !settingsSaveBar.isBusy()) resetMainSaveLoading();
+      });
+    }
+
+    var emailPreviewTimer = null;
+    var emailPreviewRequest = 0;
+    var emailVariableTarget = null;
+
+    function savActiveEmailPanel() {
+      return document.querySelector('[data-panel="emails"] [data-email-section-panel].active:not([hidden])');
+    }
+
+    function savScheduleEmailPreview(panel, delay) {
+      if (!settingsForm || !window.HMDIA_Registration_Admin) return;
+      panel = panel || savActiveEmailPanel();
+      if (!panel || panel.hidden || !panel.classList.contains('active')) return;
+      var preview = panel.querySelector('[data-sav-email-live-preview]');
+      if (!preview || (preview.tagName && preview.tagName.toLowerCase() === 'details' && !preview.open)) return;
+      var emailsTab = panel.closest('[data-panel="emails"]');
+      if (!emailsTab || !emailsTab.classList.contains('active')) return;
+      window.clearTimeout(emailPreviewTimer);
+      emailPreviewTimer = window.setTimeout(function () {
+        savRenderEmailPreview(panel);
+      }, typeof delay === 'number' ? delay : 420);
+    }
+
+    function savRenderActiveEmailPreview() {
+      savScheduleEmailPreview(savActiveEmailPanel(), 20);
+    }
+
+    document.querySelectorAll('[data-sav-email-live-preview]').forEach(function (preview) {
+      var frame = preview.querySelector('[data-sav-email-preview-frame]');
+      var body = preview.querySelector('.sav-email-live-preview-body');
+      var deviceButtons = preview.querySelectorAll('[data-sav-email-preview-device]');
+      var zoomMode = '100';
+      var deviceMode = 'desktop';
+      var naturalHeight = frame ? (parseFloat(window.getComputedStyle(frame).height) || 620) : 620;
+
+      function applyEmailPreviewZoom() {
+        if (!frame || !body) return;
+        var scale = 1;
+        frame.style.transformOrigin = 'top center';
+        frame.style.transform = scale < 0.999 ? 'scale(' + scale.toFixed(3) + ')' : 'none';
+        body.style.height = Math.ceil(naturalHeight * scale) + 'px';
+        body.setAttribute('data-preview-zoom', zoomMode);
+      }
+
+      function activateEmailPreviewZoom() {
+        zoomMode = '100';
+        window.requestAnimationFrame(applyEmailPreviewZoom);
+      }
+
+      function activateEmailPreviewDevice(name) {
+        if (name !== 'mobile') name = 'desktop';
+        deviceMode = name;
+        deviceButtons.forEach(function (button) {
+          var active = button.getAttribute('data-sav-email-preview-device') === name;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        preview.classList.toggle('is-mobile-preview', deviceMode === 'mobile');
+        window.requestAnimationFrame(applyEmailPreviewZoom);
+        try { window.sessionStorage.setItem('savEmailPreviewDevice', name); } catch (e) {}
+      }
+
+      preview.querySelectorAll('[data-sav-email-preview-control]').forEach(function (control) {
+        control.addEventListener('click', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+      });
+      deviceButtons.forEach(function (button) {
+        button.addEventListener('click', function () { activateEmailPreviewDevice(button.getAttribute('data-sav-email-preview-device')); });
+      });
+      var storedEmailPreviewDevice = 'desktop';
+      try {
+        storedEmailPreviewDevice = window.sessionStorage.getItem('savEmailPreviewDevice') || 'desktop';
+      } catch (e) {}
+      activateEmailPreviewDevice(storedEmailPreviewDevice);
+      activateEmailPreviewZoom();
+      if (frame) frame.addEventListener('load', applyEmailPreviewZoom);
+      preview.addEventListener('toggle', function () {
+        if (!preview.open) return;
+        var panel = preview.closest('[data-email-section-panel]');
+        savScheduleEmailPreview(panel, 20);
+        window.setTimeout(function () {
+          applyEmailPreviewZoom();
+          window.dispatchEvent(new Event('resize'));
+        }, 40);
+      });
+      window.addEventListener('resize', applyEmailPreviewZoom);
+    });
+
+    function savRenderEmailPreview(panel) {
+      if (!settingsForm || !window.HMDIA_Registration_Admin || !panel || panel.hidden) return;
+      var preview = panel.querySelector('[data-sav-email-live-preview]');
+      if (!preview) return;
+      var frame = preview.querySelector('[data-sav-email-preview-frame]');
+      var subject = preview.querySelector('[data-sav-email-preview-subject]');
+      var state = preview.querySelector('[data-sav-email-preview-state]');
+      var emailType = (frame && frame.getAttribute('data-email-type')) || panel.getAttribute('data-email-preview-type') || 'registration_otp';
+      if (!frame || !emailType) return;
+
+      if (window.tinyMCE && typeof window.tinyMCE.triggerSave === 'function') window.tinyMCE.triggerSave();
+      var data = new FormData(settingsForm);
+      data.set('action', 'hmdia_registration_email_preview');
+      data.set('nonce', HMDIA_Registration_Admin.nonce);
+      data.set('email_type', emailType);
+
+      var requestId = ++emailPreviewRequest;
+      preview.classList.add('is-updating');
+      if (!frame.srcdoc && state) {
+        state.textContent = 'Loading preview…';
+        state.hidden = false;
+      }
+
+      fetch(HMDIA_Registration_Admin.ajaxUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: data
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (result) {
+          if (requestId !== emailPreviewRequest) return;
+          if (!result || !result.success || !result.data) {
+            throw new Error(result && result.data && result.data.message ? result.data.message : 'Could not render the preview.');
+          }
+          if (subject) subject.textContent = result.data.subject ? 'Subject: ' + result.data.subject : '';
+          frame.srcdoc = result.data.html || '';
+          if (state) state.hidden = true;
+          preview.classList.remove('is-updating');
+        })
+        .catch(function (error) {
+          if (requestId !== emailPreviewRequest) return;
+          if (state) {
+            state.textContent = error.message || 'Could not render the preview.';
+            state.hidden = false;
+          }
+          preview.classList.remove('is-updating');
+        });
+    }
+
+    var savTestEmailButton = document.querySelector('[data-sav-send-test-email]');
+    if (savTestEmailButton && settingsForm && window.HMDIA_Registration_Admin) {
+      savTestEmailButton.addEventListener('click', function () {
+        var panel = savTestEmailButton.closest('[data-email-section-panel="test_email"]');
+        var status = panel ? panel.querySelector('[data-sav-test-email-status]') : null;
+        var to = panel ? panel.querySelector('[name="sav_test_email_to"]') : null;
+        if (window.tinyMCE && typeof window.tinyMCE.triggerSave === 'function') window.tinyMCE.triggerSave();
+
+        if (!to || !to.value.trim()) {
+          if (status) {
+            status.className = 'sav-test-email-status is-error';
+            status.textContent = 'Enter a recipient email address.';
+          }
+          if (to) to.focus();
+          return;
+        }
+
+        var oldText = savTestEmailButton.textContent;
+        savTestEmailButton.disabled = true;
+        savTestEmailButton.classList.add('is-loading');
+        savTestEmailButton.textContent = HMDIA_Registration_Admin.testEmailSending || 'Sending…';
+        if (status) {
+          status.className = 'sav-test-email-status';
+          status.textContent = '';
+        }
+
+        var data = new FormData(settingsForm);
+        data.set('action', 'hmdia_registration_send_test_email');
+        data.set('nonce', HMDIA_Registration_Admin.testEmailNonce || '');
+
+        fetch(HMDIA_Registration_Admin.ajaxUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          body: data
+        })
+          .then(function (response) { return response.json(); })
+          .then(function (result) {
+            if (!result || !result.success) {
+              throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.testEmailError || 'The test email could not be sent.'));
+            }
+            if (status) {
+              status.className = 'sav-test-email-status is-success';
+              status.textContent = result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.testEmailSent || 'Test email sent.');
+            }
+          })
+          .catch(function (error) {
+            if (status) {
+              status.className = 'sav-test-email-status is-error';
+              status.textContent = error.message || (HMDIA_Registration_Admin.testEmailError || 'The test email could not be sent.');
+            }
+          })
+          .finally(function () {
+            savTestEmailButton.disabled = false;
+            savTestEmailButton.classList.remove('is-loading');
+            savTestEmailButton.textContent = oldText;
+          });
+      });
+    }
+
+    function savInsertAtCursor(input, text) {
+      if (!input) return false;
+      var start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+      var end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
+      input.value = input.value.slice(0, start) + text + input.value.slice(end);
+      var next = start + text.length;
+      if (typeof input.setSelectionRange === 'function') input.setSelectionRange(next, next);
+      input.focus();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+
+    document.addEventListener('focusin', function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var panel = target.closest('[data-panel="emails"] [data-email-section-panel]');
+      if (!panel) return;
+      if (target.matches('.sav-template-subject input, .sav-email-editor textarea.wp-editor-area')) {
+        emailVariableTarget = { type: 'input', element: target, panel: panel };
+      }
+    });
+
+    document.addEventListener('click', function (event) {
+      var variableButton = event.target.closest('[data-sav-email-variable]');
+      if (variableButton) {
+        event.preventDefault();
+        var panel = variableButton.closest('[data-email-section-panel]');
+        var token = variableButton.getAttribute('data-sav-email-variable') || '';
+        if (!panel || !token) return;
+
+        var inserted = false;
+        if (emailVariableTarget && emailVariableTarget.panel === panel) {
+          if (emailVariableTarget.type === 'input' && emailVariableTarget.element) {
+            inserted = savInsertAtCursor(emailVariableTarget.element, token);
+          } else if (emailVariableTarget.type === 'editor' && emailVariableTarget.editorId && window.tinyMCE) {
+            var targetEditor = window.tinyMCE.get(emailVariableTarget.editorId);
+            if (targetEditor && !targetEditor.isHidden()) {
+              targetEditor.execCommand('mceInsertContent', false, token);
+              targetEditor.focus();
+              inserted = true;
+            }
+          }
+        }
+
+        if (!inserted) {
+          var activeEditor = window.tinyMCE && window.tinyMCE.activeEditor ? window.tinyMCE.activeEditor : null;
+          if (activeEditor && activeEditor.getElement && panel.contains(activeEditor.getElement()) && !activeEditor.isHidden()) {
+            activeEditor.execCommand('mceInsertContent', false, token);
+            activeEditor.focus();
+            inserted = true;
+          }
+        }
+
+        if (!inserted) {
+          var editorWrap = panel.querySelector('.sav-email-editor[data-sav-editor-id]');
+          var editorId = editorWrap ? editorWrap.getAttribute('data-sav-editor-id') : '';
+          var editor = editorId && window.tinyMCE ? window.tinyMCE.get(editorId) : null;
+          if (editor && !editor.isHidden()) {
+            editor.execCommand('mceInsertContent', false, token);
+            editor.focus();
+            inserted = true;
+          } else if (editorWrap) {
+            inserted = savInsertAtCursor(editorWrap.querySelector('textarea.wp-editor-area'), token);
+          }
+        }
+
+        savScheduleEmailPreview(panel, 120);
+        return;
+      }
+
+      var controlLink = event.target.closest('[data-sav-email-control-link]');
+      if (controlLink) {
+        event.preventDefault();
+        activate('general', true);
+        activateGeneralSection(controlLink.getAttribute('data-sav-email-control-link') || 'authentication');
+        var settingName = controlLink.getAttribute('data-sav-focus-setting');
+        if (settingName) {
+          window.setTimeout(function () {
+            var setting = document.querySelector('[name="sav[' + settingName + ']"]');
+            var row = setting ? setting.closest('.sav-toggle-row') : null;
+            if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (setting) setting.focus({ preventScroll: true });
+          }, 80);
+        }
+      }
+    });
+
+    function savBindEmailPreviewEditors() {
+      if (!window.tinyMCE) return 0;
+      var bound = 0;
+      document.querySelectorAll('[data-panel="emails"] .sav-email-editor[data-sav-editor-id]').forEach(function (wrap) {
+        var editorId = wrap.getAttribute('data-sav-editor-id');
+        var editor = editorId ? window.tinyMCE.get(editorId) : null;
+        if (!editor || editor.__savEmailLivePreviewBound) return;
+        editor.__savEmailLivePreviewBound = true;
+        editor.on('focus', function () {
+          emailVariableTarget = { type: 'editor', editorId: editorId, panel: wrap.closest('[data-email-section-panel]') };
+        });
+        editor.on('keyup change input SetContent Undo Redo', function () {
+          savScheduleEmailPreview(wrap.closest('[data-email-section-panel]'));
+        });
+        bound++;
+      });
+      return bound;
+    }
+
+    if (settingsForm) {
+      settingsForm.addEventListener('input', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-panel="emails"]')) {
+          savScheduleEmailPreview(savActiveEmailPanel());
+        }
+      });
+      settingsForm.addEventListener('change', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-panel="emails"]')) {
+          savScheduleEmailPreview(savActiveEmailPanel(), 140);
+        }
+      });
+    }
+
+    savBindEmailPreviewEditors();
+    var emailEditorBindTries = 0;
+    var emailEditorBindTimer = window.setInterval(function () {
+      emailEditorBindTries++;
+      savBindEmailPreviewEditors();
+      if (emailEditorBindTries >= 20) window.clearInterval(emailEditorBindTimer);
+    }, 400);
+
+    if (document.querySelector('[data-panel="emails"].active')) savRenderActiveEmailPreview();
+
+  // Reusable option help popovers across settings fields.
+  (function () {
+    var toggles = [];
+    var helpIndex = 0;
+    // Other settings modules below must initialize even when no help buttons render.
+
+    function getPopover(toggle) {
+      var id = toggle.getAttribute('aria-controls');
+      return id ? document.getElementById(id) : null;
+    }
+
+    function positionHelp(toggle, popover) {
+      if (!toggle || !popover || popover.hidden) return;
+      var viewportPadding = 12;
+      var gap = 8;
+      var width = Math.min(430, Math.max(240, window.innerWidth - (viewportPadding * 2)));
+      popover.style.width = width + 'px';
+      popover.style.maxHeight = Math.max(80, window.innerHeight - (viewportPadding * 2)) + 'px';
+      var toggleRect = toggle.getBoundingClientRect();
+      var popoverRect = popover.getBoundingClientRect();
+      var left = Math.min(Math.max(viewportPadding, toggleRect.left), window.innerWidth - popoverRect.width - viewportPadding);
+      var top = toggleRect.bottom + gap;
+      if (top + popoverRect.height > window.innerHeight - viewportPadding) {
+        top = toggleRect.top - popoverRect.height - gap;
+      }
+      if (top < viewportPadding) top = viewportPadding;
+      popover.style.left = Math.round(left) + 'px';
+      popover.style.top = Math.round(top) + 'px';
+    }
+
+    function closeHelp(toggle, restoreFocus) {
+      var popover = getPopover(toggle);
+      if (!popover) return;
+      popover.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) toggle.focus();
+    }
+
+    function closeOthers(exceptToggle) {
+      toggles.forEach(function (item) {
+        if (item !== exceptToggle) closeHelp(item, false);
+      });
+    }
+
+    function bindHelp(toggle) {
+      if (toggle.hasAttribute('data-sav-info-bound')) return;
+      var wrapper = toggle.closest('[data-sav-info-help]');
+      var popover = wrapper ? wrapper.querySelector('[data-sav-info-popover]') : getPopover(toggle);
+      if (!popover) return;
+      toggle.setAttribute('data-sav-info-bound', '1');
+      // Dynamic designers and drawers may clone markup or load another PHP response.
+      // Give each live popover a unique ID before moving it out of clipped panels.
+      helpIndex++;
+      popover.id = 'sav-live-info-' + helpIndex;
+      toggle.setAttribute('aria-controls', popover.id);
+      toggles.push(toggle);
+      document.body.appendChild(popover);
+
+      toggle.addEventListener('keydown', function (event) {
+        if (toggle.tagName === 'BUTTON' || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toggle.click();
+      });
+
+      toggle.addEventListener('click', function (event) {
+        // Help buttons can live inside setting labels; do not toggle the setting itself.
+        event.preventDefault();
+        event.stopPropagation();
+        var willOpen = popover.hidden;
+        closeOthers(toggle);
+        popover.hidden = !willOpen;
+        toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen) positionHelp(toggle, popover);
+      });
+
+      popover.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    }
+
+    document.querySelectorAll('[data-sav-info-toggle]').forEach(bindHelp);
+    new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        mutation.addedNodes.forEach(function (node) {
+          if (node.nodeType !== 1) return;
+          if (node.matches('[data-sav-info-toggle]')) bindHelp(node);
+          node.querySelectorAll('[data-sav-info-toggle]').forEach(bindHelp);
+        });
+      });
+      toggles = toggles.filter(function (toggle) {
+        if (toggle.isConnected) return true;
+        var popover = getPopover(toggle);
+        if (popover) popover.remove();
+        return false;
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener('click', function (event) {
+      toggles.forEach(function (toggle) {
+        var popover = getPopover(toggle);
+        if (!popover || popover.hidden) return;
+        if (popover.contains(event.target) || toggle.contains(event.target)) return;
+        closeHelp(toggle, false);
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      for (var i = 0; i < toggles.length; i++) {
+        var popover = getPopover(toggles[i]);
+        if (popover && !popover.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeHelp(toggles[i], true);
+          break;
+        }
+      }
+    }, true);
+
+    function repositionOpenHelp() {
+      toggles.forEach(function (toggle) {
+        var popover = getPopover(toggle);
+        if (popover && !popover.hidden) positionHelp(toggle, popover);
+      });
+    }
+    window.addEventListener('resize', repositionOpenHelp);
+    window.addEventListener('scroll', repositionOpenHelp, true);
+
+    // Account designer navigation and the real, isolated Account preview.
+    // The reusable-template manager calls this request scheduler after a
+    // template or Account assignment changes.
+    var savScheduleAccountPreview = function () {};
+    var accountDesigner = document.querySelector('[data-sav-account-designer]');
+    if (accountDesigner) {
+      var accountTabs = accountDesigner.querySelectorAll('[data-account-settings-tab]');
+      var accountPanels = accountDesigner.querySelectorAll('[data-account-settings-panel]');
+      var previewStage = accountDesigner.querySelector('[data-sav-account-preview-stage]');
+      var previewFrame = accountDesigner.querySelector('[data-sav-account-preview-frame]');
+      var previewLoading = accountDesigner.querySelector('[data-sav-account-preview-loading]');
+      var previewDeviceButtons = accountDesigner.querySelectorAll('[data-sav-account-preview-device]');
+      var previewNaturalHeight = 760;
+      var previewZoomMode = 'fit';
+      var previewExpandButton = accountDesigner.querySelector('[data-sav-account-preview-expand]');
+      var previewModal = accountDesigner.querySelector('[data-sav-account-preview-modal]');
+      var previewModalDialog = accountDesigner.querySelector('[data-sav-account-preview-modal-dialog]');
+      var previewModalFrame = accountDesigner.querySelector('[data-sav-account-preview-modal-frame]');
+      var previewModalCloseButtons = accountDesigner.querySelectorAll('[data-sav-account-preview-modal-close]');
+      var previewModalOpen = false;
+      var previewDeviceMode = 'desktop';
+      var previewRequestTimer = null;
+      var previewRequestController = null;
+
+      var navigationBuilder = accountDesigner.querySelector('[data-sav-account-navigation-builder]');
+      var navigationRows = navigationBuilder ? navigationBuilder.querySelector('[data-sav-account-navigation-rows]') : null;
+      var customIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-nav-row]').length : 0;
+      var customButtonIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-button-row]').length : 0;
+
+      function activateAccountDesignerSection(name) {
+        if (!accountDesigner.querySelector('[data-account-settings-panel="' + name + '"]')) name = 'general';
+        accountTabs.forEach(function (button) {
+          var active = button.getAttribute('data-account-settings-tab') === name;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        accountPanels.forEach(function (panel) {
+          var active = panel.getAttribute('data-account-settings-panel') === name;
+          panel.classList.toggle('active', active);
+          panel.hidden = !active;
+        });
+        try { window.sessionStorage.setItem('savAccountDesignerSection', name); } catch (e) {}
+      }
+      accountTabs.forEach(function (button) {
+        button.addEventListener('click', function () {
+          activateAccountDesignerSection(button.getAttribute('data-account-settings-tab'));
+        });
+      });
+      var storedSection = 'general';
+      try { storedSection = window.sessionStorage.getItem('savAccountDesignerSection') || 'general'; } catch (e) {}
+      activateAccountDesignerSection(storedSection);
+
+      function previewSettingAllowed(name) {
+        return !!name && (name.indexOf('sav[account_') === 0 || name === 'sav[passwordless_enabled]');
+      }
+
+      function collectPreviewSettings() {
+        var settingsForm = accountDesigner.closest('form') || document.querySelector('form[action*="hmdia_registration_save_settings"]');
+        var params = new URLSearchParams();
+        if (!settingsForm) return params.toString();
+        settingsForm.querySelectorAll('[name]').forEach(function (control) {
+          var name = control.getAttribute('name') || '';
+          if (!previewSettingAllowed(name) || control.disabled) return;
+          var tag = (control.tagName || '').toLowerCase();
+          var type = (control.getAttribute('type') || '').toLowerCase();
+          if (type === 'checkbox') {
+            params.append(name, control.checked ? (control.value || '1') : '0');
+          } else if (type === 'radio') {
+            if (control.checked) params.append(name, control.value || '');
+          } else if (tag === 'select' && control.multiple) {
+            Array.prototype.forEach.call(control.options || [], function (option) {
+              if (option.selected) params.append(name, option.value);
+            });
+          } else {
+            params.append(name, control.value == null ? '' : control.value);
+          }
+        });
+        return params.toString();
+      }
+
+      function loadPreview() {
+        if (!previewFrame || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.accountPreviewNonce) return;
+        if (previewRequestController && typeof previewRequestController.abort === 'function') previewRequestController.abort();
+        previewRequestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (previewLoading) {
+          previewLoading.hidden = false;
+          previewLoading.textContent = 'Loading preview…';
+        }
+        var body = new URLSearchParams();
+        body.set('action', 'hmdia_registration_account_preview');
+        body.set('nonce', HMDIA_Registration_Admin.accountPreviewNonce);
+        body.set('device', previewDeviceMode);
+        body.set('settings', collectPreviewSettings());
+        var accountDesignValues = savDesignValuesForSurface('account', 'account');
+        if (accountDesignValues && Object.keys(accountDesignValues).length) body.set('design', JSON.stringify(accountDesignValues));
+        fetch(HMDIA_Registration_Admin.ajaxUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: body.toString(),
+          signal: previewRequestController ? previewRequestController.signal : undefined
+        }).then(function (response) {
+          return response.json();
+        }).then(function (payload) {
+          if (!payload || !payload.success || !payload.data || !payload.data.html) throw new Error('Preview unavailable');
+          previewFrame.srcdoc = payload.data.html;
+          if (previewModalOpen && previewModalFrame) previewModalFrame.srcdoc = payload.data.html;
+        }).catch(function (error) {
+          if (error && error.name === 'AbortError') return;
+          if (previewLoading) {
+            previewLoading.hidden = false;
+            previewLoading.textContent = 'Preview could not be loaded.';
+          }
+        });
+      }
+
+      function scheduleRealAccountPreview() {
+        if (!previewFrame) return;
+        if (previewRequestTimer) window.clearTimeout(previewRequestTimer);
+        previewRequestTimer = window.setTimeout(loadPreview, 180);
+      }
+      savScheduleAccountPreview = scheduleRealAccountPreview;
+
+      // v2.0.14 — shared, dependency-free Lucide icon picker for Account navigation.
+      var accountIconPopover = navigationBuilder ? navigationBuilder.querySelector('[data-sav-account-icon-popover]') : null;
+      var activeAccountIconTrigger = null;
+
+      function closeAccountIconPicker(restoreFocus) {
+        if (!accountIconPopover) return;
+        accountIconPopover.hidden = true;
+        accountIconPopover.setAttribute('aria-hidden', 'true');
+        if (activeAccountIconTrigger) {
+          activeAccountIconTrigger.setAttribute('aria-expanded', 'false');
+          if (restoreFocus && typeof activeAccountIconTrigger.focus === 'function') activeAccountIconTrigger.focus();
+        }
+        activeAccountIconTrigger = null;
+      }
+
+      function positionAccountIconPicker(trigger) {
+        if (!accountIconPopover || !trigger || accountIconPopover.hidden) return;
+        var rect = trigger.getBoundingClientRect();
+        var width = Math.min(360, Math.max(280, accountIconPopover.offsetWidth || 336));
+        var height = accountIconPopover.offsetHeight || 300;
+        var left = Math.max(10, Math.min(window.innerWidth - width - 10, rect.left));
+        var top = rect.bottom + 7;
+        if (top + height > window.innerHeight - 10 && rect.top - height - 7 > 10) top = rect.top - height - 7;
+        accountIconPopover.style.left = Math.round(left) + 'px';
+        accountIconPopover.style.top = Math.max(10, Math.round(top)) + 'px';
+      }
+
+      function openAccountIconPicker(trigger) {
+        if (!accountIconPopover || !trigger) return;
+        if (activeAccountIconTrigger && activeAccountIconTrigger !== trigger) activeAccountIconTrigger.setAttribute('aria-expanded', 'false');
+        activeAccountIconTrigger = trigger;
+        var picker = trigger.closest('[data-sav-account-icon-picker]');
+        var input = picker ? picker.querySelector('[data-sav-account-icon-value]') : null;
+        var current = input ? String(input.value || '') : '';
+        accountIconPopover.querySelectorAll('[data-sav-account-icon-option]').forEach(function (option) {
+          var selected = option.getAttribute('data-sav-account-icon-name') === current;
+          option.classList.toggle('is-selected', selected);
+          option.setAttribute('aria-selected', selected ? 'true' : 'false');
+        });
+        accountIconPopover.hidden = false;
+        accountIconPopover.setAttribute('aria-hidden', 'false');
+        trigger.setAttribute('aria-expanded', 'true');
+        positionAccountIconPicker(trigger);
+        var selectedOption = accountIconPopover.querySelector('[data-sav-account-icon-option].is-selected') || accountIconPopover.querySelector('[data-sav-account-icon-option]');
+        if (selectedOption) window.setTimeout(function () { selectedOption.focus(); }, 0);
+      }
+
+      if (navigationBuilder && accountIconPopover) {
+        navigationBuilder.addEventListener('click', function (event) {
+          var trigger = event.target.closest('[data-sav-account-icon-trigger]');
+          if (trigger) {
+            event.preventDefault();
+            if (activeAccountIconTrigger === trigger && !accountIconPopover.hidden) closeAccountIconPicker(true);
+            else openAccountIconPicker(trigger);
+            return;
+          }
+          var close = event.target.closest('[data-sav-account-icon-close]');
+          if (close) {
+            event.preventDefault();
+            closeAccountIconPicker(true);
+            return;
+          }
+          var option = event.target.closest('[data-sav-account-icon-option]');
+          if (!option || !activeAccountIconTrigger) return;
+          event.preventDefault();
+          var picker = activeAccountIconTrigger.closest('[data-sav-account-icon-picker]');
+          var input = picker ? picker.querySelector('[data-sav-account-icon-value]') : null;
+          var current = activeAccountIconTrigger.querySelector('[data-sav-account-icon-current]');
+          var optionSvg = option.querySelector('[data-sav-account-icon-option-svg]');
+          var iconName = option.getAttribute('data-sav-account-icon-name') || 'link';
+          var iconLabel = option.getAttribute('title') || iconName;
+          if (input) {
+            input.value = iconName;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (current && optionSvg) current.innerHTML = optionSvg.innerHTML;
+          var iconRow = activeAccountIconTrigger.closest('[data-sav-account-builder-row]');
+          if (iconRow && iconRow.getAttribute('data-sav-account-kind') === 'logout' && optionSvg) {
+            var logoutPreviewIcon = iconRow.querySelector('.sav-account-logout-preview svg');
+            if (logoutPreviewIcon) logoutPreviewIcon.outerHTML = optionSvg.innerHTML;
+          }
+          activeAccountIconTrigger.setAttribute('title', 'Choose icon: ' + iconLabel);
+          closeAccountIconPicker(true);
+          scheduleRealAccountPreview();
+        });
+        document.addEventListener('click', function (event) {
+          if (!activeAccountIconTrigger || accountIconPopover.hidden) return;
+          if (event.target.closest('[data-sav-account-icon-popover]') || event.target.closest('[data-sav-account-icon-trigger]')) return;
+          closeAccountIconPicker(false);
+        });
+        document.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && activeAccountIconTrigger && !accountIconPopover.hidden) closeAccountIconPicker(true);
+        });
+        window.addEventListener('resize', function () { closeAccountIconPicker(false); });
+        window.addEventListener('scroll', function () { closeAccountIconPicker(false); }, true);
+      }
+
+      function accountPreviewBaseWidth() {
+        if (previewDeviceMode === 'mobile') return 390;
+        var widthInput = accountDesigner.querySelector('input[name="sav[account_max_width]"]');
+        var unitSelect = accountDesigner.querySelector('select[name="sav[account_max_width_unit]"]');
+        var unit = unitSelect ? String(unitSelect.value || '%') : '%';
+        var configured = widthInput ? parseInt(widthInput.value, 10) : 0;
+        if (unit === 'px' && configured) return Math.max(760, Math.min(1440, configured + 40));
+        return 1120;
+      }
+
+      function applyPreviewZoom() {
+        if (!previewFrame || !previewStage) return;
+        var naturalHeight = Math.max(420, previewNaturalHeight || 760);
+        // Render the desktop Account preview another 20% larger than v1.9.354
+        // (1.44x the original fit baseline) while retaining the compact fitted canvas.
+        var previewScaleBoost = previewDeviceMode === 'mobile' ? 1 : 1.44;
+        var baseWidth = Math.max(previewDeviceMode === 'mobile' ? 390 : 760, accountPreviewBaseWidth() / previewScaleBoost);
+        var stageWidth = Math.max(280, previewStage.clientWidth || previewStage.getBoundingClientRect().width || baseWidth);
+        var inset = 24;
+        var availableWidth = Math.max(240, stageWidth - inset);
+        var scale = Math.min(1, availableWidth / baseWidth);
+        previewFrame.style.width = baseWidth + 'px';
+        previewFrame.style.maxWidth = 'none';
+        previewFrame.style.height = naturalHeight + 'px';
+        previewFrame.style.transformOrigin = 'top center';
+        previewFrame.style.transform = 'translateX(-50%) scale(' + scale.toFixed(4) + ')';
+        previewStage.style.height = Math.ceil((naturalHeight * scale) + inset) + 'px';
+        previewStage.setAttribute('data-preview-zoom', previewZoomMode);
+        previewStage.style.setProperty('--sav-account-preview-fit-scale', scale.toFixed(4));
+      }
+
+      function activatePreviewZoom() {
+        previewZoomMode = 'fit';
+        window.requestAnimationFrame(applyPreviewZoom);
+      }
+
+      function sizeAccountPreviewModal() {
+        if (!previewModal || !previewModalDialog) return;
+        var isMobile = !!(window.matchMedia && window.matchMedia('(max-width: 782px)').matches);
+        if (isMobile) {
+          previewModal.style.setProperty('--sav-account-preview-modal-width', '100vw');
+          return;
+        }
+        var adminWrap = document.querySelector('.sav-admin-wrap');
+        var dashboardWidth = adminWrap ? adminWrap.getBoundingClientRect().width : window.innerWidth;
+        previewModal.style.setProperty('--sav-account-preview-modal-width', Math.max(560, Math.round(dashboardWidth * 0.8)) + 'px');
+      }
+
+      function openAccountPreviewModal() {
+        if (!previewModal || !previewModalFrame || !previewFrame) return;
+        sizeAccountPreviewModal();
+        previewModalFrame.srcdoc = previewFrame.srcdoc || '';
+        previewModal.hidden = false;
+        previewModal.setAttribute('aria-hidden', 'false');
+        previewModalOpen = true;
+        document.body.classList.add('sav-account-preview-modal-open');
+        var closeButton = previewModal.querySelector('.sav-account-preview-modal-close');
+        if (closeButton) window.setTimeout(function () { closeButton.focus(); }, 0);
+      }
+
+      function closeAccountPreviewModal() {
+        if (!previewModal) return;
+        previewModal.hidden = true;
+        previewModal.setAttribute('aria-hidden', 'true');
+        previewModalOpen = false;
+        document.body.classList.remove('sav-account-preview-modal-open');
+        if (previewExpandButton) previewExpandButton.focus();
+      }
+
+      function activatePreviewDevice(name) {
+        if (name !== 'mobile') name = 'desktop';
+        var changed = previewDeviceMode !== name;
+        previewDeviceMode = name;
+        previewDeviceButtons.forEach(function (button) {
+          var active = button.getAttribute('data-sav-account-preview-device') === name;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (previewStage) previewStage.classList.toggle('is-mobile', name === 'mobile');
+        if (changed) scheduleRealAccountPreview();
+        window.requestAnimationFrame(applyPreviewZoom);
+        try { window.sessionStorage.setItem('savAccountPreviewDevice', name); } catch (e) {}
+      }
+
+      if (previewFrame) {
+        previewFrame.addEventListener('load', function () {
+          if (previewLoading) previewLoading.hidden = true;
+          window.requestAnimationFrame(applyPreviewZoom);
+        });
+        window.addEventListener('message', function (event) {
+          if (!previewFrame.contentWindow || event.source !== previewFrame.contentWindow || !event.data || event.data.type !== 'savAccountPreviewHeight') return;
+          previewNaturalHeight = Math.max(420, Math.min(3600, parseInt(event.data.height, 10) || 760));
+          previewFrame.style.height = previewNaturalHeight + 'px';
+          applyPreviewZoom();
+          if (previewLoading) previewLoading.hidden = true;
+        });
+      }
+
+      previewDeviceButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          activatePreviewDevice(button.getAttribute('data-sav-account-preview-device'));
+        });
+      });
+      if (previewExpandButton && !previewExpandButton.hasAttribute('data-sav-preview-expand')) previewExpandButton.addEventListener('click', openAccountPreviewModal);
+      previewModalCloseButtons.forEach(function (button) {
+        button.addEventListener('click', closeAccountPreviewModal);
+      });
+      document.addEventListener('keydown', function (event) {
+        if (previewModalOpen && event.key === 'Escape') closeAccountPreviewModal();
+      });
+      var mobileAccountAdmin = !!(window.matchMedia && window.matchMedia('(max-width: 782px)').matches);
+      var storedDevice = 'desktop';
+      try { storedDevice = window.sessionStorage.getItem('savAccountPreviewDevice') || 'desktop'; } catch (e) {}
+      // On a mobile WordPress admin screen, always open Account Preview in the
+      // mobile renderer first. The user can still switch back to Desktop.
+      if (mobileAccountAdmin) storedDevice = 'mobile';
+      activatePreviewDevice(storedDevice);
+
+      activatePreviewZoom();
+      window.addEventListener('resize', function () {
+        applyPreviewZoom();
+        if (previewModalOpen) sizeAccountPreviewModal();
+      });
+
+      function moveBuilderRow(row, direction, container) {
+        if (!row || !container) return;
+        if (direction === 'up') {
+          var previous = row.previousElementSibling;
+          if (previous) container.insertBefore(row, previous);
+        } else if (direction === 'down') {
+          var next = row.nextElementSibling;
+          if (next) container.insertBefore(next, row);
+        }
+      }
+
+      function newAccountItemId(prefix) {
+        var random = Math.random().toString(36).slice(2, 10);
+        return String(prefix || 'item') + '_' + String(Date.now()).slice(-8) + random;
+      }
+
+      function reindexAccountNavigation() {
+        if (!navigationRows) return;
+        var navIndex = 0;
+        var buttonIndex = 0;
+        var rows = Array.prototype.slice.call(navigationRows.querySelectorAll('[data-sav-account-builder-row]'));
+        rows.forEach(function (row) {
+          var kind = row.getAttribute('data-sav-account-kind') || '';
+          var itemId = row.querySelector('[data-sav-account-item-id]');
+          var orderInput = row.querySelector('[data-sav-account-order-input]');
+          var token = row.getAttribute('data-sav-account-order-token') || '';
+
+          if (kind === 'nav') {
+            var navId = itemId ? String(itemId.value || '') : '';
+            if (!navId) {
+              navId = newAccountItemId('nav');
+              if (itemId) itemId.value = navId;
+            }
+            row.querySelectorAll('[name]').forEach(function (field) {
+              field.name = field.name.replace(/sav\[account_custom_nav_items\]\[[^\]]+\]/, 'sav[account_custom_nav_items][' + navIndex + ']');
+            });
+            token = 'nav:' + navId;
+            navIndex += 1;
+          } else if (kind === 'button') {
+            var buttonId = itemId ? String(itemId.value || '') : '';
+            if (!buttonId) {
+              buttonId = newAccountItemId('button');
+              if (itemId) itemId.value = buttonId;
+            }
+            row.querySelectorAll('[name]').forEach(function (field) {
+              field.name = field.name.replace(/sav\[account_custom_buttons\]\[[^\]]+\]/, 'sav[account_custom_buttons][' + buttonIndex + ']');
+            });
+            token = 'button:' + buttonId;
+            buttonIndex += 1;
+          }
+
+          if (orderInput) orderInput.value = token;
+          if (token) row.setAttribute('data-sav-account-order-token', token);
+        });
+        customIndex = navIndex;
+        customButtonIndex = buttonIndex;
+      }
+
+      function finishAccountNavigationChange(focusHandle) {
+        reindexAccountNavigation();
+        scheduleRealAccountPreview();
+        if (focusHandle && typeof focusHandle.focus === 'function') focusHandle.focus();
+      }
+
+      if (navigationRows) {
+        var draggedAccountRow = null;
+
+        navigationRows.addEventListener('dragstart', function (event) {
+          var handle = event.target.closest('[data-sav-account-nav-drag-handle]');
+          if (!handle) {
+            event.preventDefault();
+            return;
+          }
+          draggedAccountRow = handle.closest('[data-sav-account-builder-row]');
+          if (!draggedAccountRow) return;
+          draggedAccountRow.classList.add('is-dragging');
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            try { event.dataTransfer.setData('text/plain', draggedAccountRow.getAttribute('data-sav-account-order-token') || 'sav-account-navigation'); } catch (e) {}
+          }
+        });
+
+        navigationRows.addEventListener('dragover', function (event) {
+          if (!draggedAccountRow) return;
+          event.preventDefault();
+          var target = event.target.closest('[data-sav-account-builder-row]');
+          if (!target || target === draggedAccountRow) return;
+          var rect = target.getBoundingClientRect();
+          var before = event.clientY < rect.top + rect.height / 2;
+          navigationRows.insertBefore(draggedAccountRow, before ? target : target.nextSibling);
+        });
+
+        function finishAccountDrag(event) {
+          if (event && event.type === 'drop') event.preventDefault();
+          if (!draggedAccountRow) return;
+          draggedAccountRow.classList.remove('is-dragging');
+          draggedAccountRow = null;
+          finishAccountNavigationChange();
+        }
+        navigationRows.addEventListener('drop', finishAccountDrag);
+        navigationRows.addEventListener('dragend', finishAccountDrag);
+
+        navigationRows.addEventListener('keydown', function (event) {
+          var handle = event.target.closest('[data-sav-account-nav-drag-handle]');
+          if (!handle || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+          var row = handle.closest('[data-sav-account-builder-row]');
+          if (!row) return;
+          event.preventDefault();
+          moveBuilderRow(row, event.key === 'ArrowUp' ? 'up' : 'down', navigationRows);
+          finishAccountNavigationChange(handle);
+        });
+
+        navigationRows.addEventListener('click', function (event) {
+          var remove = event.target.closest('[data-sav-account-row-remove]');
+          if (!remove) return;
+          var row = remove.closest('[data-sav-account-builder-row]');
+          if (!row || (row.getAttribute('data-sav-account-kind') !== 'nav' && row.getAttribute('data-sav-account-kind') !== 'button')) return;
+          row.remove();
+          finishAccountNavigationChange();
+        });
+
+        reindexAccountNavigation();
+      }
+
+      if (navigationBuilder && navigationRows) {
+        document.dispatchEvent(new CustomEvent('hmdia:account-builder-ready', {detail: {
+          builder: navigationBuilder, rows: navigationRows, refresh: finishAccountNavigationChange,
+          newId: newAccountItemId,
+          indexes: function () { return {nav: customIndex, button: customButtonIndex}; }
+        }}));
+      }
+
+      function syncAccountWidthConstraints(convertValue) {
+        var widthInput = accountDesigner.querySelector('input[name="sav[account_max_width]"]');
+        var unitSelect = accountDesigner.querySelector('select[name="sav[account_max_width_unit]"]');
+        if (!widthInput || !unitSelect) return;
+        var percent = unitSelect.value === '%';
+        widthInput.min = percent ? '20' : '560';
+        widthInput.max = percent ? '100' : '1400';
+        if (convertValue) {
+          var currentWidth = parseInt(widthInput.value, 10) || 0;
+          if (percent && currentWidth > 100) widthInput.value = '100';
+          if (!percent && currentWidth < 560) widthInput.value = '980';
+        }
+        widthInput.setCustomValidity('');
+      }
+
+      syncAccountWidthConstraints(false);
+
+      document.addEventListener('input', function (event) {
+        var name = event.target && event.target.getAttribute ? event.target.getAttribute('name') : '';
+        if (previewSettingAllowed(name)) scheduleRealAccountPreview();
+      });
+      document.addEventListener('change', function (event) {
+        var target = event.target;
+        var name = target && target.getAttribute ? target.getAttribute('name') : '';
+        if (!previewSettingAllowed(name)) return;
+        if (name === 'sav[account_max_width_unit]') {
+          syncAccountWidthConstraints(true);
+        }
+        scheduleRealAccountPreview();
+      });
+
+      var accountDesignerPanel = accountDesigner.closest('[data-form-designer-panel="account"]');
+      if (accountDesignerPanel) {
+        accountDesignerPanel.addEventListener('savFormDesignerActivated', function () {
+          window.requestAnimationFrame(applyPreviewZoom);
+        });
+      }
+
+      scheduleRealAccountPreview();
+    }
+
+    // Use one accessible, reusable dropdown presentation throughout the plugin
+    // so selected options match the established HMDIA tab design instead of the
+    // browser's inconsistent grey native menu.
+    var savOpenAdminSelect = null;
+    var savAdminSelectIndex = 0;
+
+    function savAdminSelectMenu(root) {
+      if (!root) return null;
+      var trigger = root.querySelector('[data-sav-admin-select-trigger]');
+      var menuId = trigger ? trigger.getAttribute('aria-controls') : '';
+      return menuId ? document.getElementById(menuId) : root.querySelector('[data-sav-admin-select-menu]');
+    }
+
+    function savAdminSelectContains(root, target) {
+      if (!root || !target) return false;
+      var menu = savAdminSelectMenu(root);
+      return root.contains(target) || !!(menu && menu.contains(target));
+    }
+
+    function savCloseAdminSelect(root, restoreFocus) {
+      if (!root) return;
+      var menu = savAdminSelectMenu(root);
+      var trigger = root.querySelector('[data-sav-admin-select-trigger]');
+      if (menu) {
+        menu.hidden = true;
+        menu.classList.remove('is-portaled');
+        menu.style.removeProperty('position');
+        menu.style.removeProperty('top');
+        menu.style.removeProperty('right');
+        menu.style.removeProperty('bottom');
+        menu.style.removeProperty('left');
+        menu.style.removeProperty('width');
+        menu.style.removeProperty('max-height');
+        if (menu.parentNode !== root) root.appendChild(menu);
+      }
+      if (trigger) {
+        trigger.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) trigger.focus();
+      }
+      if (savOpenAdminSelect === root) savOpenAdminSelect = null;
+    }
+
+    function savFieldTypeIconSvg(type) {
+      var icons = {
+        text: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M8 9h8M8 13h5"></path></svg>',
+        email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="m5 7 7 5 7-5"></path></svg>',
+        date: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2"></rect><path d="M8 3.5v4M16 3.5v4M4 9.5h16M8 13h3M13 13h3M8 16h3"></path></svg>',
+        textarea: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M7.5 9h9M7.5 12.5h9M7.5 16h6"></path></svg>',
+        select: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M7.5 10h6M16 9l2 2-2 2"></path></svg>',
+        multiselect: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="4" height="4" rx="1"></rect><path d="m5 7 1 1 2-2M11 7h9"></path><rect x="4" y="13" width="4" height="4" rx="1"></rect><path d="m5 15 1 1 2-2M11 15h9"></path></svg>',
+        checkbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8 12 2.5 2.5L16.5 9"></path></svg>',
+        radio: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3" class="sav-field-type-dot"></circle></svg>',
+        phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3l1 4-2 1c1 3 3 5 6 6l1-2 4 1v3c0 2-2 3-4 3C9 19 5 15 4 8c0-2 1-4 3-4Z"></path></svg>',
+        number: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"></path></svg>',
+        url: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"></path></svg>',
+        datetime: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 9h16M12 12v3l2 1"></path></svg>',
+        country: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"></path></svg>',
+        address: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12Z"></path><circle cx="12" cy="9" r="2"></circle></svg>',
+        file: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5M12 17V11M9 14l3-3 3 3"></path></svg>',
+        hidden: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3-5 9-5 9 5 9 5-3 5-9 5-9-5-9-5ZM4 4l16 16"></path></svg>'
+      };
+      return icons[type] || icons.text;
+    }
+
+    function savSetFieldTypeLabel(container, type, text) {
+      if (!container) return;
+      container.textContent = '';
+      var icon = document.createElement('span');
+      icon.className = 'sav-field-type-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = savFieldTypeIconSvg(type);
+      var label = document.createElement('span');
+      label.className = 'sav-field-type-text';
+      label.textContent = text;
+      container.appendChild(icon);
+      container.appendChild(label);
+    }
+
+    function savEnhanceAdminSelect(select) {
+      if (!select || select.getAttribute('data-sav-select-enhanced') === '1') return;
+      if (select.multiple || Number(select.getAttribute('size') || 0) > 1) return;
+      if (select.hasAttribute('data-sav-primary-authentication') || select.hasAttribute('data-sav-registration-method') || select.hasAttribute('data-sav-registration-verification-method')) return;
+      if (select.name === 'sav[primary_authentication]' || select.name === 'sav[registration_method]' || select.name === 'sav[registration_verification_method]') return;
+      if (select.classList.contains('sav-auth-native-select') || select.classList.contains('sav-country-native-select')) return;
+      if (select.getAttribute('data-sav-auth-select-enhanced') === '1' || select.hasAttribute('data-sav-native-select')) return;
+
+      select.setAttribute('data-sav-select-enhanced', '1');
+      select.classList.add('sav-admin-native-select');
+      select.tabIndex = -1;
+      select.setAttribute('aria-hidden', 'true');
+
+      var root = document.createElement('div');
+      root.className = 'sav-admin-select';
+      var isFieldTypeSelect = select.hasAttribute('data-sav-field-type-select');
+      var selectName = String(select.getAttribute('name') || '');
+      var isPageSelect = select.hasAttribute('data-sav-page-searchable')
+        || select.hasAttribute('data-sav-auth-page-select')
+        || select.hasAttribute('data-sav-wordpress-login-destination')
+        || /_page_ids?(?:\]|\[|$)/i.test(selectName);
+      if (isFieldTypeSelect) root.classList.add('sav-field-type-select');
+      if (isPageSelect) root.classList.add('sav-page-search-select');
+      root.setAttribute('data-sav-admin-select', '');
+      select.parentNode.insertBefore(root, select);
+      root.appendChild(select);
+
+      var trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'sav-admin-select-trigger';
+      trigger.setAttribute('data-sav-admin-select-trigger', '');
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.innerHTML = '<span data-sav-admin-select-label></span><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span>';
+
+      var menu = document.createElement('div');
+      var menuId = 'sav-admin-select-menu-' + (++savAdminSelectIndex);
+      menu.className = 'sav-admin-select-menu';
+      if (isFieldTypeSelect) menu.classList.add('sav-field-type-menu');
+      if (isPageSelect) menu.classList.add('sav-page-search-menu');
+      menu.id = menuId;
+      menu.setAttribute('data-sav-admin-select-menu', '');
+      menu.setAttribute('role', 'listbox');
+      trigger.setAttribute('aria-controls', menuId);
+      menu.hidden = true;
+      root.appendChild(trigger);
+      root.appendChild(menu);
+
+      var accessibleLabel = select.getAttribute('aria-label') || '';
+      if (!accessibleLabel) {
+        var field = select.closest('.sav-field');
+        var fieldLabel = field ? field.querySelector('.sav-option-label-line > span:first-child') : null;
+        if (!fieldLabel && field && field.firstElementChild && field.firstElementChild.tagName === 'SPAN') fieldLabel = field.firstElementChild;
+        accessibleLabel = fieldLabel ? String(fieldLabel.textContent || '').trim() : '';
+      }
+
+      function sync() {
+        var activeSearch = isPageSelect && !menu.hidden ? menu.querySelector('[data-sav-admin-page-search]') : null;
+        var searchValue = activeSearch ? activeSearch.value : '';
+        menu.innerHTML = '';
+
+        var optionsHost = menu;
+        var searchInput = null;
+        var emptyMessage = null;
+        if (isPageSelect) {
+          var searchWrap = document.createElement('div');
+          searchWrap.className = 'sav-admin-select-search-wrap';
+          var searchControl = document.createElement('label');
+          searchControl.className = 'sav-admin-select-search';
+          searchControl.innerHTML = '<span class="dashicons dashicons-search" aria-hidden="true"></span>';
+          searchInput = document.createElement('input');
+          searchInput.type = 'search';
+          searchInput.setAttribute('data-sav-admin-page-search', '');
+          searchInput.setAttribute('autocomplete', 'off');
+          searchInput.setAttribute('spellcheck', 'false');
+          searchInput.setAttribute('placeholder', 'Search pages');
+          searchInput.setAttribute('aria-label', accessibleLabel ? 'Search ' + accessibleLabel : 'Search pages');
+          searchInput.value = searchValue;
+          searchControl.appendChild(searchInput);
+          searchWrap.appendChild(searchControl);
+          menu.appendChild(searchWrap);
+
+          optionsHost = document.createElement('div');
+          optionsHost.className = 'sav-admin-select-options';
+          optionsHost.setAttribute('data-sav-admin-select-options', '');
+          menu.appendChild(optionsHost);
+
+          emptyMessage = document.createElement('div');
+          emptyMessage.className = 'sav-admin-select-empty';
+          emptyMessage.setAttribute('data-sav-admin-select-empty', '');
+          emptyMessage.textContent = 'No pages found.';
+          emptyMessage.hidden = true;
+          menu.appendChild(emptyMessage);
+        }
+
+        Array.prototype.forEach.call(select.options || [], function (option) {
+          var choice = document.createElement('button');
+          var proFeature = option.getAttribute('data-sav-pro-feature') || '';
+          var proLocked = !!proFeature && !!option.disabled;
+          choice.type = 'button';
+          choice.className = 'sav-admin-select-option';
+          choice.setAttribute('role', 'option');
+          choice.setAttribute('data-value', option.value);
+          if (isPageSelect) {
+            choice.setAttribute('data-sav-admin-page-option', '');
+            choice.setAttribute('data-search', String((option.textContent || option.value) + ' ' + option.value).toLowerCase());
+          }
+          if (isFieldTypeSelect) {
+            choice.classList.add('sav-field-type-option');
+            savSetFieldTypeLabel(choice, option.value, option.textContent || option.value);
+          } else {
+            choice.textContent = option.textContent || option.value;
+          }
+          if (proLocked) {
+            choice.classList.add('is-pro-locked');
+            choice.setAttribute('aria-disabled', 'true');
+            var proBadge = document.createElement('span');
+            proBadge.className = 'sav-pro-badge sav-admin-select-pro-badge';
+            proBadge.setAttribute('data-sav-pro-feature', proFeature);
+            proBadge.setAttribute('aria-hidden', 'true');
+            proBadge.textContent = 'PRO';
+            choice.appendChild(proBadge);
+          } else {
+            choice.disabled = !!option.disabled;
+          }
+          var selected = option.value === select.value;
+          choice.classList.toggle('is-selected', selected);
+          choice.setAttribute('aria-selected', selected ? 'true' : 'false');
+          choice.addEventListener('click', function () {
+            if (proLocked) {
+              savOpenProPopover(choice, proFeature);
+              return;
+            }
+            if (choice.disabled) return;
+            select.value = option.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            savCloseAdminSelect(root, true);
+          });
+          optionsHost.appendChild(choice);
+        });
+
+        function filterPageChoices() {
+          if (!isPageSelect || !searchInput) return;
+          var query = String(searchInput.value || '').toLowerCase().trim();
+          var visible = 0;
+          Array.prototype.forEach.call(optionsHost.querySelectorAll('[data-sav-admin-page-option]'), function (choice) {
+            var matches = !query || String(choice.getAttribute('data-search') || '').indexOf(query) !== -1;
+            choice.hidden = !matches;
+            if (matches) visible += 1;
+          });
+          if (emptyMessage) emptyMessage.hidden = visible !== 0;
+          if (savOpenAdminSelect === root && typeof root._savPositionAdminSelect === 'function') root._savPositionAdminSelect();
+        }
+        if (searchInput) {
+          searchInput.addEventListener('input', filterPageChoices);
+          searchInput.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown') {
+              var firstVisible = optionsHost.querySelector('.sav-admin-select-option:not([hidden]):not(:disabled)');
+              if (firstVisible) {
+                event.preventDefault();
+                firstVisible.focus();
+              }
+            }
+          });
+          filterPageChoices();
+        }
+        var selectedOption = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+        var label = trigger.querySelector('[data-sav-admin-select-label]');
+        var selectedText = selectedOption ? String(selectedOption.textContent || '').trim() : '';
+        if (label) {
+          if (isFieldTypeSelect && selectedOption) savSetFieldTypeLabel(label, selectedOption.value, selectedText);
+          else label.textContent = selectedText;
+          var selectedProFeature = selectedOption ? (selectedOption.getAttribute('data-sav-pro-feature') || '') : '';
+          if (selectedProFeature && selectedOption.disabled) {
+            var selectedProBadge = document.createElement('span');
+            selectedProBadge.className = 'sav-pro-badge sav-admin-select-pro-badge';
+            selectedProBadge.setAttribute('data-sav-pro-feature', selectedProFeature);
+            selectedProBadge.setAttribute('aria-hidden', 'true');
+            selectedProBadge.textContent = 'PRO';
+            label.appendChild(selectedProBadge);
+          }
+        }
+        trigger.setAttribute('aria-label', accessibleLabel ? accessibleLabel + ': ' + selectedText : selectedText);
+        trigger.disabled = !!select.disabled;
+        root.classList.toggle('is-disabled', !!select.disabled);
+      }
+
+      function positionMenu() {
+        if (menu.hidden || !document.body) return;
+        if (!document.documentElement.contains(root)) {
+          savCloseAdminSelect(root, false);
+          return;
+        }
+
+        var rect = trigger.getBoundingClientRect();
+        var viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+        var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+        var viewportPadding = 8;
+        var menuGap = 5;
+        var maximumHeight = isFieldTypeSelect ? 232 : (isPageSelect ? 360 : 286);
+        var availableWidth = Math.max(1, viewportWidth - (viewportPadding * 2));
+        // v1.9.372 — the Registration custom-field Type chooser is intentionally
+        // fixed at 350px on every viewport; other enhanced selects remain fluid.
+        var menuWidth = isFieldTypeSelect ? 350 : Math.min(Math.max(rect.width, Math.min(180, availableWidth)), availableWidth);
+        var menuLeft = Math.max(viewportPadding, Math.min(rect.left, viewportWidth - menuWidth - viewportPadding));
+
+        if (menu.parentNode !== document.body) document.body.appendChild(menu);
+        menu.classList.add('is-portaled');
+        menu.style.position = 'fixed';
+        menu.style.top = 'auto';
+        menu.style.right = 'auto';
+        menu.style.bottom = 'auto';
+        menu.style.left = menuLeft + 'px';
+        menu.style.width = menuWidth + 'px';
+        menu.style.maxHeight = maximumHeight + 'px';
+
+        var desiredHeight = Math.min(menu.scrollHeight, maximumHeight);
+        var spaceBelow = Math.max(0, viewportHeight - rect.bottom - menuGap - viewportPadding);
+        var spaceAbove = Math.max(0, rect.top - menuGap - viewportPadding);
+        var openAbove = spaceBelow < Math.min(desiredHeight, 160) && spaceAbove > spaceBelow;
+        var availableHeight = Math.max(72, Math.min(maximumHeight, openAbove ? spaceAbove : spaceBelow));
+        menu.style.maxHeight = availableHeight + 'px';
+
+        if (openAbove) {
+          menu.style.bottom = Math.max(viewportPadding, viewportHeight - rect.top + menuGap) + 'px';
+        } else {
+          menu.style.top = Math.min(rect.bottom + menuGap, Math.max(viewportPadding, viewportHeight - availableHeight - viewportPadding)) + 'px';
+        }
+      }
+
+      function open(focusSelected) {
+        if (trigger.disabled) return;
+        if (savOpenAdminSelect && savOpenAdminSelect !== root) savCloseAdminSelect(savOpenAdminSelect, false);
+        sync();
+        menu.hidden = false;
+        positionMenu();
+        trigger.setAttribute('aria-expanded', 'true');
+        savOpenAdminSelect = root;
+        if (focusSelected) {
+          var pageSearch = isPageSelect ? menu.querySelector('[data-sav-admin-page-search]') : null;
+          var selectedChoice = menu.querySelector('.is-selected:not(:disabled)') || menu.querySelector('.sav-admin-select-option:not(:disabled)');
+          if (pageSearch) pageSearch.focus();
+          else if (selectedChoice) selectedChoice.focus();
+        }
+      }
+
+      trigger.addEventListener('click', function () {
+        if (menu.hidden) open(false);
+        else savCloseAdminSelect(root, false);
+      });
+      trigger.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open(true);
+        } else if (event.key === 'Escape' && !menu.hidden) {
+          event.preventDefault();
+          savCloseAdminSelect(root, false);
+        }
+      });
+      menu.addEventListener('keydown', function (event) {
+        var choices = Array.prototype.slice.call(menu.querySelectorAll('.sav-admin-select-option:not(:disabled)')).filter(function (choice) { return !choice.hidden; });
+        var index = choices.indexOf(document.activeElement);
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          savCloseAdminSelect(root, true);
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (!choices.length) return;
+          index = event.key === 'ArrowDown' ? Math.min(choices.length - 1, index + 1) : Math.max(0, index < 0 ? 0 : index - 1);
+          choices[index].focus();
+        } else if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          if (choices.length) choices[event.key === 'Home' ? 0 : choices.length - 1].focus();
+        }
+      });
+      function closeAfterFocusLeaves() {
+        window.setTimeout(function () {
+          if (!savAdminSelectContains(root, document.activeElement)) savCloseAdminSelect(root, false);
+        }, 0);
+      }
+      root.addEventListener('focusout', closeAfterFocusLeaves);
+      menu.addEventListener('focusout', closeAfterFocusLeaves);
+      select.addEventListener('change', sync);
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
+      }
+      root._savPositionAdminSelect = positionMenu;
+      sync();
+    }
+
+    function savInitializeAdminSelects(scope) {
+      if (!scope) return;
+      if (scope === document) {
+        document.querySelectorAll('.sav-admin-wrap select').forEach(savEnhanceAdminSelect);
+        return;
+      }
+      if (!scope.matches || !(scope.matches('.sav-admin-wrap') || scope.closest('.sav-admin-wrap'))) return;
+      if (scope.matches('select')) savEnhanceAdminSelect(scope);
+      if (scope.querySelectorAll) scope.querySelectorAll('select').forEach(savEnhanceAdminSelect);
+    }
+
+
+    // Temporary Access — Pro-only passwordless links for recipients without an account.
+    var tempAccessOwner = document.getElementById('sav-temp-access-form-owner');
+    var tempAccessForm = document.querySelector('[data-sav-temp-access-form]');
+    var tempAccessSubmit = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-access-submit]') : null;
+    var tempDuration = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-duration]') : null;
+    var tempCustomHours = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-custom-hours]') : null;
+    var tempRedirectTarget = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-redirect-target]') : null;
+    var tempCustomRedirect = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-custom-redirect]') : null;
+    var tempRole = tempAccessForm ? tempAccessForm.querySelector('[name="role"]') : null;
+    var tempAdminConfirm = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-admin-confirm]') : null;
+    var tempAdminWarning = tempAccessForm ? tempAccessForm.querySelector('[data-sav-temp-admin-warning]') : null;
+    var tempResult = document.querySelector('[data-sav-temp-access-result]');
+    var tempResultMessage = tempResult ? tempResult.querySelector('[data-sav-temp-access-message]') : null;
+    var tempResultLink = tempResult ? tempResult.querySelector('[data-sav-temp-access-link]') : null;
+    var tempLinkContent = tempResult ? tempResult.querySelector('[data-sav-temp-access-link-content]') : null;
+    var tempCopy = tempResult ? tempResult.querySelector('[data-sav-temp-access-copy]') : null;
+
+    function setTempAccessResultLink(link) {
+      var value = link || '';
+      if (tempResultLink) tempResultLink.value = value;
+      if (tempLinkContent) tempLinkContent.hidden = !value;
+    }
+
+    function syncTempAccessFields() {
+      var customDuration = !!(tempDuration && tempDuration.value === 'custom');
+      var customRedirect = !!(tempRedirectTarget && tempRedirectTarget.value === 'custom');
+      var administratorRole = !!(tempRole && tempRole.value === 'administrator');
+
+      if (tempCustomHours) {
+        tempCustomHours.hidden = !customDuration;
+        var customHoursInput = tempCustomHours.querySelector('[name="custom_hours"]');
+        if (customHoursInput) customHoursInput.required = customDuration;
+      }
+      if (tempCustomRedirect) {
+        tempCustomRedirect.hidden = !customRedirect;
+        var customRedirectInput = tempCustomRedirect.querySelector('[name="custom_redirect"]');
+        if (customRedirectInput) customRedirectInput.required = customRedirect;
+      }
+      if (tempAdminWarning) tempAdminWarning.hidden = !administratorRole;
+      if (tempAdminConfirm) {
+        tempAdminConfirm.hidden = !administratorRole;
+        var adminPasswordInput = tempAdminConfirm.querySelector('[name="confirm_password"]');
+        if (adminPasswordInput) adminPasswordInput.required = administratorRole;
+      }
+    }
+    if (tempDuration) tempDuration.addEventListener('change', syncTempAccessFields);
+    if (tempRedirectTarget) tempRedirectTarget.addEventListener('change', syncTempAccessFields);
+    if (tempRole) tempRole.addEventListener('change', syncTempAccessFields);
+    syncTempAccessFields();
+
+    function savTempAccessRequest(action, data) {
+      if (!window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.temporaryAccessNonce) {
+        return Promise.reject(new Error('Temporary Access is unavailable. Refresh the page and try again.'));
+      }
+      var body = data instanceof FormData ? data : new FormData();
+      body.set('action', action);
+      body.set('nonce', HMDIA_Registration_Admin.temporaryAccessNonce);
+      return fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+        .then(function (response) { return response.json().catch(function () { return null; }); })
+        .then(function (payload) {
+          if (!payload || !payload.success) {
+            var message = payload && payload.data && payload.data.message ? payload.data.message : 'The temporary access request could not be completed.';
+            var error = new Error(message);
+            if (payload && payload.data && payload.data.link) error.link = payload.data.link;
+            throw error;
+          }
+          return payload.data || {};
+        });
+    }
+
+    function savTempAccessFormData() {
+      var data = new FormData();
+      if (!tempAccessForm) return data;
+      tempAccessForm.querySelectorAll('input[name], select[name], textarea[name]').forEach(function (field) {
+        if (field.disabled) return;
+        if ((field.type === 'checkbox' || field.type === 'radio') && !field.checked) return;
+        data.append(field.name, field.value || '');
+      });
+      return data;
+    }
+
+    if (tempAccessOwner) {
+      tempAccessOwner.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (tempAccessSubmit && !tempAccessSubmit.disabled) tempAccessSubmit.click();
+      });
+    }
+
+    if (tempAccessForm && tempAccessSubmit) {
+      tempAccessSubmit.addEventListener('click', function () {
+        var submit = tempAccessSubmit;
+        if (submit.disabled) return;
+        var email = tempAccessForm.querySelector('[name="email"]');
+        if (email && typeof email.reportValidity === 'function' && !email.reportValidity()) return;
+        var requiredFields = tempAccessForm.querySelectorAll('input[required], select[required], textarea[required]');
+        for (var i = 0; i < requiredFields.length; i++) {
+          if (requiredFields[i].closest('[hidden]')) continue;
+          if (typeof requiredFields[i].reportValidity === 'function' && !requiredFields[i].reportValidity()) return;
+        }
+        var original = submit.innerHTML;
+        submit.disabled = true;
+        submit.textContent = 'Generating…';
+        var data = savTempAccessFormData();
+        savTempAccessRequest('sav_temp_access_create', data).then(function (result) {
+          if (tempResult) tempResult.hidden = false;
+          if (tempResultMessage) tempResultMessage.textContent = result.message || 'Temporary access created.';
+          setTempAccessResultLink(result.link || '');
+          var password = tempAccessForm.querySelector('[name="confirm_password"]');
+          if (password) password.value = '';
+        }).catch(function (error) {
+          if (tempResult) tempResult.hidden = false;
+          if (tempResultMessage) tempResultMessage.textContent = error.message || 'The temporary access link could not be created.';
+          setTempAccessResultLink(error.link || '');
+        }).finally(function () {
+          submit.disabled = false;
+          submit.innerHTML = original;
+        });
+      });
+    }
+
+    if (tempCopy && tempResultLink) {
+      tempCopy.addEventListener('click', function () {
+        var value = tempResultLink.value || '';
+        if (!value) return;
+        function copied() {
+          var label = tempCopy.querySelector('span:last-child');
+          if (!label) return;
+          var old = label.textContent;
+          label.textContent = 'Copied';
+          window.setTimeout(function () { label.textContent = old; }, 1200);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(copied).catch(function () {
+            tempResultLink.select();
+            document.execCommand('copy');
+            copied();
+          });
+        } else {
+          tempResultLink.select();
+          document.execCommand('copy');
+          copied();
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-sav-temp-action][data-sav-temp-id]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var action = button.getAttribute('data-sav-temp-action') || '';
+        var id = button.getAttribute('data-sav-temp-id') || '';
+        if (!action || !id || button.disabled) return;
+        if (action === 'revoke' && !window.confirm('Revoke this temporary access and sign out its temporary user?')) return;
+        if (action === 'delete' && !window.confirm('Delete this temporary access record? Any temporary user created by it will also be removed.')) return;
+        var data = new FormData();
+        data.set('id', id);
+        button.disabled = true;
+        savTempAccessRequest('sav_temp_access_' + action, data).then(function (result) {
+          if (action === 'resend' && result.link && tempResult) {
+            tempResult.hidden = false;
+            if (tempResultMessage) tempResultMessage.textContent = result.message || 'A new link was emailed.';
+            setTempAccessResultLink(result.link);
+          }
+          if (action !== 'resend') window.location.reload();
+          else button.disabled = false;
+        }).catch(function (error) {
+          if (action === 'resend' && error.link && tempResult) {
+            tempResult.hidden = false;
+            if (tempResultMessage) tempResultMessage.textContent = error.message || 'A new link was created but could not be emailed.';
+            setTempAccessResultLink(error.link);
+          } else {
+            window.alert(error.message || 'The temporary access request could not be completed.');
+          }
+          button.disabled = false;
+        });
+      });
+    });
+
+    // Reusable role picker. Keep saved values as normal hidden inputs while
+    // presenting a compact add/remove UI for each independent policy.
+    document.querySelectorAll('[data-sav-role-picker]').forEach(function (picker) {
+      var select = picker.querySelector('[data-sav-role-picker-select]');
+      var add = picker.querySelector('[data-sav-role-picker-add]');
+      var selected = picker.querySelector('[data-sav-role-picker-selected]');
+      var empty = picker.querySelector('[data-sav-role-picker-empty]');
+      var inputName = picker.getAttribute('data-sav-role-picker-name') || '';
+      if (!select || !add || !selected || !inputName) return;
+
+      function roleExists(value) {
+        return !!selected.querySelector('[data-sav-role-chip="' + String(value).replace(/"/g, '\\"') + '"]');
+      }
+      function refreshRolePicker() {
+        Array.prototype.forEach.call(select.options || [], function (option) {
+          if (!option.value) return;
+          option.disabled = roleExists(option.value);
+        });
+        if (empty) empty.hidden = selected.querySelectorAll('[data-sav-role-chip]').length > 0;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      function addRole() {
+        var value = select.value || '';
+        if (!value || roleExists(value)) return;
+        var option = select.options[select.selectedIndex];
+        var label = option ? String(option.textContent || value).trim() : value;
+        var chip = document.createElement('span');
+        chip.className = 'sav-role-chip';
+        chip.setAttribute('data-sav-role-chip', value);
+        var chipLabel = document.createElement('span');
+        var remove = document.createElement('button');
+        var input = document.createElement('input');
+        chipLabel.textContent = label;
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('data-sav-role-remove', '');
+        remove.setAttribute('aria-label', 'Remove ' + label);
+        input.type = 'hidden';
+        input.name = inputName;
+        input.value = value;
+        chip.appendChild(chipLabel);
+        chip.appendChild(remove);
+        chip.appendChild(input);
+        selected.appendChild(chip);
+        select.value = '';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        refreshRolePicker();
+      }
+      add.addEventListener('click', addRole);
+      select.addEventListener('change', function () {
+        add.disabled = !select.value || roleExists(select.value);
+      });
+      selected.addEventListener('click', function (event) {
+        var remove = event.target.closest('[data-sav-role-remove]');
+        if (!remove) return;
+        var chip = remove.closest('[data-sav-role-chip]');
+        if (chip) chip.remove();
+        refreshRolePicker();
+      });
+      refreshRolePicker();
+      add.disabled = !select.value;
+    });
+
+    // Additional protected pages may be open to every signed-in user or only
+    // selected roles. Reveal the role picker only for the latter policy.
+    var protectedPageAccessMode = document.querySelector('select[name="sav[protected_page_access_mode]"]');
+    var protectedPageRoleSettings = document.querySelector('[data-sav-access-role-settings]');
+    function refreshProtectedPageAccessMode() {
+      if (protectedPageRoleSettings) {
+        protectedPageRoleSettings.hidden = !protectedPageAccessMode || protectedPageAccessMode.value !== 'roles';
+      }
+    }
+    if (protectedPageAccessMode) protectedPageAccessMode.addEventListener('change', refreshProtectedPageAccessMode);
+    refreshProtectedPageAccessMode();
+
+    // Popup settings use the same sidebar/content/preview template as the
+    // other Form designers. Runtime popup and authentication behavior remain
+    // on their existing hooks and settings keys.
+    var popupSettingsDesigner = document.querySelector('[data-sav-popup-settings-designer]');
+    if (popupSettingsDesigner) {
+      var popupSettingsTabs = popupSettingsDesigner.querySelectorAll('[data-sav-popup-settings-tab]');
+      var popupSettingsPanels = popupSettingsDesigner.querySelectorAll('[data-sav-popup-settings-panel]');
+      var popupSettingsTitle = popupSettingsDesigner.querySelector('[data-sav-popup-settings-title]');
+      function activatePopupSettingsPanel(name) {
+        var popupEnabled = document.querySelector('[name="sav[woo_popup_enabled]"]');
+        if (name !== 'general' && !(popupEnabled && popupEnabled.checked)) name = 'general';
+        if (!popupSettingsDesigner.querySelector('[data-sav-popup-settings-panel="' + name + '"]')) name = 'general';
+        popupSettingsTabs.forEach(function (button) {
+          var active = button.getAttribute('data-sav-popup-settings-tab') === name;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active && popupSettingsTitle) {
+            var label = button.querySelector('span:last-child');
+            popupSettingsTitle.textContent = label ? label.textContent : 'General';
+          }
+        });
+        popupSettingsPanels.forEach(function (panel) {
+          var active = panel.getAttribute('data-sav-popup-settings-panel') === name;
+          panel.classList.toggle('active', active);
+          panel.hidden = !active;
+        });
+        try { window.sessionStorage.setItem('savPopupSettingsSection', name); } catch (e) {}
+      }
+      popupSettingsTabs.forEach(function (button) {
+        button.addEventListener('click', function () { activatePopupSettingsPanel(button.getAttribute('data-sav-popup-settings-tab')); });
+      });
+      var storedPopupSettingsSection = 'general';
+      try { storedPopupSettingsSection = window.sessionStorage.getItem('savPopupSettingsSection') || 'general'; } catch (e) {}
+      activatePopupSettingsPanel(storedPopupSettingsSection);
+    }
+
+    // Contact Form is a separate, non-authentication designer. It shares the
+    // main Forms template while keeping its settings and field builder isolated.
+    var contactDesigner = document.querySelector('[data-sav-contact-designer]');
+    if (contactDesigner) {
+      var contactTabs = contactDesigner.querySelectorAll('[data-sav-contact-settings-tab]');
+      var contactPanels = contactDesigner.querySelectorAll('[data-sav-contact-settings-panel]');
+      var contactTitle = contactDesigner.querySelector('[data-sav-contact-settings-title]');
+      var contactEnabled = contactDesigner.querySelector('[name="hmdia_contact[enabled]"]');
+      function activateContactPanel(name) {
+        if (name !== 'general' && !(contactEnabled && contactEnabled.checked)) name = 'general';
+        if (!contactDesigner.querySelector('[data-sav-contact-settings-panel="' + name + '"]')) name = 'general';
+        contactTabs.forEach(function (button) {
+          var active = button.getAttribute('data-sav-contact-settings-tab') === name;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active && contactTitle) {
+            var label = button.querySelector('span:last-child');
+            contactTitle.textContent = label ? label.textContent : 'General';
+          }
+        });
+        contactPanels.forEach(function (panel) {
+          var active = panel.getAttribute('data-sav-contact-settings-panel') === name;
+          panel.classList.toggle('active', active);
+          panel.hidden = !active;
+        });
+      }
+      function syncContactOptions() {
+        var enabled = !!(contactEnabled && contactEnabled.checked);
+        contactDesigner.classList.toggle('is-contact-disabled', !enabled);
+        contactDesigner.querySelectorAll('[data-sav-contact-enabled-only]').forEach(function (element) {
+          element.hidden = !enabled;
+        });
+        contactTabs.forEach(function (button) {
+          var general = button.getAttribute('data-sav-contact-settings-tab') === 'general';
+          button.hidden = !enabled && !general;
+          button.disabled = !enabled && !general;
+        });
+        if (!enabled) activateContactPanel('general');
+      }
+      contactTabs.forEach(function (button) {
+        button.addEventListener('click', function () { activateContactPanel(button.getAttribute('data-sav-contact-settings-tab')); });
+      });
+      if (contactEnabled) contactEnabled.addEventListener('change', syncContactOptions);
+      syncContactOptions();
+      activateContactPanel('general');
+
+      var contactBuilder = contactDesigner.querySelector('[data-sav-contact-builder]');
+      var contactList = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-builder-list]') : null;
+      var contactTemplate = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-field-template]') : null;
+      var contactLayoutTemplate = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-layout-template]') : null;
+      var contactAdd = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-add-field]') : null;
+      var contactAddMenu = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-add-menu]') : null;
+      var contactAddCustom = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-add-custom]') : null;
+      var contactAddTwoColumns = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-add-two-columns]') : null;
+      var contactDragged = null;
+      var contactDraggedType = '';
+
+      function contactRows() {
+        return contactList ? Array.prototype.slice.call(contactList.querySelectorAll('[data-sav-contact-field-row]')) : [];
+      }
+
+      function contactLayouts() {
+        return contactList ? Array.prototype.slice.call(contactList.querySelectorAll('[data-sav-contact-layout-row]')) : [];
+      }
+
+      function contactDirectRow(container) {
+        if (!container) return null;
+        return Array.prototype.find.call(container.children || [], function (child) {
+          return child && child.hasAttribute && child.hasAttribute('data-sav-contact-field-row');
+        }) || null;
+      }
+
+      function contactTopLevelItems() {
+        if (!contactList) return [];
+        return Array.prototype.filter.call(contactList.children || [], function (child) {
+          return child && child.hasAttribute && (child.hasAttribute('data-sav-contact-field-row') || child.hasAttribute('data-sav-contact-layout-row'));
+        });
+      }
+
+      function contactDesignControl(name) {
+        return Array.prototype.find.call(contactDesigner.querySelectorAll('[name="hmdia_contact[' + name + ']"]'), function (control) {
+          return !control.closest('[data-sav-contact-legacy-appearance]');
+        }) || null;
+      }
+
+      function syncContactWidthConstraints(convertValue) {
+        var widthInput = contactDesignControl('max_width');
+        var unitSelect = contactDesignControl('max_width_unit');
+        if (!widthInput || !unitSelect) return;
+        var percent = unitSelect.value === '%';
+        widthInput.min = percent ? '20' : '320';
+        widthInput.max = percent ? '100' : '1200';
+        if (convertValue) {
+          var currentWidth = parseInt(widthInput.value, 10) || 0;
+          if (percent && currentWidth > 100) widthInput.value = '100';
+          if (!percent && currentWidth < 320) widthInput.value = '620';
+        }
+        widthInput.setCustomValidity('');
+      }
+
+      function refreshContactLayoutSlots() {
+        contactLayouts().forEach(function (layout) {
+          var layoutId = layout.getAttribute('data-layout-id') || '';
+          layout.querySelectorAll('[data-sav-contact-layout-slot]').forEach(function (slot) {
+            var row = contactDirectRow(slot);
+            var column = parseInt(slot.getAttribute('data-sav-contact-layout-slot') || '0', 10) || 0;
+            slot.classList.toggle('is-empty', !row);
+            if (!row) return;
+            var layoutInput = row.querySelector('[data-sav-contact-field-layout]');
+            var columnInput = row.querySelector('[data-sav-contact-field-column]');
+            if (layoutInput) layoutInput.value = layoutId;
+            if (columnInput) columnInput.value = String(column);
+          });
+        });
+        contactTopLevelItems().forEach(function (item) {
+          if (!item.hasAttribute('data-sav-contact-field-row')) return;
+          var layoutInput = item.querySelector('[data-sav-contact-field-layout]');
+          var columnInput = item.querySelector('[data-sav-contact-field-column]');
+          if (layoutInput) layoutInput.value = '';
+          if (columnInput) columnInput.value = '0';
+        });
+      }
+
+      function renumberContactRows() {
+        refreshContactLayoutSlots();
+        contactRows().forEach(function (row, index) {
+          row.querySelectorAll('[name]').forEach(function (control) {
+            var name = control.getAttribute('name') || '';
+            control.setAttribute('name', name.replace(/hmdia_contact\[fields\]\[[^\]]+\]/, 'hmdia_contact[fields][' + index + ']'));
+          });
+        });
+      }
+
+      savPrepareContactFieldsForSave = function () {
+        renumberContactRows();
+        contactRows().forEach(function (row) {
+          var stableKey = row.getAttribute('data-sav-contact-stable-key') || '';
+          var keyInput = row.querySelector('[data-sav-contact-field-key]');
+          if (keyInput && /^[a-z0-9_-]+$/.test(stableKey) && !/^\d+(?:_\d+)?$/.test(stableKey)) keyInput.value = stableKey;
+        });
+      };
+
+      function refreshContactRow(row) {
+        if (!row) return;
+        var label = row.querySelector('[data-sav-contact-field-label]');
+        var summary = row.querySelector('[data-sav-contact-field-summary]');
+        var type = row.querySelector('[data-sav-contact-field-type]');
+        var badge = row.querySelector('[data-sav-contact-field-badge]');
+        var options = row.querySelector('[data-sav-contact-options]');
+        var required = row.querySelector('[data-sav-contact-field-required]');
+        var requiredPill = row.querySelector('[data-sav-contact-required-pill]');
+        if (summary) summary.textContent = label && String(label.value || '').trim() ? label.value : 'New field';
+        if (badge && type) badge.textContent = type.options[type.selectedIndex] ? type.options[type.selectedIndex].text : 'Text';
+        if (options) options.hidden = !type || type.value !== 'select';
+        if (requiredPill) requiredPill.hidden = !(required && required.checked);
+      }
+
+      function bindContactRow(row) {
+        if (!row || row.getAttribute('data-sav-contact-bound') === '1') return;
+        row.setAttribute('data-sav-contact-bound', '1');
+        var toggle = row.querySelector('[data-sav-contact-row-toggle]');
+        var body = row.querySelector('[data-sav-contact-row-body]');
+        var remove = row.querySelector('[data-sav-contact-row-remove]');
+        if (toggle && body) toggle.addEventListener('click', function () {
+          body.hidden = !body.hidden;
+          toggle.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
+        });
+        if (remove) remove.addEventListener('click', function () {
+          if (remove.disabled) return;
+          row.remove();
+          renumberContactRows();
+          refreshContactPreview();
+        });
+        row.addEventListener('input', function () { refreshContactRow(row); refreshContactPreview(); });
+        row.addEventListener('change', function () { refreshContactRow(row); refreshContactPreview(); });
+        refreshContactRow(row);
+      }
+
+      function closeContactAddMenu() {
+        if (contactAddMenu) contactAddMenu.hidden = true;
+        if (contactAdd) contactAdd.setAttribute('aria-expanded', 'false');
+      }
+
+      function addContactField() {
+        if (!contactTemplate || !contactList || contactRows().length >= 30) return;
+        var index = contactRows().length;
+        var key = 'field_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        var holder = document.createElement('div');
+        holder.innerHTML = String(contactTemplate.innerHTML || '').replace(/__INDEX__/g, String(index)).replace(/__KEY__/g, key);
+        var row = holder.firstElementChild;
+        if (!row) return;
+        contactList.appendChild(row);
+        savInitializeAdminSelects(row);
+        bindContactRow(row);
+        renumberContactRows();
+        var toggle = row.querySelector('[data-sav-contact-row-toggle]');
+        if (toggle) toggle.click();
+        var label = row.querySelector('[data-sav-contact-field-label]');
+        if (label) label.focus();
+        refreshContactPreview();
+      }
+
+      function addContactLayout() {
+        if (!contactLayoutTemplate || !contactList || contactLayouts().length >= 20) return;
+        var id = 'layout_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        var holder = document.createElement('div');
+        holder.innerHTML = String(contactLayoutTemplate.innerHTML || '').replace(/__LAYOUT_ID__/g, id);
+        var layout = holder.firstElementChild;
+        if (!layout) return;
+        contactList.appendChild(layout);
+        renumberContactRows();
+        refreshContactPreview();
+      }
+
+      if (contactAdd) contactAdd.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (!contactAddMenu) {
+          addContactField();
+          return;
+        }
+        var opening = contactAddMenu.hidden;
+        contactAddMenu.hidden = !opening;
+        contactAdd.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening) {
+          var firstOption = contactAddMenu.querySelector('button:not([disabled])');
+          if (firstOption) firstOption.focus();
+        }
+      });
+      if (contactAddCustom) contactAddCustom.addEventListener('click', function () {
+        addContactField();
+        closeContactAddMenu();
+      });
+      if (contactAddTwoColumns) contactAddTwoColumns.addEventListener('click', function () {
+        addContactLayout();
+        closeContactAddMenu();
+      });
+      document.addEventListener('click', function (event) {
+        if (!contactAddMenu || contactAddMenu.hidden) return;
+        if (!contactBuilder || !contactBuilder.contains(event.target) || !event.target.closest('[data-sav-contact-add-wrap]')) closeContactAddMenu();
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && contactAddMenu && !contactAddMenu.hidden) {
+          closeContactAddMenu();
+          if (contactAdd) contactAdd.focus();
+        }
+      });
+
+      function contactTopLevelItemFor(node) {
+        if (!node || !node.closest) return null;
+        var layout = node.closest('[data-sav-contact-layout-row]');
+        var row = node.closest('[data-sav-contact-field-row]');
+        if (row && row.parentNode === contactList) return row;
+        if (layout && layout.parentNode === contactList) return layout;
+        return null;
+      }
+
+      function removeContactLayout(layout) {
+        if (!layout || layout.parentNode !== contactList) return;
+        layout.querySelectorAll('[data-sav-contact-layout-slot]').forEach(function (slot) {
+          var row = contactDirectRow(slot);
+          if (row) contactList.insertBefore(row, layout);
+        });
+        layout.remove();
+        renumberContactRows();
+        refreshContactPreview();
+      }
+
+      function clearContactDropTargets() {
+        if (!contactList) return;
+        contactList.querySelectorAll('[data-sav-contact-layout-slot].is-drop-target').forEach(function (slot) {
+          slot.classList.remove('is-drop-target');
+        });
+      }
+
+      function finishContactDrag() {
+        if (contactDragged) contactDragged.classList.remove('is-dragging');
+        contactDragged = null;
+        contactDraggedType = '';
+        clearContactDropTargets();
+        renumberContactRows();
+        refreshContactPreview();
+      }
+
+      if (contactList) {
+        contactRows().forEach(bindContactRow);
+        contactList.addEventListener('click', function (event) {
+          var removeLayout = event.target.closest('[data-sav-contact-layout-remove]');
+          if (removeLayout) removeContactLayout(removeLayout.closest('[data-sav-contact-layout-row]'));
+        });
+        contactList.addEventListener('dragstart', function (event) {
+          var layoutHandle = event.target.closest('[data-sav-contact-layout-drag-handle]');
+          var row = event.target.closest('[data-sav-contact-field-row]');
+          if (layoutHandle) {
+            contactDragged = layoutHandle.closest('[data-sav-contact-layout-row]');
+            contactDraggedType = 'layout';
+          } else if (row) {
+            contactDragged = row;
+            contactDraggedType = 'field';
+          } else {
+            event.preventDefault();
+            return;
+          }
+          if (!contactDragged) return;
+          contactDragged.classList.add('is-dragging');
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            try { event.dataTransfer.setData('text/plain', contactDraggedType === 'layout' ? 'hmdia-contact-layout' : 'hmdia-contact-field'); } catch (e) {}
+          }
+        });
+        contactList.addEventListener('dragover', function (event) {
+          if (!contactDragged) return;
+          event.preventDefault();
+          clearContactDropTargets();
+          if (contactDraggedType === 'field') {
+            var slot = event.target.closest('[data-sav-contact-layout-slot]');
+            if (slot) {
+              var existing = contactDirectRow(slot);
+              if (!existing || existing === contactDragged) {
+                slot.appendChild(contactDragged);
+                refreshContactLayoutSlots();
+                slot.classList.add('is-drop-target');
+                return;
+              }
+            }
+          }
+          var target = contactTopLevelItemFor(event.target);
+          if (!target || target === contactDragged) {
+            if (event.target === contactList && contactDraggedType === 'field') contactList.appendChild(contactDragged);
+            return;
+          }
+          if (contactDraggedType === 'field') {
+            var ownLayout = contactDragged.closest('[data-sav-contact-layout-row]');
+            if (ownLayout && target === ownLayout) return;
+          }
+          var rect = target.getBoundingClientRect();
+          contactList.insertBefore(contactDragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
+          refreshContactLayoutSlots();
+        });
+        contactList.addEventListener('drop', function (event) { event.preventDefault(); finishContactDrag(); });
+        contactList.addEventListener('dragend', finishContactDrag);
+        renumberContactRows();
+      }
+
+      function refreshContactPreview() {
+        var preview = contactDesigner.querySelector('[data-sav-contact-preview]');
+        if (!preview) return;
+        var titleInput = contactDesigner.querySelector('[data-sav-contact-preview-input="title"]');
+        var subtitleInput = contactDesigner.querySelector('[data-sav-contact-preview-input="subtitle"]');
+        var buttonInput = contactDesigner.querySelector('[data-sav-contact-preview-input="button"]');
+        var title = preview.querySelector('[data-contact-preview-title]');
+        var subtitle = preview.querySelector('[data-contact-preview-subtitle]');
+        var button = preview.querySelector('[data-contact-preview-button]');
+        if (title && titleInput) title.textContent = titleInput.value || '';
+        if (subtitle && subtitleInput) subtitle.textContent = subtitleInput.value || '';
+        if (button && buttonInput) button.textContent = buttonInput.value || '';
+
+        var fieldsTarget = preview.querySelector('[data-contact-preview-fields]');
+        if (fieldsTarget && contactList) {
+          fieldsTarget.innerHTML = '';
+          function buildContactPreviewField(row) {
+            var keyControl = row.querySelector('[data-sav-contact-field-key]');
+            var typeControl = row.querySelector('[data-sav-contact-field-type]');
+            var labelControl = row.querySelector('[data-sav-contact-field-label]');
+            var placeholderControl = row.querySelector('[name$="[placeholder]"]');
+            var requiredControl = row.querySelector('[data-sav-contact-field-required]');
+            var key = keyControl ? keyControl.value : '';
+            var type = typeControl ? typeControl.value : 'text';
+            var fieldLabel = labelControl ? labelControl.value : 'Field';
+            var placeholder = placeholderControl ? placeholderControl.value : '';
+            var required = !!(requiredControl && requiredControl.checked);
+            var label = document.createElement('label');
+            label.className = 'ui-contact-field ui-contact-field-' + type;
+            label.setAttribute('data-contact-preview-field', key);
+            var labelText = document.createElement('span');
+            labelText.textContent = fieldLabel || 'Field';
+            if (required) {
+              var marker = document.createElement('i');
+              marker.setAttribute('aria-hidden', 'true');
+              marker.textContent = '*';
+              labelText.appendChild(marker);
+            }
+            label.appendChild(labelText);
+            var control;
+            if (type === 'textarea') control = document.createElement('textarea');
+            else if (type === 'select') {
+              var selectPreview = document.createElement('div');
+              selectPreview.className = 'ui-enhanced-select ui-contact-enhanced-select is-ready';
+              selectPreview.setAttribute('data-ui-enhanced-select', '');
+              control = document.createElement('select');
+              control.className = 'ui-enhanced-select-native';
+              control.setAttribute('aria-hidden', 'true');
+              control.tabIndex = -1;
+              var option = document.createElement('option');
+              option.value = '';
+              control.appendChild(option);
+              control.disabled = true;
+              selectPreview.appendChild(control);
+              var selectTrigger = document.createElement('button');
+              selectTrigger.type = 'button';
+              selectTrigger.className = 'ui-enhanced-select-trigger';
+              selectTrigger.disabled = true;
+              var selectValue = document.createElement('span');
+              selectValue.className = 'ui-enhanced-select-value is-placeholder';
+              selectValue.textContent = placeholder || 'Select an option';
+              var selectChevron = document.createElement('span');
+              selectChevron.className = 'ui-enhanced-select-chevron';
+              selectChevron.setAttribute('aria-hidden', 'true');
+              selectTrigger.appendChild(selectValue);
+              selectTrigger.appendChild(selectChevron);
+              selectPreview.appendChild(selectTrigger);
+              label.appendChild(selectPreview);
+            } else if (type === 'checkbox') {
+              var checkboxPreview = document.createElement('span');
+              checkboxPreview.className = 'ui-contact-checkbox';
+              control = document.createElement('input');
+              control.type = 'checkbox';
+              control.disabled = true;
+              var checkboxBox = document.createElement('i');
+              checkboxBox.setAttribute('aria-hidden', 'true');
+              var checkboxText = document.createElement('b');
+              checkboxText.textContent = placeholder || fieldLabel || 'Field';
+              checkboxPreview.appendChild(control);
+              checkboxPreview.appendChild(checkboxBox);
+              checkboxPreview.appendChild(checkboxText);
+              label.appendChild(checkboxPreview);
+            } else {
+              control = document.createElement('input');
+              control.type = ['email', 'tel', 'url', 'number', 'date'].indexOf(type) !== -1 ? type : 'text';
+            }
+            if (type !== 'select' && type !== 'checkbox') {
+              control.disabled = true;
+              if ('placeholder' in control) control.placeholder = placeholder;
+              label.appendChild(control);
+            }
+            return label;
+          }
+          contactTopLevelItems().forEach(function (item) {
+            if (item.hasAttribute('data-sav-contact-field-row')) {
+              fieldsTarget.appendChild(buildContactPreviewField(item));
+              return;
+            }
+            if (!item.hasAttribute('data-sav-contact-layout-row')) return;
+            var layoutPreview = document.createElement('div');
+            layoutPreview.className = 'ui-contact-layout-two';
+            item.querySelectorAll('[data-sav-contact-layout-slot]').forEach(function (slot) {
+              var row = contactDirectRow(slot);
+              var columnPreview = document.createElement('div');
+              columnPreview.className = 'ui-contact-layout-column';
+              columnPreview.setAttribute('data-contact-layout-column', slot.getAttribute('data-sav-contact-layout-slot') || '');
+              if (row) columnPreview.appendChild(buildContactPreviewField(row));
+              layoutPreview.appendChild(columnPreview);
+            });
+            fieldsTarget.appendChild(layoutPreview);
+          });
+        }
+
+        var root = preview.querySelector('[data-ui-contact-root]');
+        if (root) {
+          var designMap = {
+            radius: ['--ui-contact-radius', 'px'], button_radius: ['--ui-contact-button-radius', 'px'],
+            background: ['--ui-contact-bg', ''], text: ['--ui-contact-text', ''], muted: ['--ui-contact-muted', ''], border_width: ['--ui-contact-border-width', 'px'], border: ['--ui-contact-border', ''],
+            padding_top: ['--ui-contact-padding-top', 'px'], padding_right: ['--ui-contact-padding-right', 'px'], padding_bottom: ['--ui-contact-padding-bottom', 'px'], padding_left: ['--ui-contact-padding-left', 'px'],
+            label_font_size: ['--ui-contact-label-size', 'px'], label_font_weight: ['--ui-contact-label-weight', ''], label_color: ['--ui-contact-label-color', ''], required_mark_color: ['--ui-contact-required-color', ''],
+            label_margin_top: ['--ui-contact-label-margin-top', 'px'], label_margin_right: ['--ui-contact-label-margin-right', 'px'], label_margin_bottom: ['--ui-contact-label-margin-bottom', 'px'], label_margin_left: ['--ui-contact-label-margin-left', 'px'],
+            field_background: ['--ui-contact-field-bg', ''], field_text: ['--ui-contact-field-text', ''],
+            field_font_size: ['--ui-contact-field-size', 'px'], field_font_weight: ['--ui-contact-field-weight', ''],
+            field_padding_top: ['--ui-contact-field-padding-top', 'px'], field_padding_right: ['--ui-contact-field-padding-right', 'px'], field_padding_bottom: ['--ui-contact-field-padding-bottom', 'px'], field_padding_left: ['--ui-contact-field-padding-left', 'px'],
+            field_border_width: ['--ui-contact-field-border-width', 'px'], field_border_style: ['--ui-contact-field-border-style', ''],
+            field_border: ['--ui-contact-field-border', ''], field_radius: ['--ui-contact-field-radius', 'px'],
+            button_background: ['--ui-contact-button-bg', ''], button_text: ['--ui-contact-button-text', ''], button_font_size: ['--ui-contact-button-size', 'px'], button_font_weight: ['--ui-contact-button-weight', ''],
+            button_padding_top: ['--ui-contact-button-padding-top', 'px'], button_padding_right: ['--ui-contact-button-padding-right', 'px'], button_padding_bottom: ['--ui-contact-button-padding-bottom', 'px'], button_padding_left: ['--ui-contact-button-padding-left', 'px'],
+            button_border_width: ['--ui-contact-button-border-width', 'px'], button_border: ['--ui-contact-button-border', '']
+          };
+          Object.keys(designMap).forEach(function (key) {
+            var input = contactDesignControl(key);
+            if (input) root.style.setProperty(designMap[key][0], String(input.value || '') + designMap[key][1]);
+          });
+          var widthInput = contactDesignControl('max_width');
+          var widthUnit = contactDesignControl('max_width_unit');
+          var percentWidth = widthUnit && widthUnit.value === '%';
+          var widthValue = widthInput ? parseInt(widthInput.value, 10) : 0;
+          widthValue = percentWidth ? Math.max(20, Math.min(100, widthValue || 100)) : Math.max(320, Math.min(1200, widthValue || 620));
+          root.style.setProperty('--ui-contact-width', widthValue + (percentWidth ? '%' : 'px'));
+        }
+      }
+      contactDesigner.addEventListener('input', refreshContactPreview);
+      contactDesigner.addEventListener('change', function (event) {
+        if (event.target && event.target.getAttribute('name') === 'hmdia_contact[max_width_unit]') syncContactWidthConstraints(true);
+        refreshContactPreview();
+      });
+      syncContactWidthConstraints(false);
+      refreshContactPreview();
+    }
+
+    /*
+     * Reusable form design templates. The editor deliberately owns only
+     * presentation data; authentication and form behaviour remain untouched.
+     */
+    var savDesignManagerRoot = document.querySelector('[data-sav-design-templates]');
+    var savDesignPayloadField = document.querySelector('[data-sav-design-payload]');
+    var savDesignInitialState = null;
+    try {
+      savDesignInitialState = savDesignPayloadField ? JSON.parse(savDesignPayloadField.value || '{}') : null;
+    } catch (savDesignPayloadError) {
+      savDesignInitialState = null;
+    }
+
+    function savDesignPanel(id) {
+      if (!savDesignManagerRoot || !id) return null;
+      return Array.prototype.find.call(savDesignManagerRoot.querySelectorAll('[data-sav-design-template-panel]'), function (panel) {
+        return panel.getAttribute('data-sav-design-template-panel') === id && !panel.classList.contains('is-blueprint');
+      }) || null;
+    }
+
+    function savDesignPanelValues(panel) {
+      var values = {};
+      if (!panel) return values;
+      panel.querySelectorAll('[data-sav-design-value]').forEach(function (control) {
+        var key = control.getAttribute('data-sav-design-value');
+        if (!key) return;
+        var type = String(control.getAttribute('type') || '').toLowerCase();
+        if (type === 'color' && panel.querySelector('[data-sav-color-value][data-sav-design-value="' + key + '"]')) return;
+        if (type === 'checkbox') values[key] = control.checked ? 1 : 0;
+        else if (type === 'number') {
+          var number = parseInt(control.value, 10);
+          values[key] = isNaN(number) ? 0 : number;
+        } else values[key] = String(control.value == null ? '' : control.value);
+      });
+      return values;
+    }
+
+    function savDesignSetPanelValues(panel, values) {
+      if (!panel || !values) return;
+      panel.querySelectorAll('[data-sav-design-value]').forEach(function (control) {
+        var key = control.getAttribute('data-sav-design-value');
+        if (!key || !Object.prototype.hasOwnProperty.call(values, key)) return;
+        var type = String(control.getAttribute('type') || '').toLowerCase();
+        if (type === 'checkbox') control.checked = !!values[key] && String(values[key]) !== '0';
+        else control.value = values[key];
+        if (control.matches('[data-sav-color-value]')) {
+          var normalized = savNormalizeHex(control.value);
+          if (normalized) control.value = normalized;
+        }
+      });
+      savInitializeColorControls(panel);
+      savInitializeAdminSelects(panel);
+    }
+
+    function savDesignAssignmentSelect(surface) {
+      var card = document.querySelector('[data-sav-design-assignment="' + surface + '"]');
+      return card ? card.querySelector('[data-sav-design-assignment-select]') : null;
+    }
+
+    function savDesignPopupVariant() {
+      var active = document.querySelector('[data-sav-popup-preview-type].active');
+      var value = active ? String(active.getAttribute('data-sav-popup-preview-type') || '') : '';
+      return value === 'reg' || value === 'registration' ? 'registration' : 'login';
+    }
+
+    function savDesignResolveTemplateId(surface, variant) {
+      var select = savDesignAssignmentSelect(surface);
+      var id = select ? String(select.value || '') : '';
+      if (surface === 'popup' && id === 'inherit') {
+        var inheritedSurface = variant === 'reg' || variant === 'registration' ? 'registration' : (variant === 'login' ? 'login' : savDesignPopupVariant());
+        var inheritedSelect = savDesignAssignmentSelect(inheritedSurface);
+        id = inheritedSelect ? String(inheritedSelect.value || '') : '';
+      }
+      return id && id !== 'inherit' ? id : 'hmdia-default';
+    }
+
+    function savDesignValuesForSurface(surface, variant) {
+      return savDesignPanelValues(savDesignPanel(savDesignResolveTemplateId(surface, variant)));
+    }
+
+    function savDesignSafeNumber(values, key, fallback) {
+      var number = parseInt(values && values[key], 10);
+      return isNaN(number) ? fallback : number;
+    }
+
+    function savDesignSafeColor(values, key, fallback) {
+      return savNormalizeHex(values && values[key]) || fallback;
+    }
+
+    function savDesignSafeChoice(values, key, allowed, fallback) {
+      var value = String(values && values[key] != null ? values[key] : '');
+      return allowed.indexOf(value) !== -1 ? value : fallback;
+    }
+
+    function savDesignAuthPreviewCss(values) {
+      if (!values || !Object.keys(values).length) return '';
+      var n = function (key, fallback) { return savDesignSafeNumber(values, key, fallback); };
+      var c = function (key, fallback) { return savDesignSafeColor(values, key, fallback); };
+      var radius = function (prefix) {
+        return n(prefix + '_top_left', 10) + 'px ' + n(prefix + '_top_right', 10) + 'px ' + n(prefix + '_bottom_right', 10) + 'px ' + n(prefix + '_bottom_left', 10) + 'px';
+      };
+      var box = function (prefix, fallbackY, fallbackX) {
+        return n(prefix + '_top', fallbackY) + 'px ' + n(prefix + '_right', fallbackX) + 'px ' + n(prefix + '_bottom', fallbackY) + 'px ' + n(prefix + '_left', fallbackX) + 'px';
+      };
+      var borderStyle = savDesignSafeChoice(values, 'main_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var fieldStyle = savDesignSafeChoice(values, 'field_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var buttonStyle = savDesignSafeChoice(values, 'button_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var align = savDesignSafeChoice(values, 'heading_align', ['left', 'center', 'right'], 'center');
+      var unit = values.width_unit === '%' ? '%' : 'px';
+      var width = n('width', unit === '%' ? 100 : 460);
+      width = unit === '%' ? Math.max(20, Math.min(100, width)) : Math.max(240, Math.min(1200, width));
+      var shadow = String(values.main_shadow) !== '0' && values.main_shadow !== 0 ? '0 18px 50px rgba(15,23,42,.10)' : 'none';
+      var css = [
+        '.ui-wrap{--ui-primary:' + c('accent', '#4f46e5') + ';--ui-bg:' + c('main_background', '#ffffff') + ';--ui-text:' + c('main_text', '#111827') + ';--ui-muted:' + c('main_muted', '#6b7280') + ';--ui-border:' + c('main_border_color', '#dbe4ff') + ';--ui-max:' + width + unit + ';--ui-shadow:' + shadow + ';',
+        '--ui-radius-tl:' + n('main_radius_top_left', 18) + 'px;--ui-radius-tr:' + n('main_radius_top_right', 18) + 'px;--ui-radius-br:' + n('main_radius_bottom_right', 18) + 'px;--ui-radius-bl:' + n('main_radius_bottom_left', 18) + 'px;',
+        '--ui-label-size:' + n('label_font_size', 13) + 'px;--ui-label-weight:' + n('label_font_weight', 650) + ';--ui-label-color:' + c('label_color', '#111827') + ';--ui-required-marker-color:' + c('required_color', '#fd0000') + ';',
+        '--ui-label-margin-top:' + n('label_margin_top', 0) + 'px;--ui-label-margin-right:' + n('label_margin_right', 0) + 'px;--ui-label-margin-bottom:' + n('label_margin_bottom', 0) + 'px;--ui-label-margin-left:' + n('label_margin_left', 0) + 'px;',
+        '--ui-field-bg:' + c('field_background', '#ffffff') + ';--ui-field-text:' + c('field_text', '#111827') + ';--ui-field-size:' + n('field_font_size', 15) + 'px;--ui-field-border:' + c('field_border_color', '#dbe4ff') + ';',
+        '--ui-field-border-top:' + n('field_border_width_top', 1) + 'px;--ui-field-border-right:' + n('field_border_width_right', 1) + 'px;--ui-field-border-bottom:' + n('field_border_width_bottom', 1) + 'px;--ui-field-border-left:' + n('field_border_width_left', 1) + 'px;',
+        '--ui-field-radius-tl:' + n('field_radius_top_left', 10) + 'px;--ui-field-radius-tr:' + n('field_radius_top_right', 10) + 'px;--ui-field-radius-br:' + n('field_radius_bottom_right', 10) + 'px;--ui-field-radius-bl:' + n('field_radius_bottom_left', 10) + 'px;',
+        '--ui-field-padding-top:' + n('field_padding_top', 11) + 'px;--ui-field-padding-right:' + n('field_padding_right', 13) + 'px;--ui-field-padding-bottom:' + n('field_padding_bottom', 11) + 'px;--ui-field-padding-left:' + n('field_padding_left', 13) + 'px;',
+        '--ui-field-margin-top:' + n('field_margin_top', 0) + 'px;--ui-field-margin-right:' + n('field_margin_right', 0) + 'px;--ui-field-margin-bottom:' + n('field_margin_bottom', 0) + 'px;--ui-field-margin-left:' + n('field_margin_left', 0) + 'px;',
+        '--ui-button-bg:' + c('button_background', '#4f46e5') + ';--ui-button-hover-bg:' + c('button_hover_background', '#4338ca') + ';--ui-button-text:' + c('button_text', '#ffffff') + ';--ui-button-hover-text:' + c('button_hover_text', '#ffffff') + ';--ui-button-size:' + n('button_font_size', 15) + 'px;--ui-button-weight:' + n('button_font_weight', 600) + ';',
+        '--ui-link-text-size:' + n('link_text_font_size', 14) + 'px;--ui-link-text-weight:' + n('link_text_font_weight', 400) + ';--ui-link-text-color:' + c('link_text_color', '#000000') + ';--ui-link-anchor-size:' + n('link_anchor_font_size', 14) + 'px;--ui-link-anchor-weight:' + n('link_anchor_font_weight', 650) + ';--ui-link-anchor-color:' + c('link_anchor_color', '#4f46e5') + ';',
+        '--ui-terms-text-size:' + n('choice_text_font_size', 14) + 'px;--ui-terms-text-color:' + c('choice_text_color', '#000000') + ';--ui-terms-link-color:' + c('choice_link_color', '#4f46e5') + ';--ui-terms-box-size:' + n('choice_box_size', 15) + 'px;--ui-terms-box-bg:' + c('choice_box_background', '#ffffff') + ';--ui-terms-box-border-width:' + n('choice_box_border_width', 1) + 'px;--ui-terms-box-border:' + c('choice_box_border_color', '#b7bfc9') + ';--ui-terms-box-radius:' + n('choice_box_radius', 3) + 'px;--ui-terms-box-checked:' + c('choice_checked_background', '#4f46e5') + ';--ui-terms-check:' + c('choice_check_color', '#ffffff') + ';',
+        '--ui-remember-text-size:' + n('choice_text_font_size', 14) + 'px;--ui-remember-text-color:' + c('choice_text_color', '#000000') + ';--ui-remember-box-size:' + n('choice_box_size', 15) + 'px;--ui-remember-box-bg:' + c('choice_box_background', '#ffffff') + ';--ui-remember-box-border-width:' + n('choice_box_border_width', 1) + 'px;--ui-remember-box-border:' + c('choice_box_border_color', '#b7bfc9') + ';--ui-remember-box-radius:' + n('choice_box_radius', 3) + 'px;--ui-remember-box-checked:' + c('choice_checked_background', '#4f46e5') + ';--ui-remember-check:' + c('choice_check_color', '#ffffff') + '}',
+        '.ui-wrap>.ui-card{background:' + c('main_background', '#ffffff') + '!important;color:' + c('main_text', '#111827') + '!important;border:' + n('main_border_width', 1) + 'px ' + borderStyle + ' ' + c('main_border_color', '#dbe4ff') + '!important;border-radius:' + radius('main_radius') + '!important;padding:' + box('main_padding', 34, 34) + '!important;box-shadow:' + shadow + '!important}',
+        '.ui-wrap .ui-head{text-align:' + align + '!important}.ui-wrap .ui-head h2{font-size:' + n('title_font_size', 29) + 'px!important;font-weight:' + n('title_font_weight', 750) + '!important;color:' + c('title_color', '#111827') + '!important}.ui-wrap .ui-head p{font-size:' + n('subtitle_font_size', 15) + 'px!important;font-weight:' + n('subtitle_font_weight', 400) + '!important;color:' + c('subtitle_color', '#6b7280') + '!important}',
+        '.ui-wrap .ui-field-front input,.ui-wrap .ui-field-front textarea,.ui-wrap .ui-field-front select{font-weight:' + n('field_font_weight', 400) + '!important;border-style:' + fieldStyle + '!important}',
+        '.ui-wrap .ui-terms-row,.ui-wrap .ui-remember-row{margin:' + box('choice_margin', 0, 0) + '!important}',
+        '.ui-wrap .ui-submit{border:' + n('button_border_width', 0) + 'px ' + buttonStyle + ' ' + c('button_border_color', '#4f46e5') + '!important;border-radius:' + radius('button_radius') + '!important;padding:' + box('button_padding', 12, 18) + '!important;margin:' + box('button_margin', 0, 0) + '!important}',
+        '.ui-wrap .ui-submit-spacing{margin:' + box('button_margin', 0, 0) + '!important}.ui-wrap .ui-submit-spacing>.ui-submit{margin:0!important}',
+        '.ui-wrap .ui-status{font-size:' + n('message_font_size', 14) + 'px!important;font-weight:' + n('message_font_weight', 600) + '!important;border-radius:' + n('message_radius', 9) + 'px!important}.ui-wrap .ui-status.is-success{background:' + c('success_background', '#f0fdf4') + '!important;color:' + c('success_text', '#166534') + '!important;border-color:' + c('success_border', '#bbf7d0') + '!important}.ui-wrap .ui-status.is-error{background:' + c('error_background', '#fef2f2') + '!important;color:' + c('error_text', '#991b1b') + '!important;border-color:' + c('error_border', '#fecaca') + '!important}'
+      ].join('');
+      // The server-rendered preview carries saved values as inline custom
+      // properties. Important declarations let unsaved editor values win in
+      // this isolated iframe without touching runtime frontend styles.
+      return css.replace(/(--ui-[a-z0-9-]+\s*:[^;{}]+)(?=;|})/gi, '$1!important');
+    }
+
+    savDesignInjectPreviewHtml = function (html, surface, variant) {
+      html = String(html || '').replace(/<style\s+id=["']sav-design-template-preview-css["'][^>]*>[\s\S]*?<\/style>/gi, '');
+      var css = savDesignAuthPreviewCss(savDesignValuesForSurface(surface, variant));
+      if (!css) return html;
+      var style = '<style id="sav-design-template-preview-css">' + css + '</style>';
+      return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, style + '</head>') : style + html;
+    };
+
+    function savDesignRefreshAuthPreviews() {
+      document.querySelectorAll('[data-sav-auth-inline-preview-frame]').forEach(function (frame) {
+        var box = frame.closest('[data-sav-auth-inline-preview]');
+        var prefix = box && box.getAttribute('data-preview-prefix') === 'reg' ? 'reg' : 'login';
+        if (frame.srcdoc) frame.srcdoc = savDesignInjectPreviewHtml(frame.srcdoc, prefix === 'reg' ? 'registration' : 'login', prefix);
+      });
+      document.querySelectorAll('[data-sav-form-preview-frame]').forEach(function (frame) {
+        var prefix = String(frame.getAttribute('data-preview-prefix') || 'login');
+        var surface = prefix === 'reg' ? 'registration' : 'login';
+        if (frame.srcdoc) frame.srcdoc = savDesignInjectPreviewHtml(frame.srcdoc, surface, prefix);
+      });
+      var popupFrame = document.querySelector('[data-sav-popup-preview-frame]');
+      if (popupFrame && popupFrame.srcdoc) {
+        var variant = savDesignPopupVariant() === 'registration' ? 'reg' : 'login';
+        popupFrame.srcdoc = savDesignInjectPreviewHtml(popupFrame.srcdoc, 'popup', variant);
+      }
+    }
+
+    function savDesignApplyContactPreview() {
+      var values = savDesignValuesForSurface('contact', 'contact');
+      if (!values || !Object.keys(values).length) return;
+      var n = function (key, fallback) { return savDesignSafeNumber(values, key, fallback); };
+      var c = function (key, fallback) { return savDesignSafeColor(values, key, fallback); };
+      var unit = values.width_unit === '%' ? '%' : 'px';
+      var width = n('width', unit === '%' ? 100 : 460);
+      width = unit === '%' ? Math.max(20, Math.min(100, width)) : Math.max(240, Math.min(1200, width));
+      var borderStyle = savDesignSafeChoice(values, 'main_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var fieldStyle = savDesignSafeChoice(values, 'field_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var buttonStyle = savDesignSafeChoice(values, 'button_border_style', ['solid', 'dashed', 'dotted', 'double', 'none'], 'solid');
+      var align = savDesignSafeChoice(values, 'heading_align', ['left', 'center', 'right'], 'center');
+      document.querySelectorAll('[data-sav-contact-preview] [data-ui-contact-root]').forEach(function (root) {
+        var variableMap = {
+          '--ui-contact-width': width + unit,
+          '--ui-contact-accent': c('accent', '#4f46e5'),
+          '--ui-contact-bg': c('main_background', '#ffffff'), '--ui-contact-text': c('main_text', '#111827'), '--ui-contact-muted': c('main_muted', '#6b7280'),
+          '--ui-contact-border-width': n('main_border_width', 1) + 'px', '--ui-contact-border-style': borderStyle, '--ui-contact-border': c('main_border_color', '#dbe4ff'),
+          '--ui-contact-radius-top-left': n('main_radius_top_left', 18) + 'px', '--ui-contact-radius-top-right': n('main_radius_top_right', 18) + 'px', '--ui-contact-radius-bottom-right': n('main_radius_bottom_right', 18) + 'px', '--ui-contact-radius-bottom-left': n('main_radius_bottom_left', 18) + 'px', '--ui-contact-radius': n('main_radius_top_left', 18) + 'px',
+          '--ui-contact-padding-top': n('main_padding_top', 34) + 'px', '--ui-contact-padding-right': n('main_padding_right', 34) + 'px', '--ui-contact-padding-bottom': n('main_padding_bottom', 34) + 'px', '--ui-contact-padding-left': n('main_padding_left', 34) + 'px',
+          '--ui-contact-title-size': n('title_font_size', 29) + 'px', '--ui-contact-title-weight': n('title_font_weight', 750), '--ui-contact-title-color': c('title_color', '#111827'),
+          '--ui-contact-subtitle-size': n('subtitle_font_size', 15) + 'px', '--ui-contact-subtitle-weight': n('subtitle_font_weight', 400), '--ui-contact-subtitle-color': c('subtitle_color', '#6b7280'), '--ui-contact-heading-align': align,
+          '--ui-contact-label-size': n('label_font_size', 13) + 'px', '--ui-contact-label-weight': n('label_font_weight', 650), '--ui-contact-label-color': c('label_color', '#111827'), '--ui-contact-required-color': c('required_color', '#fd0000'),
+          '--ui-contact-label-margin-top': n('label_margin_top', 0) + 'px', '--ui-contact-label-margin-right': n('label_margin_right', 0) + 'px', '--ui-contact-label-margin-bottom': n('label_margin_bottom', 0) + 'px', '--ui-contact-label-margin-left': n('label_margin_left', 0) + 'px',
+          '--ui-contact-field-bg': c('field_background', '#ffffff'), '--ui-contact-field-text': c('field_text', '#111827'), '--ui-contact-field-size': n('field_font_size', 15) + 'px', '--ui-contact-field-weight': n('field_font_weight', 400),
+          '--ui-contact-field-border-top': n('field_border_width_top', 1) + 'px', '--ui-contact-field-border-right': n('field_border_width_right', 1) + 'px', '--ui-contact-field-border-bottom': n('field_border_width_bottom', 1) + 'px', '--ui-contact-field-border-left': n('field_border_width_left', 1) + 'px', '--ui-contact-field-border-width': n('field_border_width_top', 1) + 'px', '--ui-contact-field-border-style': fieldStyle, '--ui-contact-field-border': c('field_border_color', '#dbe4ff'),
+          '--ui-contact-field-radius-top-left': n('field_radius_top_left', 10) + 'px', '--ui-contact-field-radius-top-right': n('field_radius_top_right', 10) + 'px', '--ui-contact-field-radius-bottom-right': n('field_radius_bottom_right', 10) + 'px', '--ui-contact-field-radius-bottom-left': n('field_radius_bottom_left', 10) + 'px', '--ui-contact-field-radius': n('field_radius_top_left', 10) + 'px',
+          '--ui-contact-field-padding-top': n('field_padding_top', 11) + 'px', '--ui-contact-field-padding-right': n('field_padding_right', 13) + 'px', '--ui-contact-field-padding-bottom': n('field_padding_bottom', 11) + 'px', '--ui-contact-field-padding-left': n('field_padding_left', 13) + 'px',
+          '--ui-contact-field-margin-top': n('field_margin_top', 0) + 'px', '--ui-contact-field-margin-right': n('field_margin_right', 0) + 'px', '--ui-contact-field-margin-bottom': n('field_margin_bottom', 0) + 'px', '--ui-contact-field-margin-left': n('field_margin_left', 0) + 'px',
+          '--ui-contact-choice-text-size': n('choice_text_font_size', 14) + 'px', '--ui-contact-choice-text-color': c('choice_text_color', '#000000'), '--ui-contact-choice-link-color': c('choice_link_color', '#4f46e5'),
+          '--ui-contact-choice-box-size': n('choice_box_size', 15) + 'px', '--ui-contact-choice-box-bg': c('choice_box_background', '#ffffff'), '--ui-contact-choice-box-border-width': n('choice_box_border_width', 1) + 'px', '--ui-contact-choice-box-border': c('choice_box_border_color', '#b7bfc9'), '--ui-contact-choice-box-radius': n('choice_box_radius', 3) + 'px', '--ui-contact-choice-box-checked': c('choice_checked_background', '#4f46e5'), '--ui-contact-choice-check': c('choice_check_color', '#ffffff'),
+          '--ui-contact-choice-margin-top': n('choice_margin_top', 0) + 'px', '--ui-contact-choice-margin-right': n('choice_margin_right', 0) + 'px', '--ui-contact-choice-margin-bottom': n('choice_margin_bottom', 0) + 'px', '--ui-contact-choice-margin-left': n('choice_margin_left', 0) + 'px',
+          '--ui-contact-button-bg': c('button_background', '#4f46e5'), '--ui-contact-button-hover-bg': c('button_hover_background', '#4338ca'), '--ui-contact-button-text': c('button_text', '#ffffff'), '--ui-contact-button-hover-text': c('button_hover_text', '#ffffff'), '--ui-contact-button-size': n('button_font_size', 15) + 'px', '--ui-contact-button-weight': n('button_font_weight', 600),
+          '--ui-contact-button-border-width': n('button_border_width', 0) + 'px', '--ui-contact-button-border-style': buttonStyle, '--ui-contact-button-border': c('button_border_color', '#4f46e5'),
+          '--ui-contact-button-radius-top-left': n('button_radius_top_left', 10) + 'px', '--ui-contact-button-radius-top-right': n('button_radius_top_right', 10) + 'px', '--ui-contact-button-radius-bottom-right': n('button_radius_bottom_right', 10) + 'px', '--ui-contact-button-radius-bottom-left': n('button_radius_bottom_left', 10) + 'px', '--ui-contact-button-radius': n('button_radius_top_left', 10) + 'px',
+          '--ui-contact-button-padding-top': n('button_padding_top', 12) + 'px', '--ui-contact-button-padding-right': n('button_padding_right', 18) + 'px', '--ui-contact-button-padding-bottom': n('button_padding_bottom', 12) + 'px', '--ui-contact-button-padding-left': n('button_padding_left', 18) + 'px',
+          '--ui-contact-button-margin-top': n('button_margin_top', 0) + 'px', '--ui-contact-button-margin-right': n('button_margin_right', 0) + 'px', '--ui-contact-button-margin-bottom': n('button_margin_bottom', 0) + 'px', '--ui-contact-button-margin-left': n('button_margin_left', 0) + 'px',
+          '--ui-contact-link-text-size': n('link_text_font_size', 14) + 'px', '--ui-contact-link-text-weight': n('link_text_font_weight', 400), '--ui-contact-link-text-color': c('link_text_color', '#000000'), '--ui-contact-link-anchor-size': n('link_anchor_font_size', 14) + 'px', '--ui-contact-link-anchor-weight': n('link_anchor_font_weight', 650), '--ui-contact-link-anchor-color': c('link_anchor_color', '#4f46e5'),
+          '--ui-contact-message-size': n('message_font_size', 14) + 'px', '--ui-contact-message-weight': n('message_font_weight', 600), '--ui-contact-message-radius': n('message_radius', 9) + 'px', '--ui-contact-success-bg': c('success_background', '#f0fdf4'), '--ui-contact-success-text': c('success_text', '#166534'), '--ui-contact-success-border': c('success_border', '#bbf7d0'), '--ui-contact-error-bg': c('error_background', '#fef2f2'), '--ui-contact-error-text': c('error_text', '#991b1b'), '--ui-contact-error-border': c('error_border', '#fecaca'),
+          '--ui-shadow': String(values.main_shadow) !== '0' && values.main_shadow !== 0 ? '0 18px 50px rgba(15,23,42,.10)' : 'none'
+        };
+        Object.keys(variableMap).forEach(function (property) { root.style.setProperty(property, variableMap[property]); });
+        var card = root.querySelector('.ui-contact-card');
+        if (card) {
+          card.style.setProperty('border-style', borderStyle, 'important');
+          card.style.setProperty('border-radius', n('main_radius_top_left', 18) + 'px ' + n('main_radius_top_right', 18) + 'px ' + n('main_radius_bottom_right', 18) + 'px ' + n('main_radius_bottom_left', 18) + 'px', 'important');
+        }
+        var head = root.querySelector('.ui-head');
+        if (head) head.style.setProperty('text-align', align, 'important');
+        var title = root.querySelector('.ui-head h2');
+        if (title) { title.style.setProperty('font-size', n('title_font_size', 29) + 'px', 'important'); title.style.setProperty('font-weight', n('title_font_weight', 750), 'important'); title.style.setProperty('color', c('title_color', '#111827'), 'important'); }
+        var subtitle = root.querySelector('.ui-head p');
+        if (subtitle) { subtitle.style.setProperty('font-size', n('subtitle_font_size', 15) + 'px', 'important'); subtitle.style.setProperty('font-weight', n('subtitle_font_weight', 400), 'important'); subtitle.style.setProperty('color', c('subtitle_color', '#6b7280'), 'important'); }
+        root.querySelectorAll('.ui-contact-field').forEach(function (field) { field.style.margin = n('field_margin_top', 0) + 'px ' + n('field_margin_right', 0) + 'px ' + n('field_margin_bottom', 0) + 'px ' + n('field_margin_left', 0) + 'px'; });
+        root.querySelectorAll('.ui-contact-field input,.ui-contact-field textarea,.ui-contact-field select,.ui-contact .ui-enhanced-select-trigger').forEach(function (field) {
+          field.style.setProperty('border-width', n('field_border_width_top', 1) + 'px ' + n('field_border_width_right', 1) + 'px ' + n('field_border_width_bottom', 1) + 'px ' + n('field_border_width_left', 1) + 'px', 'important');
+          field.style.setProperty('border-style', fieldStyle, 'important');
+          field.style.setProperty('border-radius', n('field_radius_top_left', 10) + 'px ' + n('field_radius_top_right', 10) + 'px ' + n('field_radius_bottom_right', 10) + 'px ' + n('field_radius_bottom_left', 10) + 'px', 'important');
+        });
+        var submit = root.querySelector('.ui-submit');
+        if (submit) {
+          submit.style.setProperty('border-style', buttonStyle, 'important');
+          submit.style.setProperty('border-radius', n('button_radius_top_left', 10) + 'px ' + n('button_radius_top_right', 10) + 'px ' + n('button_radius_bottom_right', 10) + 'px ' + n('button_radius_bottom_left', 10) + 'px', 'important');
+          submit.style.setProperty('margin', '0', 'important');
+        }
+        var submitSpacing = root.querySelector('.ui-submit-spacing');
+        if (submitSpacing) {
+          submitSpacing.style.setProperty('margin', n('button_margin_top', 0) + 'px ' + n('button_margin_right', 0) + 'px ' + n('button_margin_bottom', 0) + 'px ' + n('button_margin_left', 0) + 'px', 'important');
+        }
+      });
+    }
+
+    function savDesignManagerPreviewPrefix() {
+      if (savDesignPreviewType === 'account') return 'account';
+      if (savDesignPreviewType === 'contact') return 'contact';
+      return savDesignPreviewType === 'login' ? 'login' : 'reg';
+    }
+
+    function savDesignSetManagerPreviewStatus(message, busy) {
+      if (!savDesignManagerRoot) return;
+      var shell = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-shell]');
+      var loading = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-loading]');
+      if (shell) shell.setAttribute('aria-busy', busy ? 'true' : 'false');
+      if (loading) {
+        loading.textContent = message || '';
+        loading.hidden = !message;
+      }
+    }
+
+    function savDesignApplyManagerPreviewLayout() {
+      if (!savDesignManagerRoot) return;
+      var stage = savDesignManagerRoot.querySelector('[data-sav-design-preview-stage]');
+      var shell = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-shell]');
+      var frame = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-frame]');
+      if (!stage || !shell || !frame) return;
+      var mobile = stage.classList.contains('is-mobile');
+      shell.style.width = mobile ? 'min(100%, 360px)' : '100%';
+      shell.style.maxWidth = mobile ? '360px' : '100%';
+      shell.style.marginLeft = 'auto';
+      shell.style.marginRight = 'auto';
+      frame.style.width = '100%';
+      frame.style.height = Math.max(320, Math.min(3200, savDesignManagerPreviewHeight || 640)) + 'px';
+    }
+
+    function savDesignLoadManagerPreview(requestVersion) {
+      if (!savDesignManagerRoot || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.formPreviewNonce || !HMDIA_Registration_Admin.accountPreviewNonce) {
+        savDesignSetManagerPreviewStatus('Preview could not be loaded.', false);
+        return;
+      }
+      var activePanel = savDesignPanel(savDesignActiveTemplate) || savDesignManagerRoot.querySelector('[data-sav-design-template-panel]:not([hidden]):not(.is-blueprint)');
+      var frame = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-frame]');
+      var shell = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-shell]');
+      if (!activePanel || !frame) {
+        savDesignSetManagerPreviewStatus('Preview could not be loaded.', false);
+        return;
+      }
+      if (typeof requestVersion !== 'number') requestVersion = ++savDesignManagerPreviewVersion;
+      if (savDesignManagerPreviewController && typeof savDesignManagerPreviewController.abort === 'function') savDesignManagerPreviewController.abort();
+      savDesignManagerPreviewController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var requestController = savDesignManagerPreviewController;
+      var prefix = savDesignManagerPreviewPrefix();
+      var labels = { reg: 'Registration form preview', login: 'Login form preview', account: 'Account page preview', contact: 'Contact form preview' };
+      frame.setAttribute('data-preview-prefix', prefix);
+      frame.setAttribute('title', labels[prefix]);
+      if (shell) shell.setAttribute('data-preview-prefix', prefix);
+      savDesignSetManagerPreviewStatus(savDesignManagerPreviewCommittedVersion ? 'Updating saved form…' : 'Loading saved form…', true);
+
+      var body = new URLSearchParams();
+      var accountPreview = prefix === 'account';
+      var contactPreview = prefix === 'contact';
+      var previewDevice = savDesignManagerRoot.querySelector('[data-sav-design-preview-stage].is-mobile') ? 'mobile' : 'desktop';
+      body.set('action', accountPreview ? 'hmdia_registration_account_preview' : 'hmdia_registration_form_preview');
+      body.set('nonce', accountPreview ? HMDIA_Registration_Admin.accountPreviewNonce : HMDIA_Registration_Admin.formPreviewNonce);
+      if (accountPreview) {
+        body.set('device', previewDevice);
+        body.set('settings', '');
+      } else {
+        body.set('prefix', prefix);
+        if (contactPreview) body.set('device', previewDevice);
+      }
+      body.set('design', JSON.stringify(savDesignPanelValues(activePanel)));
+      fetch(HMDIA_Registration_Admin.ajaxUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: body.toString(),
+        signal: requestController ? requestController.signal : undefined
+      }).then(function (response) { return response.json(); }).then(function (payload) {
+        if (requestVersion !== savDesignManagerPreviewVersion || prefix !== savDesignManagerPreviewPrefix()) return;
+        if (!payload || !payload.success || !payload.data || !payload.data.html) throw new Error('Preview unavailable');
+        savDesignManagerPreviewCommittedVersion = requestVersion;
+        frame.setAttribute('data-sav-design-preview-version', String(requestVersion));
+        frame.srcdoc = payload.data.html;
+      }).catch(function (error) {
+        if (requestVersion !== savDesignManagerPreviewVersion) return;
+        if (error && error.name === 'AbortError') return;
+        savDesignSetManagerPreviewStatus('Preview could not be loaded.', false);
+      });
+    }
+
+    function savDesignRefreshManagerPreview(delay) {
+      if (!savDesignManagerRoot) return;
+      var requestVersion = ++savDesignManagerPreviewVersion;
+      if (savDesignManagerPreviewTimer) window.clearTimeout(savDesignManagerPreviewTimer);
+      if (savDesignManagerPreviewController && typeof savDesignManagerPreviewController.abort === 'function') {
+        savDesignManagerPreviewController.abort();
+        savDesignManagerPreviewController = null;
+      }
+      savDesignManagerPreviewLoadedVersion = 0;
+      savDesignApplyManagerPreviewLayout();
+      savDesignManagerPreviewTimer = window.setTimeout(function () {
+        savDesignManagerPreviewTimer = null;
+        savDesignLoadManagerPreview(requestVersion);
+      }, typeof delay === 'number' ? Math.max(0, delay) : 160);
+    }
+
+    function savDesignRefreshAllPreviews() {
+      savDesignRefreshManagerPreview(0);
+      savDesignApplyContactPreview();
+      savScheduleAccountPreview();
+      savDesignRefreshAuthPreviews();
+    }
+
+    var savDesignActiveTemplate = '';
+    var savDesignPreviewType = 'registration';
+    var savDesignPreviewTimer = null;
+    var savDesignManagerPreviewTimer = null;
+    var savDesignManagerPreviewController = null;
+    var savDesignManagerPreviewVersion = 0;
+    var savDesignManagerPreviewCommittedVersion = 0;
+    var savDesignManagerPreviewLoadedVersion = 0;
+    var savDesignManagerPreviewHeight = 640;
+    var savDesignInitiallyProtected = {};
+
+    function savDesignTemplatePanels() {
+      if (!savDesignManagerRoot) return [];
+      return Array.prototype.filter.call(savDesignManagerRoot.querySelectorAll('[data-sav-design-template-panel]'), function (panel) {
+        return !panel.classList.contains('is-blueprint') && panel.getAttribute('data-sav-design-template-panel') !== '__ID__';
+      });
+    }
+
+    function savDesignTemplateName(id) {
+      var panel = savDesignPanel(id);
+      var input = panel ? panel.querySelector('[data-sav-design-template-name]') : null;
+      return input && String(input.value || '').trim() ? String(input.value).trim() : 'Untitled template';
+    }
+
+    function savDesignUsage() {
+      var usage = {};
+      var labels = { registration: 'Registration', login: 'Login', popup: 'Popup', account: 'Account', contact: 'Contact' };
+      Object.keys(labels).forEach(function (surface) {
+        var select = savDesignAssignmentSelect(surface);
+        var id = select ? String(select.value || '') : '';
+        if (!id || id === 'inherit') return;
+        if (!usage[id]) usage[id] = [];
+        usage[id].push(labels[surface]);
+      });
+      return usage;
+    }
+
+    function savDesignCaptureStoredAssignments() {
+      savDesignInitiallyProtected = {};
+      ['registration', 'login', 'popup', 'account', 'contact'].forEach(function (surface) {
+        var select = savDesignAssignmentSelect(surface);
+        var id = select ? String(select.value || '') : '';
+        if (id && id !== 'inherit') savDesignInitiallyProtected[id] = true;
+      });
+    }
+
+    function savDesignWritePayload() {
+      if (!savDesignPayloadField) return;
+      var templates = {};
+      var initialTemplates = savDesignInitialState && savDesignInitialState.templates ? savDesignInitialState.templates : {};
+      // Serialize the normal 30-template library plus the one migration-only
+      // Account preservation slot. The Add/Duplicate UI still caps new
+      // administrator-created templates at 30.
+      savDesignTemplatePanels().slice(0, 31).forEach(function (panel) {
+        var id = String(panel.getAttribute('data-sav-design-template-panel') || '');
+        if (!id) return;
+        var existing = initialTemplates[id] || {};
+        templates[id] = {
+          id: id,
+          name: savDesignTemplateName(id).slice(0, 80),
+          values: savDesignPanelValues(panel),
+          builtin: panel.getAttribute('data-sav-design-template-builtin') === '1' || id === 'hmdia-default' ? 1 : 0,
+          revision: Math.max(1, parseInt(existing.revision, 10) || 1)
+        };
+      });
+      var assignments = {};
+      ['registration', 'login', 'popup', 'account', 'contact'].forEach(function (surface) {
+        var select = savDesignAssignmentSelect(surface);
+        var id = select ? String(select.value || '') : '';
+        if (surface === 'popup' && id === 'inherit') {
+          assignments[surface] = { mode: 'inherit', template_id: '', snapshot: {} };
+          return;
+        }
+        if (!templates[id]) id = templates['hmdia-default'] ? 'hmdia-default' : Object.keys(templates)[0];
+        assignments[surface] = { mode: 'template', template_id: id || '', snapshot: id && templates[id] ? templates[id].values : {} };
+      });
+      savDesignPayloadField.value = JSON.stringify({
+        schema: 1,
+        revision: Math.max(1, parseInt(savDesignInitialState && savDesignInitialState.revision, 10) || 1),
+        templates: templates,
+        assignments: assignments
+      });
+    }
+
+    function savDesignMarkDirty() {
+      savDesignWritePayload();
+      if (savDesignPayloadField) savDesignPayloadField.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function savDesignSetWidthConstraints(panel, clamp) {
+      if (!panel) return;
+      var width = panel.querySelector('[data-sav-design-value="width"]');
+      var unit = panel.querySelector('[data-sav-design-value="width_unit"]');
+      if (!width || !unit) return;
+      var percent = unit.value === '%';
+      width.min = percent ? '20' : '240';
+      width.max = percent ? '100' : '1200';
+      if (clamp) {
+        var value = parseInt(width.value, 10);
+        if (isNaN(value)) value = percent ? 100 : 460;
+        width.value = Math.max(parseInt(width.min, 10), Math.min(parseInt(width.max, 10), value));
+      }
+    }
+
+    function savDesignSetBuiltinLock(panel) {
+      if (!panel) return;
+      var builtin = panel.getAttribute('data-sav-design-template-builtin') === '1' || panel.getAttribute('data-sav-design-template-panel') === 'hmdia-default';
+      panel.classList.toggle('is-readonly', builtin);
+      panel.querySelectorAll('[data-sav-design-value]').forEach(function (control) { control.disabled = builtin; });
+      var name = panel.querySelector('[data-sav-design-template-name]');
+      if (name) { name.readOnly = builtin; name.setAttribute('aria-readonly', builtin ? 'true' : 'false'); }
+      panel.querySelectorAll('[data-sav-color-swatch]').forEach(function (swatch) { swatch.disabled = builtin; });
+      if (builtin) panel.setAttribute('data-sav-design-readonly-message', 'Duplicate to customize');
+      else panel.removeAttribute('data-sav-design-readonly-message');
+    }
+
+    function savDesignUpdateCapacity() {
+      if (!savDesignManagerRoot) return;
+      var full = savDesignTemplatePanels().length >= 30;
+      var add = savDesignManagerRoot.querySelector('[data-sav-design-add]');
+      if (add) { add.disabled = full; add.title = full ? 'You can create up to 30 design templates.' : ''; }
+      document.querySelectorAll('[data-sav-design-duplicate],[data-sav-design-duplicate-assigned]').forEach(function (button) {
+        button.disabled = full;
+        if (full) button.title = 'You can create up to 30 design templates.';
+        else if (button.title === 'You can create up to 30 design templates.') button.title = '';
+      });
+    }
+
+    function savDesignUpdateUsage() {
+      if (!savDesignManagerRoot) return;
+      var usage = savDesignUsage();
+      savDesignTemplatePanels().forEach(function (panel) {
+        var id = panel.getAttribute('data-sav-design-template-panel');
+        var used = usage[id] || [];
+        var builtin = panel.getAttribute('data-sav-design-template-builtin') === '1' || id === 'hmdia-default';
+        var saveFirst = !builtin && !used.length && !!savDesignInitiallyProtected[id];
+        var tab = savDesignManagerRoot.querySelector('[data-sav-design-template-tab="' + id + '"]');
+        if (tab) {
+          var small = tab.querySelector('small');
+          var count = tab.querySelector('em');
+          if (small) small.textContent = used.length ? used.join(', ') : (saveFirst ? 'Reassigned — save first' : 'Not assigned');
+          if (count) count.textContent = used.length;
+        }
+        var notice = panel.querySelector('[data-sav-design-usage]');
+        if (notice) {
+          var icon = notice.querySelector('.dashicons');
+          var title = notice.querySelector('strong');
+          var copy = notice.querySelector('p');
+          notice.classList.toggle('is-warning', used.length > 1 || saveFirst);
+          notice.classList.toggle('is-info', used.length <= 1 && !saveFirst);
+          if (icon) icon.className = 'dashicons ' + (used.length > 1 || saveFirst ? 'dashicons-warning' : 'dashicons-info-outline');
+          if (builtin) {
+            if (title) title.textContent = 'Built-in template';
+            if (copy) copy.textContent = (used.length ? 'Used by: ' + used.join(', ') + '. ' : '') + 'Duplicate this template to create an editable copy.';
+          } else if (used.length) {
+            if (title) title.textContent = used.length > 1 ? 'Shared template' : 'Template usage';
+            if (copy) copy.textContent = 'Used by: ' + used.join(', ') + '. Changes update every attached form.';
+          } else if (saveFirst) {
+            if (title) title.textContent = 'Save reassignment first';
+            if (copy) copy.textContent = 'Save your form assignment changes. You can delete this template after the save completes.';
+          } else {
+            if (title) title.textContent = 'Not assigned';
+            if (copy) copy.textContent = 'This template is not currently attached to a form and can be deleted safely.';
+          }
+        }
+        var remove = panel.querySelector('[data-sav-design-delete]');
+        if (remove) {
+          var locked = builtin || !!used.length || saveFirst;
+          remove.disabled = locked;
+          remove.setAttribute('aria-disabled', locked ? 'true' : 'false');
+          remove.title = builtin ? 'The HMDIA Default template cannot be deleted.' : (used.length ? 'Reassign ' + used.join(', ') + ' before deleting this template.' : (saveFirst ? 'Save the reassignment before deleting this template.' : 'Delete this template'));
+        }
+      });
+      document.querySelectorAll('[data-sav-design-assignment]').forEach(function (card) {
+        var surface = String(card.getAttribute('data-sav-design-assignment') || '');
+        var select = card.querySelector('[data-sav-design-assignment-select]');
+        var summary = card.querySelector('[data-sav-design-assignment-summary]');
+        var edit = card.querySelector('[data-sav-design-edit-assigned]');
+        var duplicate = card.querySelector('[data-sav-design-duplicate-assigned]');
+        var selected = select ? String(select.value || '') : '';
+        var resolved = surface === 'popup' && selected === 'inherit' ? savDesignResolveTemplateId('popup', savDesignPopupVariant()) : selected;
+        var otherUses = (usage[resolved] || []).filter(function (label) { return label.toLowerCase() !== surface; });
+        if (summary) {
+          if (surface === 'popup' && selected === 'inherit') {
+            var inherited = savDesignPopupVariant() === 'registration' ? 'Registration' : 'Login';
+            summary.textContent = 'Inheriting the ' + inherited + ' template (' + savDesignTemplateName(resolved) + ') for the current popup preview.';
+          } else summary.textContent = 'Using “' + savDesignTemplateName(resolved) + '”' + (otherUses.length ? '. Also attached to: ' + otherUses.join(', ') + '.' : '.');
+        }
+        if (edit) edit.disabled = !savDesignPanel(resolved);
+        if (duplicate && savDesignTemplatePanels().length < 30) duplicate.disabled = !savDesignPanel(resolved);
+      });
+      savDesignUpdateCapacity();
+    }
+
+    function savDesignActivateTemplate(id, focusName) {
+      if (!savDesignManagerRoot || !savDesignPanel(id)) id = savDesignPanel('hmdia-default') ? 'hmdia-default' : (savDesignTemplatePanels()[0] ? savDesignTemplatePanels()[0].getAttribute('data-sav-design-template-panel') : '');
+      if (!id) return;
+      savDesignActiveTemplate = id;
+      savDesignManagerRoot.querySelectorAll('[data-sav-design-template-tab]').forEach(function (tab) {
+        var active = tab.getAttribute('data-sav-design-template-tab') === id;
+        tab.classList.toggle('active', active);
+        if (active) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+      });
+      savDesignTemplatePanels().forEach(function (panel) {
+        var active = panel.getAttribute('data-sav-design-template-panel') === id;
+        panel.hidden = !active;
+        panel.classList.toggle('active', active);
+      });
+      var editor = savDesignManagerRoot.querySelector('[data-sav-design-template-editors]');
+      if (editor) editor.scrollTop = 0;
+      savDesignSetWidthConstraints(savDesignPanel(id), false);
+      savDesignRefreshManagerPreview(0);
+      try { window.sessionStorage.setItem('savDesignTemplate', id); } catch (e) {}
+      if (focusName) {
+        var input = savDesignPanel(id).querySelector('[data-sav-design-template-name]');
+        if (input && !input.readOnly) window.setTimeout(function () { input.focus(); input.select(); }, 0);
+      }
+    }
+
+    function savDesignNewId() {
+      var bytes = new Uint8Array(12);
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') window.crypto.getRandomValues(bytes);
+      else for (var i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      var hex = Array.prototype.map.call(bytes, function (value) { return ('0' + value.toString(16)).slice(-2); }).join('');
+      var id = 'tpl-' + hex;
+      return savDesignPanel(id) ? savDesignNewId() : id;
+    }
+
+    function savDesignCreateListButton(id, name) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('data-sav-design-template-tab', id);
+      var icon = document.createElement('span'); icon.className = 'dashicons dashicons-art'; icon.setAttribute('aria-hidden', 'true');
+      var copy = document.createElement('span'); copy.className = 'sav-design-template-list-copy';
+      var strong = document.createElement('strong'); strong.setAttribute('data-sav-design-list-name', ''); strong.textContent = name;
+      var small = document.createElement('small'); small.textContent = 'Not assigned';
+      var count = document.createElement('em'); count.textContent = '0';
+      copy.appendChild(strong); copy.appendChild(small); button.appendChild(icon); button.appendChild(copy); button.appendChild(count);
+      return button;
+    }
+
+    function savDesignAddOptions(id, name) {
+      document.querySelectorAll('[data-sav-design-assignment-select]').forEach(function (select) {
+        if (Array.prototype.some.call(select.options, function (option) { return option.value === id; })) return;
+        var option = document.createElement('option'); option.value = id; option.textContent = name; select.appendChild(option);
+      });
+    }
+
+    function savDesignCreateTemplate(sourcePanel, assignSurface) {
+      if (!savDesignManagerRoot || savDesignTemplatePanels().length >= 30) return null;
+      var blueprint = savDesignManagerRoot.querySelector('[data-sav-design-template-blueprint]');
+      var editors = savDesignManagerRoot.querySelector('[data-sav-design-template-editors]');
+      var list = savDesignManagerRoot.querySelector('[data-sav-design-template-list]');
+      if (!blueprint || !editors || !list) return null;
+      var id = savDesignNewId();
+      var shell = document.createElement('div');
+      shell.innerHTML = String(blueprint.innerHTML || '').replace(/__ID__/g, id).trim();
+      var panel = shell.firstElementChild;
+      if (!panel) return null;
+      panel.classList.remove('is-blueprint');
+      panel.setAttribute('data-sav-design-template-panel', id);
+      panel.setAttribute('data-sav-design-template-builtin', '0');
+      panel.hidden = true;
+      var sourceName = sourcePanel ? savDesignTemplateName(sourcePanel.getAttribute('data-sav-design-template-panel')) : '';
+      var name = (sourcePanel ? 'Copy of ' + sourceName : 'New template').slice(0, 80);
+      var nameInput = panel.querySelector('[data-sav-design-template-name]');
+      if (nameInput) { nameInput.value = name; nameInput.readOnly = false; }
+      if (sourcePanel) savDesignSetPanelValues(panel, savDesignPanelValues(sourcePanel));
+      editors.insertBefore(panel, blueprint);
+      list.appendChild(savDesignCreateListButton(id, name));
+      savDesignAddOptions(id, name);
+      savInitializeColorControls(panel);
+      savInitializeAdminSelects(panel);
+      savDesignSetBuiltinLock(panel);
+      savDesignSetWidthConstraints(panel, true);
+      if (assignSurface) {
+        var select = savDesignAssignmentSelect(assignSurface);
+        if (select) { select.value = id; select.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+      savDesignActivateTemplate(id, true);
+      savDesignUpdateUsage();
+      savDesignMarkDirty();
+      savDesignRefreshAllPreviews();
+      return id;
+    }
+
+    var savDesignDeleteModal = null;
+    var savDesignDeleteTrigger = null;
+    function savDesignConfirmDelete(name, confirmAction) {
+      if (!savDesignDeleteModal) {
+        savDesignDeleteModal = document.createElement('div');
+        savDesignDeleteModal.className = 'sav-design-confirm';
+        savDesignDeleteModal.hidden = true;
+        savDesignDeleteModal.innerHTML = '<div class="sav-design-confirm-backdrop" data-sav-design-confirm-cancel></div><section class="sav-design-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sav-design-confirm-title" aria-describedby="sav-design-confirm-copy"><span class="dashicons dashicons-trash" aria-hidden="true"></span><h2 id="sav-design-confirm-title">Delete design template?</h2><p id="sav-design-confirm-copy"></p><div class="sav-design-confirm-actions"><button type="button" class="button" data-sav-design-confirm-cancel>Cancel</button><button type="button" class="button sav-danger-action" data-sav-design-confirm-delete>Delete template</button></div></section>';
+        document.body.appendChild(savDesignDeleteModal);
+      }
+      savDesignDeleteTrigger = document.activeElement;
+      var copy = savDesignDeleteModal.querySelector('#sav-design-confirm-copy');
+      if (copy) copy.textContent = '“' + name + '” will be removed permanently when you save settings. This action cannot be undone.';
+      savDesignDeleteModal.hidden = false;
+      document.documentElement.classList.add('sav-design-confirm-open');
+      var cancelButtons = savDesignDeleteModal.querySelectorAll('[data-sav-design-confirm-cancel]');
+      var deleteButton = savDesignDeleteModal.querySelector('[data-sav-design-confirm-delete]');
+      function close() {
+        savDesignDeleteModal.hidden = true;
+        document.documentElement.classList.remove('sav-design-confirm-open');
+        cancelButtons.forEach(function (button) { button.removeEventListener('click', close); });
+        deleteButton.removeEventListener('click', remove);
+        document.removeEventListener('keydown', escape);
+        if (savDesignDeleteTrigger && typeof savDesignDeleteTrigger.focus === 'function') savDesignDeleteTrigger.focus();
+      }
+      function remove() { close(); confirmAction(); }
+      function escape(event) {
+        if (event.key === 'Escape') { close(); return; }
+        if (event.key !== 'Tab') return;
+        var focusable = Array.prototype.slice.call(savDesignDeleteModal.querySelectorAll('.sav-design-confirm-dialog button:not(:disabled)'));
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || focusable.indexOf(document.activeElement) === -1)) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || focusable.indexOf(document.activeElement) === -1)) {
+          event.preventDefault(); first.focus();
+        }
+      }
+      cancelButtons.forEach(function (button) { button.addEventListener('click', close); });
+      deleteButton.addEventListener('click', remove);
+      document.addEventListener('keydown', escape);
+      window.setTimeout(function () { deleteButton.focus(); }, 0);
+    }
+
+    function savDesignDeleteTemplate(id) {
+      var panel = savDesignPanel(id);
+      if (!panel) return;
+      var used = savDesignUsage()[id] || [];
+      if (id === 'hmdia-default' || panel.getAttribute('data-sav-design-template-builtin') === '1' || used.length || savDesignInitiallyProtected[id]) return;
+      savDesignConfirmDelete(savDesignTemplateName(id), function () {
+        var tab = savDesignManagerRoot.querySelector('[data-sav-design-template-tab="' + id + '"]');
+        panel.remove(); if (tab) tab.remove();
+        document.querySelectorAll('[data-sav-design-assignment-select]').forEach(function (select) {
+          Array.prototype.slice.call(select.options).forEach(function (option) { if (option.value === id) option.remove(); });
+        });
+        savDesignActivateTemplate('hmdia-default', false);
+        savDesignUpdateUsage();
+        savDesignMarkDirty();
+        savDesignRefreshAllPreviews();
+      });
+    }
+
+    function savDesignUpdatePreviewCopy(type) {
+      if (!savDesignManagerRoot) return;
+      var previousType = savDesignPreviewType;
+      savDesignPreviewType = ['registration', 'login', 'account', 'contact'].indexOf(type) !== -1 ? type : 'registration';
+      savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-type]').forEach(function (button) {
+        var active = button.getAttribute('data-sav-design-preview-type') === savDesignPreviewType;
+        button.classList.toggle('active', active); button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      if (previousType !== savDesignPreviewType) savDesignManagerPreviewHeight = 640;
+      savDesignApplyManagerPreviewLayout();
+      savDesignRefreshManagerPreview(0);
+    }
+
+    function savDesignSchedulePreviews() {
+      savDesignRefreshManagerPreview();
+      savDesignApplyContactPreview();
+      savScheduleAccountPreview();
+      if (savDesignPreviewTimer) window.clearTimeout(savDesignPreviewTimer);
+      savDesignPreviewTimer = window.setTimeout(function () { savDesignRefreshAuthPreviews(); }, 100);
+    }
+
+    if (savDesignManagerRoot) {
+      var savDesignManagerPanel = savDesignManagerRoot.closest('[data-form-designer-panel]');
+      if (savDesignManagerPanel) {
+        savDesignManagerPanel.addEventListener('savFormDesignerActivated', function () {
+          window.requestAnimationFrame(function () {
+            savDesignApplyManagerPreviewLayout();
+            savDesignRefreshManagerPreview(0);
+          });
+        });
+      }
+      var savDesignResizeFrame = 0;
+      window.addEventListener('resize', function () {
+        if (savDesignResizeFrame) window.cancelAnimationFrame(savDesignResizeFrame);
+        savDesignResizeFrame = window.requestAnimationFrame(savDesignApplyManagerPreviewLayout);
+      });
+      var savDesignManagerPreviewFrame = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-frame]');
+      if (savDesignManagerPreviewFrame) {
+        savDesignManagerPreviewFrame.addEventListener('load', function () {
+          if (parseInt(savDesignManagerPreviewFrame.getAttribute('data-sav-design-preview-version'), 10) !== savDesignManagerPreviewVersion) return;
+          savDesignManagerPreviewLoadedVersion = savDesignManagerPreviewVersion;
+          savDesignSetManagerPreviewStatus('', false);
+          window.requestAnimationFrame(savDesignApplyManagerPreviewLayout);
+        });
+        window.addEventListener('message', function (event) {
+          if (!savDesignManagerPreviewFrame.contentWindow || event.source !== savDesignManagerPreviewFrame.contentWindow) return;
+          var previewPrefix = savDesignManagerPreviewPrefix();
+          if (!event.data) return;
+          if (previewPrefix === 'account') {
+            if (event.data.type !== 'savAccountPreviewHeight') return;
+          } else if (event.data.type !== 'savFormPreviewHeight' || event.data.prefix !== previewPrefix) return;
+          if (savDesignManagerPreviewLoadedVersion !== savDesignManagerPreviewVersion) return;
+          var height = parseInt(event.data.height, 10);
+          if (!isFinite(height) || height <= 0) return;
+          savDesignManagerPreviewHeight = Math.max(320, Math.min(3200, height));
+          savDesignApplyManagerPreviewLayout();
+          savDesignSetManagerPreviewStatus('', false);
+        });
+      }
+      if (savDesignInitialState && savDesignInitialState.assignments) {
+        Object.keys(savDesignInitialState.assignments).forEach(function (surface) {
+          var assignment = savDesignInitialState.assignments[surface] || {};
+          if (assignment.mode === 'template' && assignment.template_id) savDesignInitiallyProtected[assignment.template_id] = true;
+        });
+      } else savDesignCaptureStoredAssignments();
+
+      savDesignTemplatePanels().forEach(function (panel) {
+        savDesignSetBuiltinLock(panel);
+        savDesignSetWidthConstraints(panel, false);
+      });
+
+      savDesignManagerRoot.addEventListener('click', function (event) {
+        var tab = event.target.closest('[data-sav-design-template-tab]');
+        if (tab) { savDesignActivateTemplate(tab.getAttribute('data-sav-design-template-tab'), false); return; }
+        if (event.target.closest('[data-sav-design-add]')) { savDesignCreateTemplate(null, ''); return; }
+        var panel = event.target.closest('[data-sav-design-template-panel]');
+        if (event.target.closest('[data-sav-design-duplicate]') && panel) { savDesignCreateTemplate(panel, ''); return; }
+        if (event.target.closest('[data-sav-design-delete]') && panel) { savDesignDeleteTemplate(panel.getAttribute('data-sav-design-template-panel')); return; }
+        var type = event.target.closest('[data-sav-design-preview-type]');
+        if (type) { savDesignUpdatePreviewCopy(type.getAttribute('data-sav-design-preview-type')); return; }
+        var device = event.target.closest('[data-sav-design-preview-device]');
+        if (device) {
+          var mode = device.getAttribute('data-sav-design-preview-device') === 'mobile' ? 'mobile' : 'desktop';
+          var stage = savDesignManagerRoot.querySelector('[data-sav-design-preview-stage]'); if (stage) stage.classList.toggle('is-mobile', mode === 'mobile');
+          savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-device]').forEach(function (button) { var active = button.getAttribute('data-sav-design-preview-device') === mode; button.classList.toggle('active', active); button.setAttribute('aria-pressed', active ? 'true' : 'false'); });
+          savDesignApplyManagerPreviewLayout();
+          if (['account', 'contact'].indexOf(savDesignManagerPreviewPrefix()) !== -1) savDesignRefreshManagerPreview(0);
+        }
+      });
+
+      savDesignManagerRoot.addEventListener('input', function (event) {
+        var panel = event.target.closest('[data-sav-design-template-panel]');
+        if (!panel || panel.classList.contains('is-blueprint') || panel.getAttribute('data-sav-design-template-builtin') === '1') return;
+        if (event.target.matches('[data-sav-design-template-name]')) {
+          var id = panel.getAttribute('data-sav-design-template-panel');
+          var name = String(event.target.value || '').trim() || 'Untitled template';
+          var listName = savDesignManagerRoot.querySelector('[data-sav-design-template-tab="' + id + '"] [data-sav-design-list-name]'); if (listName) listName.textContent = name;
+          document.querySelectorAll('[data-sav-design-assignment-select]').forEach(function (select) { Array.prototype.forEach.call(select.options, function (option) { if (option.value === id) option.textContent = name; }); });
+        }
+        savDesignWritePayload();
+        savDesignSchedulePreviews();
+      });
+      savDesignManagerRoot.addEventListener('change', function (event) {
+        var panel = event.target.closest('[data-sav-design-template-panel]');
+        if (panel && event.target.getAttribute('data-sav-design-value') === 'width_unit') savDesignSetWidthConstraints(panel, true);
+        savDesignWritePayload();
+        savDesignSchedulePreviews();
+      });
+
+      document.querySelectorAll('[data-sav-design-assignment]').forEach(function (card) {
+        var surface = card.getAttribute('data-sav-design-assignment');
+        var select = card.querySelector('[data-sav-design-assignment-select]');
+        var edit = card.querySelector('[data-sav-design-edit-assigned]');
+        var duplicate = card.querySelector('[data-sav-design-duplicate-assigned]');
+        if (select) select.addEventListener('change', function () { savDesignUpdateUsage(); savDesignWritePayload(); savDesignSchedulePreviews(); });
+        if (edit) edit.addEventListener('click', function () {
+          var id = savDesignResolveTemplateId(surface, surface === 'popup' ? savDesignPopupVariant() : surface);
+          activateFormDesigner('design-templates'); savDesignActivateTemplate(id, false);
+        });
+        if (duplicate) duplicate.addEventListener('click', function () {
+          var id = savDesignResolveTemplateId(surface, surface === 'popup' ? savDesignPopupVariant() : surface);
+          var source = savDesignPanel(id); if (!source) return;
+          savDesignCreateTemplate(source, surface); activateFormDesigner('design-templates');
+        });
+      });
+
+      document.querySelectorAll('[data-sav-popup-preview-type]').forEach(function (button) {
+        button.addEventListener('click', function () { window.setTimeout(function () { savDesignUpdateUsage(); savDesignSchedulePreviews(); }, 0); });
+      });
+
+      var designSettingsForm = savDesignManagerRoot.closest('form') || document.querySelector('form.sav-settings-form');
+      if (designSettingsForm) designSettingsForm.addEventListener('submit', savDesignWritePayload, true);
+      document.addEventListener('sav:settings-saved', function () {
+        savDesignCaptureStoredAssignments();
+        savDesignUpdateUsage();
+        savDesignWritePayload();
+        savDesignRefreshManagerPreview(0);
+      });
+
+      var storedTemplate = '';
+      try { storedTemplate = window.sessionStorage.getItem('savDesignTemplate') || ''; } catch (e) {}
+      var initialTemplateTab = savDesignManagerRoot.querySelector('[data-sav-design-template-tab].active');
+      var initialTemplateId = savDesignPanel(storedTemplate) ? storedTemplate : (initialTemplateTab ? initialTemplateTab.getAttribute('data-sav-design-template-tab') : 'hmdia-default');
+      savDesignActivateTemplate(initialTemplateId, false);
+      savDesignUpdatePreviewCopy('registration');
+      savDesignUpdateUsage();
+      savDesignWritePayload();
+      savDesignApplyContactPreview();
+      savScheduleAccountPreview();
+      window.setTimeout(savDesignRefreshAuthPreviews, 60);
+    }
+
+    // Password policy always uses one strength preset. Only Custom reveals
+    // the granular requirements.
+    document.querySelectorAll('[data-sav-password-policy]').forEach(function (root) {
+      var options = root.querySelector('[data-sav-password-policy-options]');
+      var preset = root.querySelector('select[name="sav[password_policy_preset]"]');
+      var custom = root.querySelector('[data-sav-password-policy-custom]');
+      function refreshPasswordPolicy() {
+        if (options) options.hidden = false;
+        if (custom) custom.hidden = !preset || preset.value !== 'custom';
+      }
+      if (preset) preset.addEventListener('change', refreshPasswordPolicy);
+      refreshPasswordPolicy();
+    });
+
+    savInitializeAdminSelects(document);
+    document.addEventListener('pointerdown', function (event) {
+      if (savOpenAdminSelect && !savAdminSelectContains(savOpenAdminSelect, event.target)) savCloseAdminSelect(savOpenAdminSelect, false);
+    });
+    function savRepositionOpenAdminSelect() {
+      if (savOpenAdminSelect && typeof savOpenAdminSelect._savPositionAdminSelect === 'function') {
+        savOpenAdminSelect._savPositionAdminSelect();
+      }
+    }
+    window.addEventListener('resize', savRepositionOpenAdminSelect);
+    document.addEventListener('scroll', function (event) {
+      var menu = savAdminSelectMenu(savOpenAdminSelect);
+      if (menu && (event.target === menu || menu.contains(event.target))) return;
+      savRepositionOpenAdminSelect();
+    }, true);
+    if (typeof MutationObserver !== 'undefined') {
+      var savAdminWrap = document.querySelector('.sav-admin-wrap');
+      if (savAdminWrap) {
+        new MutationObserver(function (mutations) {
+          mutations.forEach(function (mutation) {
+            Array.prototype.forEach.call(mutation.addedNodes || [], function (node) {
+              if (node && node.nodeType === 1) {
+                savInitializeAdminSelects(node);
+                savInitializeColorControls(node);
+              }
+            });
+          });
+        }).observe(savAdminWrap, { childList: true, subtree: true });
+      }
+    }
+
+  })();
+
+  });
+
+})();

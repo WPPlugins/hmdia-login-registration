@@ -1,0 +1,1274 @@
+<?php
+/**
+ * Registration custom fields and international phone helpers.
+ *
+ * @package Site_Access
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+class HMDIA_Registration_Registration_Fields {
+    const MAX_FIELDS = 20;
+
+    public static function countries() {
+        return array(
+            'AF' => array( 'name' => 'Afghanistan', 'dial' => '+93' ),
+            'AL' => array( 'name' => 'Albania', 'dial' => '+355' ),
+            'DZ' => array( 'name' => 'Algeria', 'dial' => '+213' ),
+            'AS' => array( 'name' => 'American Samoa', 'dial' => '+1684' ),
+            'AO' => array( 'name' => 'Angola', 'dial' => '+244' ),
+            'AI' => array( 'name' => 'Anguilla', 'dial' => '+1264' ),
+            'AG' => array( 'name' => 'Antigua and Barbuda', 'dial' => '+1268' ),
+            'AR' => array( 'name' => 'Argentina', 'dial' => '+54' ),
+            'AM' => array( 'name' => 'Armenia', 'dial' => '+374' ),
+            'AW' => array( 'name' => 'Aruba', 'dial' => '+297' ),
+            'AU' => array( 'name' => 'Australia', 'dial' => '+61' ),
+            'AT' => array( 'name' => 'Austria', 'dial' => '+43' ),
+            'AZ' => array( 'name' => 'Azerbaijan', 'dial' => '+994' ),
+            'BH' => array( 'name' => 'Bahrain', 'dial' => '+973' ),
+            'BD' => array( 'name' => 'Bangladesh', 'dial' => '+880' ),
+            'BB' => array( 'name' => 'Barbados', 'dial' => '+1246' ),
+            'BY' => array( 'name' => 'Belarus', 'dial' => '+375' ),
+            'BE' => array( 'name' => 'Belgium', 'dial' => '+32' ),
+            'BZ' => array( 'name' => 'Belize', 'dial' => '+501' ),
+            'BJ' => array( 'name' => 'Benin', 'dial' => '+229' ),
+            'BM' => array( 'name' => 'Bermuda', 'dial' => '+1441' ),
+            'BT' => array( 'name' => 'Bhutan', 'dial' => '+975' ),
+            'BO' => array( 'name' => 'Bolivia', 'dial' => '+591' ),
+            'BA' => array( 'name' => 'Bosnia and Herzegovina', 'dial' => '+387' ),
+            'BW' => array( 'name' => 'Botswana', 'dial' => '+267' ),
+            'BR' => array( 'name' => 'Brazil', 'dial' => '+55' ),
+            'IO' => array( 'name' => 'British Indian Ocean Territory', 'dial' => '+246' ),
+            'BN' => array( 'name' => 'Brunei', 'dial' => '+673' ),
+            'BG' => array( 'name' => 'Bulgaria', 'dial' => '+359' ),
+            'BF' => array( 'name' => 'Burkina Faso', 'dial' => '+226' ),
+            'BI' => array( 'name' => 'Burundi', 'dial' => '+257' ),
+            'KH' => array( 'name' => 'Cambodia', 'dial' => '+855' ),
+            'CM' => array( 'name' => 'Cameroon', 'dial' => '+237' ),
+            'CA' => array( 'name' => 'Canada', 'dial' => '+1' ),
+            'CV' => array( 'name' => 'Cape Verde', 'dial' => '+238' ),
+            'KY' => array( 'name' => 'Cayman Islands', 'dial' => '+1345' ),
+            'CF' => array( 'name' => 'Central African Republic', 'dial' => '+236' ),
+            'TD' => array( 'name' => 'Chad', 'dial' => '+235' ),
+            'CL' => array( 'name' => 'Chile', 'dial' => '+56' ),
+            'CN' => array( 'name' => 'China', 'dial' => '+86' ),
+            'CX' => array( 'name' => 'Christmas Island', 'dial' => '+61' ),
+            'CC' => array( 'name' => 'Cocos (Keeling) Islands', 'dial' => '+61' ),
+            'CO' => array( 'name' => 'Colombia', 'dial' => '+57' ),
+            'KM' => array( 'name' => 'Comoros', 'dial' => '+269' ),
+            'CK' => array( 'name' => 'Cook Islands', 'dial' => '+682' ),
+            'CR' => array( 'name' => 'Costa Rica', 'dial' => '+506' ),
+            'HR' => array( 'name' => 'Croatia', 'dial' => '+385' ),
+            'CU' => array( 'name' => 'Cuba', 'dial' => '+53' ),
+            'CY' => array( 'name' => 'Cyprus', 'dial' => '+357' ),
+            'CZ' => array( 'name' => 'Czech Republic', 'dial' => '+420' ),
+            'CD' => array( 'name' => 'Democratic Republic of the Congo', 'dial' => '+243' ),
+            'DK' => array( 'name' => 'Denmark', 'dial' => '+45' ),
+            'DJ' => array( 'name' => 'Djibouti', 'dial' => '+253' ),
+            'DM' => array( 'name' => 'Dominica', 'dial' => '+1767' ),
+            'DO' => array( 'name' => 'Dominican Republic', 'dial' => '+1809' ),
+            'TL' => array( 'name' => 'East Timor', 'dial' => '+670' ),
+            'EC' => array( 'name' => 'Ecuador', 'dial' => '+593' ),
+            'EG' => array( 'name' => 'Egypt', 'dial' => '+20' ),
+            'SV' => array( 'name' => 'El Salvador', 'dial' => '+503' ),
+            'GQ' => array( 'name' => 'Equatorial Guinea', 'dial' => '+240' ),
+            'ER' => array( 'name' => 'Eritrea', 'dial' => '+291' ),
+            'EE' => array( 'name' => 'Estonia', 'dial' => '+372' ),
+            'ET' => array( 'name' => 'Ethiopia', 'dial' => '+251' ),
+            'FK' => array( 'name' => 'Falkland Islands', 'dial' => '+500' ),
+            'FO' => array( 'name' => 'Faroe Islands', 'dial' => '+298' ),
+            'FM' => array( 'name' => 'Federated States of Micronesia', 'dial' => '+691' ),
+            'FJ' => array( 'name' => 'Fiji', 'dial' => '+679' ),
+            'FI' => array( 'name' => 'Finland', 'dial' => '+358' ),
+            'FR' => array( 'name' => 'France', 'dial' => '+33' ),
+            'GF' => array( 'name' => 'French Guiana', 'dial' => '+594' ),
+            'PF' => array( 'name' => 'French Polynesia', 'dial' => '+689' ),
+            'GA' => array( 'name' => 'Gabon', 'dial' => '+241' ),
+            'GE' => array( 'name' => 'Georgia', 'dial' => '+995' ),
+            'DE' => array( 'name' => 'Germany', 'dial' => '+49' ),
+            'GH' => array( 'name' => 'Ghana', 'dial' => '+233' ),
+            'GI' => array( 'name' => 'Gibraltar', 'dial' => '+350' ),
+            'GR' => array( 'name' => 'Greece', 'dial' => '+30' ),
+            'GL' => array( 'name' => 'Greenland', 'dial' => '+299' ),
+            'GD' => array( 'name' => 'Grenada', 'dial' => '+1473' ),
+            'GP' => array( 'name' => 'Guadeloupe', 'dial' => '+590' ),
+            'GU' => array( 'name' => 'Guam', 'dial' => '+1671' ),
+            'GT' => array( 'name' => 'Guatemala', 'dial' => '+502' ),
+            'GG' => array( 'name' => 'Guernsey', 'dial' => '+44' ),
+            'GN' => array( 'name' => 'Guinea', 'dial' => '+224' ),
+            'GW' => array( 'name' => 'Guinea-Bissau', 'dial' => '+245' ),
+            'GY' => array( 'name' => 'Guyana', 'dial' => '+592' ),
+            'HT' => array( 'name' => 'Haiti', 'dial' => '+509' ),
+            'HN' => array( 'name' => 'Honduras', 'dial' => '+504' ),
+            'HK' => array( 'name' => 'Hong Kong', 'dial' => '+852' ),
+            'HU' => array( 'name' => 'Hungary', 'dial' => '+36' ),
+            'IS' => array( 'name' => 'Iceland', 'dial' => '+354' ),
+            'IN' => array( 'name' => 'India', 'dial' => '+91' ),
+            'ID' => array( 'name' => 'Indonesia', 'dial' => '+62' ),
+            'IR' => array( 'name' => 'Iran', 'dial' => '+98' ),
+            'IQ' => array( 'name' => 'Iraq', 'dial' => '+964' ),
+            'IE' => array( 'name' => 'Ireland', 'dial' => '+353' ),
+            'IM' => array( 'name' => 'Isle of Man', 'dial' => '+44' ),
+            'IL' => array( 'name' => 'Israel', 'dial' => '+972' ),
+            'IT' => array( 'name' => 'Italy', 'dial' => '+39' ),
+            'CI' => array( 'name' => 'Ivory Coast', 'dial' => '+225' ),
+            'JM' => array( 'name' => 'Jamaica', 'dial' => '+1876' ),
+            'JP' => array( 'name' => 'Japan', 'dial' => '+81' ),
+            'JE' => array( 'name' => 'Jersey', 'dial' => '+44' ),
+            'JO' => array( 'name' => 'Jordan', 'dial' => '+962' ),
+            'KZ' => array( 'name' => 'Kazakhstan', 'dial' => '+76' ),
+            'KE' => array( 'name' => 'Kenya', 'dial' => '+254' ),
+            'KI' => array( 'name' => 'Kiribati', 'dial' => '+686' ),
+            'KW' => array( 'name' => 'Kuwait', 'dial' => '+965' ),
+            'KG' => array( 'name' => 'Kyrgyzstan', 'dial' => '+996' ),
+            'LA' => array( 'name' => 'Laos', 'dial' => '+856' ),
+            'LV' => array( 'name' => 'Latvia', 'dial' => '+371' ),
+            'LB' => array( 'name' => 'Lebanon', 'dial' => '+961' ),
+            'LS' => array( 'name' => 'Lesotho', 'dial' => '+266' ),
+            'LR' => array( 'name' => 'Liberia', 'dial' => '+231' ),
+            'LY' => array( 'name' => 'Libya', 'dial' => '+218' ),
+            'LI' => array( 'name' => 'Liechtenstein', 'dial' => '+423' ),
+            'LT' => array( 'name' => 'Lithuania', 'dial' => '+370' ),
+            'LU' => array( 'name' => 'Luxembourg', 'dial' => '+352' ),
+            'MO' => array( 'name' => 'Macau', 'dial' => '+853' ),
+            'MG' => array( 'name' => 'Madagascar', 'dial' => '+261' ),
+            'MW' => array( 'name' => 'Malawi', 'dial' => '+265' ),
+            'MY' => array( 'name' => 'Malaysia', 'dial' => '+60' ),
+            'MV' => array( 'name' => 'Maldives', 'dial' => '+960' ),
+            'ML' => array( 'name' => 'Mali', 'dial' => '+223' ),
+            'MT' => array( 'name' => 'Malta', 'dial' => '+356' ),
+            'MH' => array( 'name' => 'Marshall Islands', 'dial' => '+692' ),
+            'MQ' => array( 'name' => 'Martinique', 'dial' => '+596' ),
+            'MR' => array( 'name' => 'Mauritania', 'dial' => '+222' ),
+            'MU' => array( 'name' => 'Mauritius', 'dial' => '+230' ),
+            'YT' => array( 'name' => 'Mayotte', 'dial' => '+262' ),
+            'MX' => array( 'name' => 'Mexico', 'dial' => '+52' ),
+            'MD' => array( 'name' => 'Moldova', 'dial' => '+373' ),
+            'MC' => array( 'name' => 'Monaco', 'dial' => '+377' ),
+            'MN' => array( 'name' => 'Mongolia', 'dial' => '+976' ),
+            'MS' => array( 'name' => 'Montserrat', 'dial' => '+1664' ),
+            'MA' => array( 'name' => 'Morocco', 'dial' => '+212' ),
+            'MZ' => array( 'name' => 'Mozambique', 'dial' => '+258' ),
+            'NA' => array( 'name' => 'Namibia', 'dial' => '+264' ),
+            'NR' => array( 'name' => 'Nauru', 'dial' => '+674' ),
+            'NP' => array( 'name' => 'Nepal', 'dial' => '+977' ),
+            'NL' => array( 'name' => 'Netherlands', 'dial' => '+31' ),
+            'NC' => array( 'name' => 'New Caledonia', 'dial' => '+687' ),
+            'NZ' => array( 'name' => 'New Zealand', 'dial' => '+64' ),
+            'NI' => array( 'name' => 'Nicaragua', 'dial' => '+505' ),
+            'NE' => array( 'name' => 'Niger', 'dial' => '+227' ),
+            'NG' => array( 'name' => 'Nigeria', 'dial' => '+234' ),
+            'NU' => array( 'name' => 'Niue', 'dial' => '+683' ),
+            'NF' => array( 'name' => 'Norfolk Island', 'dial' => '+672' ),
+            'KP' => array( 'name' => 'North Korea', 'dial' => '+850' ),
+            'MP' => array( 'name' => 'Northern Mariana Islands', 'dial' => '+1670' ),
+            'NO' => array( 'name' => 'Norway', 'dial' => '+47' ),
+            'OM' => array( 'name' => 'Oman', 'dial' => '+968' ),
+            'PK' => array( 'name' => 'Pakistan', 'dial' => '+92' ),
+            'PW' => array( 'name' => 'Palau', 'dial' => '+680' ),
+            'PA' => array( 'name' => 'Panama', 'dial' => '+507' ),
+            'PG' => array( 'name' => 'Papua New Guinea', 'dial' => '+675' ),
+            'PY' => array( 'name' => 'Paraguay', 'dial' => '+595' ),
+            'PE' => array( 'name' => 'Peru', 'dial' => '+51' ),
+            'PH' => array( 'name' => 'Philippines', 'dial' => '+63' ),
+            'PN' => array( 'name' => 'Pitcairn Islands', 'dial' => '+64' ),
+            'PL' => array( 'name' => 'Poland', 'dial' => '+48' ),
+            'PT' => array( 'name' => 'Portugal', 'dial' => '+351' ),
+            'PR' => array( 'name' => 'Puerto Rico', 'dial' => '+1787' ),
+            'QA' => array( 'name' => 'Qatar', 'dial' => '+974' ),
+            'MK' => array( 'name' => 'Republic of Macedonia', 'dial' => '+389' ),
+            'CG' => array( 'name' => 'Republic of the Congo', 'dial' => '+242' ),
+            'RO' => array( 'name' => 'Romania', 'dial' => '+40' ),
+            'RU' => array( 'name' => 'Russia', 'dial' => '+7' ),
+            'RW' => array( 'name' => 'Rwanda', 'dial' => '+250' ),
+            'RE' => array( 'name' => 'Réunion', 'dial' => '+262' ),
+            'SH' => array( 'name' => 'Saint Helena', 'dial' => '+290' ),
+            'KN' => array( 'name' => 'Saint Kitts and Nevis', 'dial' => '+1869' ),
+            'LC' => array( 'name' => 'Saint Lucia', 'dial' => '+1758' ),
+            'PM' => array( 'name' => 'Saint Pierre and Miquelon', 'dial' => '+508' ),
+            'VC' => array( 'name' => 'Saint Vincent and the Grenadines', 'dial' => '+1784' ),
+            'WS' => array( 'name' => 'Samoa', 'dial' => '+685' ),
+            'SM' => array( 'name' => 'San Marino', 'dial' => '+378' ),
+            'SA' => array( 'name' => 'Saudi Arabia', 'dial' => '+966' ),
+            'SN' => array( 'name' => 'Senegal', 'dial' => '+221' ),
+            'RS' => array( 'name' => 'Serbia', 'dial' => '+381' ),
+            'SC' => array( 'name' => 'Seychelles', 'dial' => '+248' ),
+            'SL' => array( 'name' => 'Sierra Leone', 'dial' => '+232' ),
+            'SG' => array( 'name' => 'Singapore', 'dial' => '+65' ),
+            'SK' => array( 'name' => 'Slovakia', 'dial' => '+421' ),
+            'SI' => array( 'name' => 'Slovenia', 'dial' => '+386' ),
+            'SB' => array( 'name' => 'Solomon Islands', 'dial' => '+677' ),
+            'SO' => array( 'name' => 'Somalia', 'dial' => '+252' ),
+            'ZA' => array( 'name' => 'South Africa', 'dial' => '+27' ),
+            'GS' => array( 'name' => 'South Georgia', 'dial' => '+500' ),
+            'KR' => array( 'name' => 'South Korea', 'dial' => '+82' ),
+            'SS' => array( 'name' => 'South Sudan', 'dial' => '+211' ),
+            'ES' => array( 'name' => 'Spain', 'dial' => '+34' ),
+            'LK' => array( 'name' => 'Sri Lanka', 'dial' => '+94' ),
+            'SD' => array( 'name' => 'Sudan', 'dial' => '+249' ),
+            'SR' => array( 'name' => 'Suriname', 'dial' => '+597' ),
+            'SJ' => array( 'name' => 'Svalbard and Jan Mayen', 'dial' => '+4779' ),
+            'SZ' => array( 'name' => 'Swaziland', 'dial' => '+268' ),
+            'SE' => array( 'name' => 'Sweden', 'dial' => '+46' ),
+            'CH' => array( 'name' => 'Switzerland', 'dial' => '+41' ),
+            'SY' => array( 'name' => 'Syria', 'dial' => '+963' ),
+            'ST' => array( 'name' => 'São Tomé and Príncipe', 'dial' => '+239' ),
+            'TW' => array( 'name' => 'Taiwan', 'dial' => '+886' ),
+            'TJ' => array( 'name' => 'Tajikistan', 'dial' => '+992' ),
+            'TZ' => array( 'name' => 'Tanzania', 'dial' => '+255' ),
+            'TH' => array( 'name' => 'Thailand', 'dial' => '+66' ),
+            'BS' => array( 'name' => 'The Bahamas', 'dial' => '+1242' ),
+            'GM' => array( 'name' => 'The Gambia', 'dial' => '+220' ),
+            'TG' => array( 'name' => 'Togo', 'dial' => '+228' ),
+            'TK' => array( 'name' => 'Tokelau', 'dial' => '+690' ),
+            'TO' => array( 'name' => 'Tonga', 'dial' => '+676' ),
+            'TT' => array( 'name' => 'Trinidad and Tobago', 'dial' => '+1868' ),
+            'TN' => array( 'name' => 'Tunisia', 'dial' => '+216' ),
+            'TR' => array( 'name' => 'Turkey', 'dial' => '+90' ),
+            'TM' => array( 'name' => 'Turkmenistan', 'dial' => '+993' ),
+            'TV' => array( 'name' => 'Tuvalu', 'dial' => '+688' ),
+            'UG' => array( 'name' => 'Uganda', 'dial' => '+256' ),
+            'UA' => array( 'name' => 'Ukraine', 'dial' => '+380' ),
+            'AE' => array( 'name' => 'United Arab Emirates', 'dial' => '+971' ),
+            'GB' => array( 'name' => 'United Kingdom', 'dial' => '+44' ),
+            'US' => array( 'name' => 'United States', 'dial' => '+1' ),
+            'UY' => array( 'name' => 'Uruguay', 'dial' => '+598' ),
+            'UZ' => array( 'name' => 'Uzbekistan', 'dial' => '+998' ),
+            'VU' => array( 'name' => 'Vanuatu', 'dial' => '+678' ),
+            'VE' => array( 'name' => 'Venezuela', 'dial' => '+58' ),
+            'VN' => array( 'name' => 'Vietnam', 'dial' => '+84' ),
+            'WF' => array( 'name' => 'Wallis and Futuna', 'dial' => '+681' ),
+            'EH' => array( 'name' => 'Western Sahara', 'dial' => '+212' ),
+            'YE' => array( 'name' => 'Yemen', 'dial' => '+967' ),
+            'ZM' => array( 'name' => 'Zambia', 'dial' => '+260' ),
+            'ZW' => array( 'name' => 'Zimbabwe', 'dial' => '+263' ),
+        );
+    }
+
+    public static function flag( $iso ) {
+        $iso = strtoupper( sanitize_key( (string) $iso ) );
+        if ( 2 !== strlen( $iso ) ) {
+            return '🌐';
+        }
+        $first  = ord( $iso[0] ) - 65 + 0x1F1E6;
+        $second = ord( $iso[1] ) - 65 + 0x1F1E6;
+        if ( function_exists( 'mb_chr' ) ) {
+            return mb_chr( $first, 'UTF-8' ) . mb_chr( $second, 'UTF-8' );
+        }
+        return html_entity_decode( '&#' . $first . ';&#' . $second . ';', ENT_NOQUOTES, 'UTF-8' );
+    }
+
+    public static function default_country() {
+        $candidate = '';
+        if ( function_exists( 'get_option' ) ) {
+            $woo_country = (string) get_option( 'woocommerce_default_country', '' );
+            if ( $woo_country ) {
+                $parts = explode( ':', $woo_country );
+                $candidate = strtoupper( sanitize_key( $parts[0] ) );
+            }
+        }
+        if ( ! $candidate && function_exists( 'get_locale' ) ) {
+            $locale = (string) get_locale();
+            if ( preg_match( '/[_-]([A-Za-z]{2})$/', $locale, $m ) ) {
+                $candidate = strtoupper( $m[1] );
+            }
+        }
+        return self::normalize_country( $candidate ?: 'US' );
+    }
+
+    public static function normalize_country( $iso ) {
+        $iso = strtoupper( sanitize_key( (string) $iso ) );
+        $countries = self::countries();
+        return isset( $countries[ $iso ] ) ? $iso : 'US';
+    }
+
+    public static function country_options() {
+        $options = array();
+        foreach ( self::countries() as $iso => $country ) {
+            $options[ $iso ] = self::flag( $iso ) . ' ' . $country['name'] . ' (' . $country['dial'] . ')';
+        }
+        return $options;
+    }
+
+    public static function allowed_types() {
+        return array(
+            'text', 'email', 'phone', 'number', 'url', 'date', 'datetime', 'textarea',
+            'select', 'multiselect', 'checkbox', 'radio', 'country', 'address', 'file', 'hidden',
+        );
+    }
+
+    /**
+     * Advanced Registration builder field types reserved for Pro.
+     */
+    public static function pro_types() {
+        return class_exists( 'HMDIA_Registration_Features' ) ? HMDIA_Registration_Features::registration_field_types( array( 'datetime', 'multiselect', 'country', 'address', 'file', 'hidden' ) ) : array( 'datetime', 'multiselect', 'country', 'address', 'file', 'hidden' );
+    }
+
+    public static function is_pro() {
+        return class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::available( 'advanced-registration-fields' );
+    }
+
+    public static function type_requires_pro( $type ) {
+        return in_array( sanitize_key( (string) $type ), self::pro_types(), true );
+    }
+
+    private static function effective_definitions( $definitions ) {
+        $definitions = self::sanitize_definitions( $definitions );
+        $types = apply_filters( 'hmdia_registration_field_types', array( 'text', 'email', 'phone', 'number', 'url', 'date', 'textarea', 'select', 'checkbox', 'radio' ) );
+        return array_values( array_filter( $definitions, static function ( $field ) use ( $types ) { return in_array( $field['type'], $types, true ); } ) );
+    }
+
+    public static function type_labels() {
+        return array(
+            'text'        => __( 'Input field', 'hmdia-login-registration' ),
+            'email'       => __( 'Email field', 'hmdia-login-registration' ),
+            'phone'       => __( 'Phone field', 'hmdia-login-registration' ),
+            'number'      => __( 'Number field', 'hmdia-login-registration' ),
+            'url'         => __( 'Website / URL', 'hmdia-login-registration' ),
+            'date'        => __( 'Date field', 'hmdia-login-registration' ),
+            'datetime'    => __( 'Date & time', 'hmdia-login-registration' ),
+            'textarea'    => __( 'Textarea field', 'hmdia-login-registration' ),
+            'select'      => __( 'Select field', 'hmdia-login-registration' ),
+            'multiselect' => __( 'Multi-select', 'hmdia-login-registration' ),
+            'checkbox'    => __( 'Checkbox field', 'hmdia-login-registration' ),
+            'radio'       => __( 'Radio field', 'hmdia-login-registration' ),
+            'country'     => __( 'Country field', 'hmdia-login-registration' ),
+            'address'     => __( 'Address', 'hmdia-login-registration' ),
+            'file'        => __( 'File upload', 'hmdia-login-registration' ),
+            'hidden'      => __( 'Hidden field', 'hmdia-login-registration' ),
+        );
+    }
+
+    private static function limit_text( $value, $length ) {
+        $value = (string) $value;
+        return function_exists( 'mb_substr' ) ? mb_substr( $value, 0, $length ) : substr( $value, 0, $length );
+    }
+
+    private static function sanitize_number_setting( $value, $allow_any = false ) {
+        $value = trim( sanitize_text_field( (string) $value ) );
+        if ( $allow_any && 'any' === strtolower( $value ) ) {
+            return 'any';
+        }
+        if ( '' === $value ) {
+            return '';
+        }
+        return is_numeric( $value ) ? (string) ( 0 + $value ) : '';
+    }
+
+    public static function allowed_upload_mimes() {
+        return array(
+            'jpg|jpeg|jpe' => 'image/jpeg',
+            'png'          => 'image/png',
+            'webp'         => 'image/webp',
+            'pdf'          => 'application/pdf',
+            'docx'         => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'txt'          => 'text/plain',
+        );
+    }
+
+    public static function max_upload_bytes() {
+        return 5 * MB_IN_BYTES;
+    }
+
+    public static function sanitize_definitions( $raw ) {
+        if ( ! is_array( $raw ) ) {
+            return array();
+        }
+        $allowed = self::allowed_types();
+        $clean = array();
+        $used_keys = array();
+        foreach ( array_slice( array_values( $raw ), 0, self::MAX_FIELDS ) as $index => $field ) {
+            if ( ! is_array( $field ) ) {
+                continue;
+            }
+            $type = isset( $field['type'] ) ? sanitize_key( $field['type'] ) : 'text';
+            if ( ! in_array( $type, $allowed, true ) ) {
+                $type = 'text';
+            }
+            $label = isset( $field['label'] ) ? self::limit_text( sanitize_text_field( $field['label'] ), 80 ) : '';
+            if ( '' === $label ) {
+                continue;
+            }
+            $key = isset( $field['key'] ) ? sanitize_key( $field['key'] ) : '';
+            if ( '' === $key ) {
+                $key = sanitize_key( $label );
+            }
+            if ( '' === $key ) {
+                $key = 'field_' . ( $index + 1 );
+            }
+            $base_key = self::limit_text( $key, 45 );
+            $key = $base_key;
+            $suffix = 2;
+            while ( isset( $used_keys[ $key ] ) ) {
+                $key = self::limit_text( $base_key, 40 ) . '_' . $suffix;
+                $suffix++;
+            }
+            $used_keys[ $key ] = true;
+
+            $placeholder = isset( $field['placeholder'] ) ? self::limit_text( sanitize_text_field( $field['placeholder'] ), 120 ) : '';
+            $options_raw = isset( $field['options'] ) ? $field['options'] : array();
+            if ( is_string( $options_raw ) ) {
+                $options_raw = preg_split( '/
+|
+|
+/', $options_raw );
+            }
+            $options = array();
+            if ( in_array( $type, array( 'select', 'multiselect', 'radio' ), true ) ) {
+                foreach ( array_slice( (array) $options_raw, 0, 30 ) as $option ) {
+                    $option = self::limit_text( sanitize_text_field( $option ), 80 );
+                    if ( '' !== $option && ! in_array( $option, $options, true ) ) {
+                        $options[] = $option;
+                    }
+                }
+                if ( empty( $options ) ) {
+                    $options = array( __( 'Option 1', 'hmdia-login-registration' ), __( 'Option 2', 'hmdia-login-registration' ) );
+                }
+            }
+
+            $min = 'number' === $type && isset( $field['min'] ) ? self::sanitize_number_setting( $field['min'] ) : '';
+            $max = 'number' === $type && isset( $field['max'] ) ? self::sanitize_number_setting( $field['max'] ) : '';
+            $step = 'number' === $type && isset( $field['step'] ) ? self::sanitize_number_setting( $field['step'], true ) : '';
+            if ( '' !== $step && 'any' !== $step && (float) $step <= 0 ) {
+                $step = '';
+            }
+            if ( '' !== $min && '' !== $max && (float) $min > (float) $max ) {
+                $tmp = $min;
+                $min = $max;
+                $max = $tmp;
+            }
+            $default_value = 'hidden' === $type && isset( $field['default_value'] )
+                ? self::limit_text( sanitize_text_field( $field['default_value'] ), 500 )
+                : '';
+            $default_country = in_array( $type, array( 'phone', 'country' ), true )
+                ? self::normalize_country( isset( $field['default_country'] ) ? $field['default_country'] : self::default_country() )
+                : '';
+
+            $clean[] = array(
+                'key'           => $key,
+                'type'          => $type,
+                'label'         => $label,
+                'placeholder'   => $placeholder,
+                'required'      => ( 'hidden' !== $type && ! empty( $field['required'] ) ) ? 1 : 0,
+                'options'       => $options,
+                'min'           => $min,
+                'max'           => $max,
+                'step'            => $step,
+                'default_value'   => $default_value,
+                'default_country' => $default_country,
+            );
+        }
+        return $clean;
+    }
+
+    public static function definitions() {
+        if ( ! class_exists( 'HMDIA_Registration_Settings' ) ) {
+            return array();
+        }
+        return self::effective_definitions( HMDIA_Registration_Settings::get( 'reg_custom_fields' ) );
+    }
+
+    public static function default_field_order() {
+        return array( 'username', 'first_name', 'last_name', 'email', 'phone', 'password', 'password_confirm' );
+    }
+
+    public static function sanitize_field_order( $raw, $definitions = null ) {
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        $allowed = self::default_field_order();
+        foreach ( $definitions as $field ) {
+            $allowed[] = 'custom:' . $field['key'];
+        }
+
+        $clean       = array();
+        $seen_fields = array();
+        $layout_ids  = array();
+        $pending     = null;
+        $max_layouts = 20;
+
+        $normalize_field = static function ( $value ) use ( $allowed ) {
+            if ( ! is_scalar( $value ) ) {
+                return '';
+            }
+            $value = sanitize_text_field( (string) $value );
+            if ( 0 === strpos( $value, 'custom:' ) ) {
+                $value = 'custom:' . sanitize_key( substr( $value, 7 ) );
+            } else {
+                $value = sanitize_key( $value );
+            }
+            return in_array( $value, $allowed, true ) ? $value : '';
+        };
+
+        foreach ( is_array( $raw ) ? $raw : array() as $raw_token ) {
+            if ( ! is_scalar( $raw_token ) ) {
+                continue;
+            }
+            $raw_token = sanitize_text_field( (string) $raw_token );
+
+            if ( preg_match( '/^layout2:start:([A-Za-z0-9_-]{1,48})$/', $raw_token, $matches ) ) {
+                if ( null === $pending ) {
+                    $layout_id = sanitize_key( $matches[1] );
+                    if ( '' !== $layout_id ) {
+                        $pending = array(
+                            'id'       => $layout_id,
+                            'fields'   => array(),
+                            'overflow' => array(),
+                        );
+                    }
+                }
+                continue;
+            }
+
+            if ( preg_match( '/^layout2:end:([A-Za-z0-9_-]{1,48})$/', $raw_token, $matches ) ) {
+                if ( null !== $pending && sanitize_key( $matches[1] ) === $pending['id'] ) {
+                    $keep_layout = count( $layout_ids ) < $max_layouts && ! in_array( $pending['id'], $layout_ids, true );
+                    if ( $keep_layout ) {
+                        $clean[] = 'layout2:start:' . $pending['id'];
+                        foreach ( $pending['fields'] as $field_token ) {
+                            $clean[] = $field_token;
+                        }
+                        $clean[]      = 'layout2:end:' . $pending['id'];
+                        $layout_ids[] = $pending['id'];
+                    } else {
+                        foreach ( $pending['fields'] as $field_token ) {
+                            $clean[] = $field_token;
+                        }
+                    }
+                    foreach ( $pending['overflow'] as $field_token ) {
+                        $clean[] = $field_token;
+                    }
+                    $pending = null;
+                }
+                continue;
+            }
+
+            $token = $normalize_field( $raw_token );
+            if ( '' === $token || isset( $seen_fields[ $token ] ) ) {
+                continue;
+            }
+            $seen_fields[ $token ] = true;
+
+            if ( null !== $pending ) {
+                if ( count( $pending['fields'] ) < 2 ) {
+                    $pending['fields'][] = $token;
+                } else {
+                    $pending['overflow'][] = $token;
+                }
+            } else {
+                $clean[] = $token;
+            }
+        }
+
+        // A malformed/unclosed layout must never swallow fields. Keep its fields
+        // in their original order and simply discard the invalid layout marker.
+        if ( null !== $pending ) {
+            foreach ( array_merge( $pending['fields'], $pending['overflow'] ) as $field_token ) {
+                $clean[] = $field_token;
+            }
+        }
+
+        $field_is_present = static function ( $needle ) use ( &$clean ) {
+            return in_array( $needle, $clean, true );
+        };
+        $top_level_password_index = static function () use ( &$clean ) {
+            $layout_start = null;
+            foreach ( $clean as $index => $token ) {
+                if ( 0 === strpos( $token, 'layout2:start:' ) ) {
+                    $layout_start = $index;
+                    continue;
+                }
+                if ( 0 === strpos( $token, 'layout2:end:' ) ) {
+                    $layout_start = null;
+                    continue;
+                }
+                if ( 'password' === $token ) {
+                    return null === $layout_start ? $index : $layout_start;
+                }
+            }
+            return false;
+        };
+
+        // Preserve the legacy Registration layout for existing sites that have
+        // custom fields but no saved field-order setting yet: custom fields sat
+        // after Email and before Password/Confirm password.
+        foreach ( $definitions as $field ) {
+            $token = 'custom:' . $field['key'];
+            if ( $field_is_present( $token ) ) {
+                continue;
+            }
+            $insert_at = $top_level_password_index();
+            if ( false === $insert_at ) {
+                $clean[] = $token;
+            } else {
+                array_splice( $clean, (int) $insert_at, 0, array( $token ) );
+            }
+        }
+        foreach ( self::default_field_order() as $token ) {
+            if ( ! $field_is_present( $token ) ) {
+                $clean[] = $token;
+            }
+        }
+        return $clean;
+    }
+
+    public static function field_order( $definitions = null ) {
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        if ( ! class_exists( 'HMDIA_Registration_Settings' ) ) {
+            $order = self::sanitize_field_order( array(), $definitions );
+        } else {
+            $order = self::sanitize_field_order( HMDIA_Registration_Settings::get( 'reg_field_order' ), $definitions );
+        }
+        // The 2-column Registration layout is Pro-only. On Free, keep every
+        // field in the same sequence but flatten layout markers server-side.
+        $flat = array_values( array_filter( $order, static function ( $token ) {
+            return is_scalar( $token ) && 0 !== strpos( (string) $token, 'layout2:start:' ) && 0 !== strpos( (string) $token, 'layout2:end:' );
+        } ) );
+        return apply_filters( 'hmdia_registration_field_order', $flat, $order );
+    }
+
+    public static function render_custom_field_by_key( $key, $show_labels, $definitions = null ) {
+        $key = sanitize_key( (string) $key );
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        foreach ( $definitions as $field ) {
+            if ( $key === $field['key'] ) {
+                self::render_custom_field( $field, $show_labels );
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function field_name( $key ) {
+        return 'sav_cf_' . sanitize_key( (string) $key );
+    }
+
+    public static function validate_posted_values( $definitions = null ) {
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        $values = array();
+        $countries = self::countries();
+
+        foreach ( $definitions as $field ) {
+            $name = self::field_name( $field['key'] );
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Called from the nonce-verified registration handler; this validation-only routine rejects invalid field values before any account is created. Raw custom value is unslashed once, scalar-checked and passed through the following type-specific sanitizer/allowlist.
+            $raw = isset( $_POST[ $name ] ) ? wp_unslash( $_POST[ $name ] ) : '';
+            $value = '';
+
+            if ( ! in_array( $field['type'], array( 'text', 'email', 'phone', 'number', 'url', 'date', 'textarea', 'select', 'checkbox', 'radio' ), true ) ) {
+                $value = apply_filters( 'hmdia_registration_validate_field', new WP_Error( 'field_provider_missing', __( 'A registration field provider is unavailable. Please contact the administrator.', 'hmdia-login-registration' ) ), $field );
+                if ( is_wp_error( $value ) ) { return $value; }
+                $values[ $field['key'] ] = $value;
+                continue;
+            }
+            if ( ! is_scalar( $raw ) ) {
+                return new WP_Error( 'sav_custom_format', __( 'A registration field has an invalid format. Please check the form and try again.', 'hmdia-login-registration' ) );
+            }
+            switch ( $field['type'] ) {
+                case 'email':
+                    $value = sanitize_email( (string) $raw );
+                    if ( '' !== trim( (string) $raw ) && ! is_email( $value ) ) {
+                        return new WP_Error( 'sav_custom_email', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid email address for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                    }
+                    break;
+
+                case 'phone':
+                    $digits = preg_replace( '/\D+/', '', (string) $raw );
+                    $value = $digits ? '+' . $digits : '';
+                    if ( '' !== $value && ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) ) {
+                        return new WP_Error( 'sav_custom_phone', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid phone number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                    }
+                    break;
+
+                case 'number':
+                    $number_raw = trim( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ) );
+                    if ( '' !== $number_raw && ! is_numeric( $number_raw ) ) {
+                        return new WP_Error( 'sav_custom_number', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                    }
+                    if ( '' !== $number_raw ) {
+                        $number = (float) $number_raw;
+                        if ( '' !== $field['min'] && $number < (float) $field['min'] ) {
+                            return new WP_Error( 'sav_custom_number_min', sprintf( /* translators: 1: field label; 2: field min. */ __( '%1$s must be at least %2$s.', 'hmdia-login-registration' ), $field['label'], $field['min'] ) );
+                        }
+                        if ( '' !== $field['max'] && $number > (float) $field['max'] ) {
+                            return new WP_Error( 'sav_custom_number_max', sprintf( /* translators: 1: field label; 2: field max. */ __( '%1$s must be no more than %2$s.', 'hmdia-login-registration' ), $field['label'], $field['max'] ) );
+                        }
+                        $value = $number_raw;
+                    }
+                    break;
+
+                case 'url':
+                    $url_raw = trim( (string) $raw );
+                    $value = '' !== $url_raw ? esc_url_raw( $url_raw, array( 'http', 'https' ) ) : '';
+                    $url_parts = $value && function_exists( 'wp_parse_url' ) ? wp_parse_url( $value ) : array();
+                    if ( '' !== $url_raw && ( '' === $value || ! is_array( $url_parts ) || empty( $url_parts['host'] ) || empty( $url_parts['scheme'] ) || ! in_array( strtolower( $url_parts['scheme'] ), array( 'http', 'https' ), true ) ) ) {
+                        return new WP_Error( 'sav_custom_url', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid website URL for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                    }
+                    break;
+
+                case 'textarea':
+                    $value = self::limit_text( sanitize_textarea_field( (string) $raw ), 5000 );
+                    break;
+
+                case 'date':
+                    $value = sanitize_text_field( (string) $raw );
+                    if ( '' !== $value ) {
+                        $valid = false;
+                        if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) ) {
+                            $valid = checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+                        }
+                        if ( ! $valid ) {
+                            return new WP_Error( 'sav_custom_date', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid date for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                        }
+                    }
+                    break;
+
+                case 'checkbox':
+                    $value = ! empty( $raw ) ? '1' : '';
+                    break;
+
+                case 'select':
+                case 'radio':
+                    $value = self::limit_text( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ), 80 );
+                    if ( '' !== $value && ! in_array( $value, $field['options'], true ) ) {
+                        return new WP_Error( 'sav_custom_choice', sprintf( /* translators: 1: field label. */ __( 'Please choose a valid option for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                    }
+                    break;
+
+                case 'text':
+                default:
+                    $value = self::limit_text( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ), 500 );
+                    break;
+            }
+
+            if ( ! empty( $field['required'] ) ) {
+                $empty = is_array( $value ) ? empty( $value ) : '' === (string) $value;
+                if ( $empty ) {
+                    return new WP_Error( 'sav_custom_required', sprintf( /* translators: 1: field label. */ __( '%s is required.', 'hmdia-login-registration' ), $field['label'] ) );
+                }
+            }
+            $values[ $field['key'] ] = $value;
+        }
+        return $values;
+    }
+
+    public static function process_uploaded_files( $values, $definitions = null ) {
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        $values = apply_filters( 'hmdia_registration_uploaded_values', is_array( $values ) ? $values : array(), $definitions );
+        if ( is_wp_error( $values ) ) { return $values; }
+        foreach ( $values as $value ) {
+            if ( '__sav_file_pending__' === $value ) { return new WP_Error( 'upload_provider_missing', __( 'The registration upload provider is unavailable.', 'hmdia-login-registration' ) ); }
+        }
+        return $values;
+    }
+
+    public static function cleanup_pending_upload( $attachment_id ) {
+        $attachment_id = absint( $attachment_id );
+        if ( ! $attachment_id || ! get_post_meta( $attachment_id, '_hmdia_registration_pending_registration_upload', true ) ) {
+            return;
+        }
+        if ( function_exists( 'wp_delete_attachment' ) ) {
+            wp_delete_attachment( $attachment_id, true );
+        }
+    }
+
+    public static function clear_pending_upload_events( $delete_files = false ) {
+        if ( ! function_exists( '_get_cron_array' ) || ! function_exists( 'wp_unschedule_event' ) ) {
+            return;
+        }
+        foreach ( (array) HMDIA_Registration_Compatibility::_get_cron_array() as $timestamp => $hooks ) {
+            if ( empty( $hooks['hmdia_registration_cleanup_pending_registration_upload'] ) || ! is_array( $hooks['hmdia_registration_cleanup_pending_registration_upload'] ) ) {
+                continue;
+            }
+            foreach ( $hooks['hmdia_registration_cleanup_pending_registration_upload'] as $event ) {
+                $args = isset( $event['args'] ) && is_array( $event['args'] ) ? $event['args'] : array();
+                if ( $delete_files && ! empty( $args[0] ) ) {
+                    self::cleanup_pending_upload( absint( $args[0] ) );
+                }
+                HMDIA_Registration_Compatibility::wp_unschedule_event( (int) $timestamp, 'hmdia_registration_cleanup_pending_registration_upload', $args );
+            }
+        }
+    }
+
+    private static function finalize_file_value( $user_id, $value ) {
+        if ( ! is_array( $value ) || empty( $value['attachment_id'] ) ) {
+            return $value;
+        }
+        $attachment_id = absint( $value['attachment_id'] );
+        delete_post_meta( $attachment_id, '_hmdia_registration_pending_registration_upload' );
+        update_post_meta( $attachment_id, '_hmdia_registration_registration_user_id', absint( $user_id ) );
+        if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+            HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_cleanup_pending_registration_upload', array( $attachment_id ) );
+        }
+        $url = wp_get_attachment_url( $attachment_id );
+        if ( $url ) {
+            $value['url'] = esc_url_raw( $url );
+        }
+        return $value;
+    }
+
+    public static function save_user_values( $user_id, $values, $definitions = null ) {
+        $user_id = absint( $user_id );
+        if ( ! $user_id || ! is_array( $values ) ) {
+            return;
+        }
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        $snapshot = array();
+        foreach ( $definitions as $field ) {
+            $key = $field['key'];
+            $value = array_key_exists( $key, $values ) ? $values[ $key ] : '';
+            if ( 'file' === $field['type'] ) {
+                $value = self::finalize_file_value( $user_id, $value );
+            }
+            update_user_meta( $user_id, 'hmdia_registration_reg_field_' . $key, $value );
+            $snapshot[ $key ] = array(
+                'label' => $field['label'],
+                'type'  => $field['type'],
+                'value' => $value,
+            );
+        }
+        update_user_meta( $user_id, 'hmdia_registration_registration_custom_fields', $snapshot );
+        do_action( 'hmdia_registration_registration_custom_fields_saved', $user_id, $snapshot );
+    }
+
+    public static function save_registration_snapshot( $user_id, $core_snapshot = array() ) {
+        $user_id = absint( $user_id );
+        if ( ! $user_id ) {
+            return;
+        }
+        $combined = array();
+        foreach ( is_array( $core_snapshot ) ? $core_snapshot : array() as $key => $entry ) {
+            if ( ! is_array( $entry ) || empty( $entry['label'] ) || in_array( sanitize_key( (string) $key ), array( 'password', 'password_confirm', 'passkey', 'otp', 'code' ), true ) ) {
+                continue;
+            }
+            $combined[ 'core:' . sanitize_key( (string) $key ) ] = array(
+                'label' => self::limit_text( sanitize_text_field( $entry['label'] ), 80 ),
+                'type'  => isset( $entry['type'] ) ? sanitize_key( $entry['type'] ) : 'text',
+                'value' => isset( $entry['value'] ) ? $entry['value'] : '',
+            );
+        }
+        $custom = get_user_meta( $user_id, 'hmdia_registration_registration_custom_fields', true );
+        foreach ( is_array( $custom ) ? $custom : array() as $key => $entry ) {
+            if ( ! is_array( $entry ) || empty( $entry['label'] ) ) {
+                continue;
+            }
+            $combined[ 'custom:' . sanitize_key( (string) $key ) ] = array(
+                'label' => self::limit_text( sanitize_text_field( $entry['label'] ), 80 ),
+                'type'  => isset( $entry['type'] ) ? sanitize_key( $entry['type'] ) : 'text',
+                'value' => isset( $entry['value'] ) ? $entry['value'] : '',
+            );
+        }
+        update_user_meta( $user_id, 'hmdia_registration_registration_fields_snapshot', $combined );
+    }
+
+    public static function registration_snapshot( $user_id ) {
+        $snapshot = get_user_meta( absint( $user_id ), 'hmdia_registration_registration_fields_snapshot', true );
+        if ( is_array( $snapshot ) && ! empty( $snapshot ) ) {
+            return $snapshot;
+        }
+        $custom = get_user_meta( absint( $user_id ), 'hmdia_registration_registration_custom_fields', true );
+        $fallback = array();
+        foreach ( is_array( $custom ) ? $custom : array() as $key => $entry ) {
+            if ( is_array( $entry ) && ! empty( $entry['label'] ) ) {
+                $fallback[ 'custom:' . sanitize_key( (string) $key ) ] = $entry;
+            }
+        }
+        return $fallback;
+    }
+
+    private static function country_name( $iso ) {
+        $iso = strtoupper( sanitize_key( (string) $iso ) );
+        $countries = self::countries();
+        return isset( $countries[ $iso ]['name'] ) ? $countries[ $iso ]['name'] : $iso;
+    }
+
+    private static function format_registration_value( $type, $value ) {
+        $type = sanitize_key( (string) $type );
+        $text = '';
+        $html = '';
+
+        if ( 'address' === $type && is_array( $value ) ) {
+            $lines = array();
+            foreach ( array( 'line1', 'line2' ) as $part ) {
+                if ( ! empty( $value[ $part ] ) ) {
+                    $lines[] = sanitize_text_field( $value[ $part ] );
+                }
+            }
+            $locality = array_filter( array(
+                isset( $value['city'] ) ? sanitize_text_field( $value['city'] ) : '',
+                isset( $value['state'] ) ? sanitize_text_field( $value['state'] ) : '',
+                isset( $value['postal'] ) ? sanitize_text_field( $value['postal'] ) : '',
+            ) );
+            if ( $locality ) {
+                $lines[] = implode( ', ', $locality );
+            }
+            if ( ! empty( $value['country'] ) ) {
+                $lines[] = self::country_name( $value['country'] );
+            }
+            $text = implode( ', ', $lines );
+            $html = implode( '<br>', array_map( 'esc_html', $lines ) );
+        } elseif ( 'country' === $type ) {
+            $text = self::country_name( $value );
+            $html = esc_html( $text );
+        } elseif ( 'checkbox' === $type ) {
+            $text = ! empty( $value ) ? __( 'Yes', 'hmdia-login-registration' ) : __( 'No', 'hmdia-login-registration' );
+            $html = esc_html( $text );
+        } elseif ( 'multiselect' === $type || is_array( $value ) && ! isset( $value['attachment_id'] ) ) {
+            $items = array_map( 'sanitize_text_field', array_values( array_filter( (array) $value, 'is_scalar' ) ) );
+            $text = implode( ', ', $items );
+            $html = esc_html( $text );
+        } elseif ( 'file' === $type && is_array( $value ) ) {
+            $name = ! empty( $value['name'] ) ? sanitize_file_name( $value['name'] ) : __( 'Uploaded file', 'hmdia-login-registration' );
+            $url = ! empty( $value['attachment_id'] ) ? wp_get_attachment_url( absint( $value['attachment_id'] ) ) : '';
+            if ( ! $url && ! empty( $value['url'] ) ) {
+                $url = esc_url_raw( $value['url'] );
+            }
+            $text = $name;
+            $html = $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $name ) . '</a>' : esc_html( $name );
+        } else {
+            $text = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+            $html = esc_html( $text );
+        }
+
+        if ( '' === trim( $text ) ) {
+            $text = '—';
+            $html = '&mdash;';
+        }
+        return array( 'text' => $text, 'html' => $html );
+    }
+
+    public static function registration_rows( $user_id ) {
+        $rows = array();
+        foreach ( self::registration_snapshot( $user_id ) as $entry ) {
+            if ( ! is_array( $entry ) || empty( $entry['label'] ) ) {
+                continue;
+            }
+            $type = isset( $entry['type'] ) ? sanitize_key( $entry['type'] ) : 'text';
+            $formatted = self::format_registration_value( $type, isset( $entry['value'] ) ? $entry['value'] : '' );
+            $rows[] = array(
+                'label' => self::limit_text( sanitize_text_field( $entry['label'] ), 80 ),
+                'type'  => $type,
+                'text'  => $formatted['text'],
+                'html'  => $formatted['html'],
+            );
+        }
+        return $rows;
+    }
+
+    public static function registration_fields_email_html( $user_id ) {
+        $rows = self::registration_rows( $user_id );
+        if ( empty( $rows ) ) {
+            return '<p>' . esc_html__( 'No additional registration data was submitted.', 'hmdia-login-registration' ) . '</p>';
+        }
+        $html = '<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse">';
+        foreach ( $rows as $row ) {
+            $html .= '<tr><td style="padding:7px 12px 7px 0;vertical-align:top;font-weight:600;width:36%">' . esc_html( $row['label'] ) . '</td><td style="padding:7px 0;vertical-align:top">' . wp_kses_post( $row['html'] ) . '</td></tr>';
+        }
+        $html .= '</table>';
+        return $html;
+    }
+
+    public static function render_admin_builder( $definitions = null, $order = null, $core_renderer = null ) {
+        $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
+        $order = null === $order ? self::field_order( $definitions ) : self::sanitize_field_order( $order, $definitions );
+        $types = self::type_labels();
+        if ( apply_filters( 'hmdia_registration_admin_builder', false, $definitions, $order, $core_renderer ) ) { return; }
+        $custom_by_key = array();
+        foreach ( $definitions as $index => $field ) {
+            $custom_by_key[ $field['key'] ] = array( 'index' => $index, 'field' => $field );
+        }
+        ?>
+        <div class="ui-custom-fields-builder ui-registration-fields-builder" data-ui-custom-fields-builder data-ui-registration-fields-builder>
+            <div class="ui-custom-fields-list ui-registration-fields-list" data-ui-custom-fields-list data-ui-registration-fields-list>
+                <?php
+                $order_count = count( $order );
+                for ( $i = 0; $i < $order_count; $i++ ) {
+                    $token = $order[ $i ];
+                    if ( 0 === strpos( $token, 'layout2:' ) ) { continue; }
+                    self::render_admin_order_field( $token, $custom_by_key, $types, $core_renderer );
+                }
+                ?>
+            </div>
+            <div class="ui-custom-fields-head ui-registration-fields-head">
+                <div>
+                    <h4 class="sav-option-label-line"><span><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'registration_fields', __( 'Fields', 'hmdia-login-registration' ), array( __( 'Drag fields to reorder them.', 'hmdia-login-registration' ) ) ); ?></h4>
+                    
+                </div>
+                <div class="ui-add-field-wrap" data-ui-add-field-wrap>
+                    <button type="button" class="button button-primary ui-add-custom-field" data-ui-add-custom-field aria-expanded="false"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><?php esc_html_e( 'Add field', 'hmdia-login-registration' ); ?></button>
+                    <div class="ui-add-field-menu sav-pro-preview-menu" data-ui-add-field-menu hidden>
+                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span>
+                        <div class="sav-help-menu-option"><button type="button" class="ui-add-field-menu-option" data-ui-add-custom-input>
+                            <span class="dashicons dashicons-edit" aria-hidden="true"></span>
+                            <span><strong><?php esc_html_e( 'Custom field', 'hmdia-login-registration' ); ?></strong></span>
+                        </button><?php HMDIA_Registration_Settings::render_info_help( 'builder_class-sav-registration-fields.phpCustom field', __( 'Custom field', 'hmdia-login-registration' ), array( __( 'Add a new registration input.', 'hmdia-login-registration' ) ) ); ?></div>
+                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></span>
+                        <div class="sav-help-menu-option" data-sav-pro-preview="registration-layout">
+                            <button type="button" class="ui-add-field-menu-option sav-pro-preview-control" disabled aria-disabled="true">
+                                <span class="dashicons dashicons-screenoptions" aria-hidden="true"></span>
+                                <span><strong><?php esc_html_e( '2 Columns', 'hmdia-login-registration' ); ?></strong></span>
+                            </button>
+                            <span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( '2-column Registration layout', 'hmdia-login-registration' ); ?>">PRO</span>
+                            <?php HMDIA_Registration_Settings::render_info_help( 'registration_two_columns_pro', __( '2 Columns', 'hmdia-login-registration' ), array( __( 'Place two registration fields on the same row. Available with HMDIA Pro.', 'hmdia-login-registration' ) ) ); ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <template data-ui-custom-field-template><?php self::render_admin_row( '__INDEX__', array( 'key' => '__KEY__', 'type' => 'text', 'label' => '', 'placeholder' => '', 'required' => 0, 'options' => array(), 'min' => '', 'max' => '', 'step' => '', 'default_value' => '', 'default_country' => '' ), $types ); ?></template>
+        </div>
+        <?php
+    }
+
+    private static function render_admin_order_field( $token, $custom_by_key, $types, $core_renderer ) {
+        if ( 0 === strpos( $token, 'custom:' ) ) {
+            $key = sanitize_key( substr( $token, 7 ) );
+            if ( isset( $custom_by_key[ $key ] ) ) {
+                self::render_admin_row( $custom_by_key[ $key ]['index'], $custom_by_key[ $key ]['field'], $types );
+            }
+            return;
+        }
+        if ( is_callable( $core_renderer ) ) {
+            call_user_func( $core_renderer, $token );
+        }
+    }
+
+    private static function render_admin_layout_row( $layout_id, $field_tokens, $custom_by_key, $types, $core_renderer ) {}
+
+    public static function render_admin_row( $index, $field, $types = null ) {
+        $types = is_array( $types ) ? $types : self::type_labels();
+        $options_text = ! empty( $field['options'] ) ? implode( "\n", $field['options'] ) : '';
+        $index_attr = esc_attr( (string) $index );
+        $order_token = '__KEY__' === (string) $field['key'] ? 'custom:__KEY__' : 'custom:' . sanitize_key( (string) $field['key'] );
+        $min = isset( $field['min'] ) ? $field['min'] : '';
+        $max = isset( $field['max'] ) ? $field['max'] : '';
+        $step = isset( $field['step'] ) ? $field['step'] : '';
+        $default_value = isset( $field['default_value'] ) ? $field['default_value'] : '';
+        $default_country = self::normalize_country( isset( $field['default_country'] ) && $field['default_country'] ? $field['default_country'] : self::default_country() );
+        ?>
+        <div class="ui-custom-field-row ui-registration-field-row" draggable="false" data-ui-custom-field-row data-ui-registration-field-row data-index="<?php echo esc_attr( $index_attr ); ?>">
+            <input type="hidden" name="sav[reg_field_order][]" value="<?php echo esc_attr( $order_token ); ?>" data-ui-field-order>
+            <input type="hidden" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][key]" value="<?php echo esc_attr( $field['key'] ); ?>" data-ui-cf-key>
+            <div class="ui-custom-field-row-top">
+                <span class="ui-registration-drag-handle" draggable="true" data-ui-field-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Drag to reorder field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                <span class="ui-custom-field-type-badge" data-ui-cf-type-badge><?php echo esc_html( isset( $types[ $field['type'] ] ) ? $types[ $field['type'] ] : __( 'Input field', 'hmdia-login-registration' ) ); ?></span>
+                <strong data-ui-cf-summary><?php echo esc_html( $field['label'] ?: __( 'New field', 'hmdia-login-registration' ) ); ?></strong>
+                <span class="ui-custom-field-required-badge" data-ui-cf-required-badge <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
+                <div class="ui-custom-field-actions">
+                    <button type="button" class="button-link ui-custom-field-edit" data-ui-cf-toggle aria-expanded="false" title="<?php esc_attr_e( 'Edit field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
+                    <button type="button" class="button-link ui-custom-field-delete ui-danger-action" data-ui-cf-remove title="<?php esc_attr_e( 'Remove field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+                </div>
+            </div>
+            <div class="ui-custom-field-body" data-ui-cf-body hidden>
+                <div class="ui-custom-field-grid">
+                    <label class="ui-field ui-custom-type-field"><span><?php esc_html_e( 'Type', 'hmdia-login-registration' ); ?></span><select name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][type]" data-ui-cf-type data-sav-field-type-select><?php foreach ( $types as $value => $label ) : $type_is_pro = self::type_requires_pro( $value ); ?><option value="<?php echo esc_attr( $value ); ?>" <?php selected( $field['type'], $value ); ?> <?php if ( $type_is_pro && ! self::is_pro() ) : ?>data-sav-pro-feature="<?php echo esc_attr( $label ); ?>" disabled<?php endif; ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select></label>
+                    <label class="ui-field"><span><?php esc_html_e( 'Label', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][label]" value="<?php echo esc_attr( $field['label'] ); ?>" maxlength="80" placeholder="<?php esc_attr_e( 'e.g. Company name', 'hmdia-login-registration' ); ?>" data-ui-cf-label></label>
+                    <label class="ui-field ui-cf-placeholder"><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="120" placeholder="<?php esc_attr_e( 'Optional', 'hmdia-login-registration' ); ?>" data-ui-cf-placeholder></label>
+                    <label class="ui-field ui-custom-required-field"><span><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span><span class="ui-custom-required-control"><span class="sav-switch"><input type="checkbox" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-ui-cf-required><i></i></span></span></label>
+                </div>
+                <label class="ui-field ui-custom-field-options" data-ui-cf-options-wrap <?php echo in_array( $field['type'], array( 'select', 'multiselect', 'radio' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][options]" rows="3" placeholder="<?php esc_attr_e( "One option per line\nExample 1\nExample 2", 'hmdia-login-registration' ); ?>" data-ui-cf-options><?php echo esc_textarea( $options_text ); ?></textarea></label>
+                <div class="ui-custom-number-settings" data-ui-cf-number-settings <?php echo 'number' === $field['type'] ? '' : 'hidden'; ?>>
+                    <label class="ui-field"><span><?php esc_html_e( 'Minimum', 'hmdia-login-registration' ); ?></span><input type="number" step="any" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][min]" value="<?php echo esc_attr( $min ); ?>" data-ui-cf-min></label>
+                    <label class="ui-field"><span><?php esc_html_e( 'Maximum', 'hmdia-login-registration' ); ?></span><input type="number" step="any" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][max]" value="<?php echo esc_attr( $max ); ?>" data-ui-cf-max></label>
+                    <label class="ui-field"><span><?php esc_html_e( 'Step', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][step]" value="<?php echo esc_attr( $step ); ?>" placeholder="<?php esc_attr_e( 'Any', 'hmdia-login-registration' ); ?>" data-ui-cf-step></label>
+                </div>
+                <label class="ui-field ui-custom-hidden-settings" data-ui-cf-hidden-settings <?php echo 'hidden' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default value', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][default_value]" value="<?php echo esc_attr( $default_value ); ?>" maxlength="500" placeholder="<?php esc_attr_e( 'Stored with the registration', 'hmdia-login-registration' ); ?>" data-ui-cf-default></label>
+                <label class="ui-field ui-custom-country-default" data-ui-cf-country-default <?php echo in_array( $field['type'], array( 'phone', 'country' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][default_country]" data-ui-cf-default-country><?php foreach ( self::countries() as $country_iso => $country_item ) : ?><option value="<?php echo esc_attr( $country_iso ); ?>" <?php selected( $default_country, $country_iso ); ?>><?php echo esc_html( self::flag( $country_iso ) . ' ' . $country_item['name'] . ' (' . $country_item['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
+                <div class="ui-custom-file-note" data-ui-cf-file-note <?php echo 'file' === $field['type'] ? '' : 'hidden'; ?>><span class="dashicons dashicons-lock" aria-hidden="true"></span><span><?php esc_html_e( 'Allowed: JPG, PNG, WebP, PDF, DOCX, TXT. Maximum 5 MB.', 'hmdia-login-registration' ); ?></span></div>
+                <div class="ui-custom-address-note" data-ui-cf-address-note <?php echo 'address' === $field['type'] ? '' : 'hidden'; ?>><span class="dashicons dashicons-location" aria-hidden="true"></span><span><?php esc_html_e( 'Address includes line 1, line 2, city, state/province, postal/ZIP code, and country.', 'hmdia-login-registration' ); ?></span></div>
+            </div>
+        </div>
+        <?php
+    }
+
+    public static function render_admin_preview_fields() {
+        foreach ( self::definitions() as $field ) {
+            self::render_admin_preview_field( $field );
+        }
+    }
+
+    private static function render_admin_preview_field( $field ) {
+        if ( 'hidden' === $field['type'] ) {
+            return;
+        }
+        $label = $field['label'];
+        $required = ! empty( $field['required'] );
+        $placeholder = $field['placeholder'] ?: $field['label'];
+        $options = ! empty( $field['options'] ) ? $field['options'] : array( __( 'Option 1', 'hmdia-login-registration' ), __( 'Option 2', 'hmdia-login-registration' ) );
+        ?>
+        <div class="ui-preview-custom-field ui-preview-custom-type-<?php echo esc_attr( $field['type'] ); ?>" data-preview-custom-key="<?php echo esc_attr( $field['key'] ); ?>">
+            <?php if ( 'checkbox' === $field['type'] ) : ?>
+                <div class="ui-preview-custom-choice"><i class="ui-preview-choice-box" aria-hidden="true"></i><span><?php echo esc_html( $label ); ?><?php if ( $required ) : ?><i class="ui-required-marker">*</i><?php endif; ?></span></div>
+            <?php elseif ( 'radio' === $field['type'] ) : ?>
+                <span class="ui-preview-custom-label"><?php echo esc_html( $label ); ?><?php if ( $required ) : ?><i class="ui-required-marker">*</i><?php endif; ?></span>
+                <div class="ui-preview-radio-options"><?php foreach ( array_slice( $options, 0, 3 ) as $option ) : ?><span><i aria-hidden="true"></i><?php echo esc_html( $option ); ?></span><?php endforeach; ?></div>
+            <?php else : ?>
+                <span class="ui-preview-custom-label"><?php echo esc_html( $label ); ?><?php if ( $required ) : ?><i class="ui-required-marker">*</i><?php endif; ?></span>
+                <?php if ( 'textarea' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control is-textarea"><?php echo esc_html( $placeholder ); ?></div>
+                <?php elseif ( 'select' === $field['type'] || 'country' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control is-select"><span><?php echo esc_html( 'country' === $field['type'] ? __( 'Select a country', 'hmdia-login-registration' ) : ( $field['placeholder'] ?: $options[0] ) ); ?></span><i aria-hidden="true"></i></div>
+                <?php elseif ( 'multiselect' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control is-multiselect"><span><?php echo esc_html( $options[0] ); ?></span><?php if ( isset( $options[1] ) ) : ?><span><?php echo esc_html( $options[1] ); ?></span><?php endif; ?><i aria-hidden="true"></i></div>
+                <?php elseif ( 'date' === $field['type'] || 'datetime' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control is-date"><span><?php echo esc_html( $field['placeholder'] ?: ( 'datetime' === $field['type'] ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD' ) ); ?></span><b aria-hidden="true">▦</b></div>
+                <?php elseif ( 'address' === $field['type'] ) : ?>
+                    <div class="ui-preview-address-grid"><div class="ui-preview-custom-control"><?php esc_html_e( 'Address line 1', 'hmdia-login-registration' ); ?></div><div class="ui-preview-custom-control"><?php esc_html_e( 'City', 'hmdia-login-registration' ); ?></div><div class="ui-preview-custom-control is-select"><span><?php esc_html_e( 'Country', 'hmdia-login-registration' ); ?></span><i aria-hidden="true"></i></div></div>
+                <?php elseif ( 'file' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control is-file"><span><?php esc_html_e( 'Choose file', 'hmdia-login-registration' ); ?></span><b aria-hidden="true">↑</b></div>
+                <?php elseif ( 'phone' === $field['type'] ) : ?>
+                    <div class="ui-preview-custom-control">+1 <?php esc_html_e( 'Phone number', 'hmdia-login-registration' ); ?></div>
+                <?php else : ?>
+                    <div class="ui-preview-custom-control"><?php echo esc_html( 'email' === $field['type'] ? ( $field['placeholder'] ?: 'name@example.com' ) : ( 'url' === $field['type'] ? ( $field['placeholder'] ?: 'https://example.com' ) : $placeholder ) ); ?></div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    public static function render_phone_field( $show_label, $required, $field_name = 'phone', $field_label = '', $placeholder = null, $default_country = '' ) {
+        $countries = self::countries();
+        $default = $default_country
+            ? self::normalize_country( $default_country )
+            : ( class_exists( 'HMDIA_Registration_Settings' ) ? self::normalize_country( HMDIA_Registration_Settings::get( 'reg_phone_default_country' ) ) : self::default_country() );
+        $country = $countries[ $default ];
+        $field_name = sanitize_key( (string) $field_name );
+        if ( '' === $field_name ) {
+            $field_name = 'phone';
+        }
+        $local_name   = 'phone' === $field_name ? 'phone_local' : $field_name . '_local';
+        $country_name = 'phone' === $field_name ? 'phone_country' : $field_name . '_country';
+        $field_label  = '' !== trim( (string) $field_label ) ? sanitize_text_field( $field_label ) : __( 'Phone number', 'hmdia-login-registration' );
+        $placeholder  = null === $placeholder ? __( 'Phone number', 'hmdia-login-registration' ) : sanitize_text_field( (string) $placeholder );
+        ?>
+        <label class="ui-field-front ui-phone-field <?php echo $show_label ? '' : 'ui-label-hidden'; ?>" data-ui-phone-field>
+            <span><?php echo esc_html( $field_label ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
+            <div class="ui-phone-control">
+                <button type="button" class="ui-phone-country" data-ui-phone-country aria-haspopup="listbox" aria-expanded="false" aria-label="<?php esc_attr_e( 'Choose country calling code', 'hmdia-login-registration' ); ?>">
+                    <b data-ui-phone-flag><?php echo esc_html( self::flag( $default ) ); ?></b><span data-ui-phone-dial><?php echo esc_html( $country['dial'] ); ?></span><i aria-hidden="true"></i>
+                </button>
+                <input type="tel" name="<?php echo esc_attr( $local_name ); ?>" data-ui-phone-local placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="tel-national" inputmode="tel" maxlength="30" <?php echo $required ? 'required' : ''; ?>>
+                <input type="hidden" name="<?php echo esc_attr( $field_name ); ?>" value="" data-ui-phone-full>
+                <input type="hidden" name="<?php echo esc_attr( $country_name ); ?>" value="<?php echo esc_attr( $default ); ?>" data-ui-phone-country-value>
+                <div class="ui-phone-menu" data-ui-phone-menu hidden>
+                    <div class="ui-phone-search-wrap"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="ui-phone-search" data-ui-phone-search placeholder="<?php esc_attr_e( 'Search country or code', 'hmdia-login-registration' ); ?>" autocomplete="off"></div>
+                    <div class="ui-phone-options" role="listbox" data-ui-phone-options>
+                        <?php foreach ( $countries as $iso => $item ) : ?>
+                            <button type="button" class="ui-phone-option<?php echo $iso === $default ? ' is-selected' : ''; ?>" role="option" aria-selected="<?php echo $iso === $default ? 'true' : 'false'; ?>" data-country="<?php echo esc_attr( $iso ); ?>" data-dial="<?php echo esc_attr( $item['dial'] ); ?>" data-search="<?php echo esc_attr( strtolower( $item['name'] . ' ' . $iso . ' ' . $item['dial'] ) ); ?>"><span class="ui-phone-option-flag"><?php echo esc_html( self::flag( $iso ) ); ?></span><span class="ui-phone-option-name"><?php echo esc_html( $item['name'] ); ?></span><span class="ui-phone-option-dial"><?php echo esc_html( $item['dial'] ); ?></span></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </label>
+        <?php
+    }
+
+    public static function render_custom_fields( $show_labels ) {
+        foreach ( self::definitions() as $field ) {
+            self::render_custom_field( $field, $show_labels );
+        }
+    }
+
+    private static function render_country_options( $selected = '' ) {
+        foreach ( self::countries() as $iso => $country ) {
+            ?><option value="<?php echo esc_attr( $iso ); ?>" <?php selected( $selected, $iso ); ?>><?php echo esc_html( $country['name'] ); ?></option><?php
+        }
+    }
+
+    private static function render_enhanced_select( $name, $options, $selected = array(), $placeholder = '', $required = false, $multiple = false, $country_mode = false ) {
+        $selected = array_map( 'strval', (array) $selected );
+        $options  = is_array( $options ) ? $options : array();
+        $list_id  = 'sav-select-' . substr( md5( $name . wp_rand() ), 0, 12 );
+        $selected_labels = array();
+        foreach ( $options as $value => $option_label ) {
+            $value = (string) $value;
+            if ( in_array( $value, $selected, true ) ) {
+                $selected_labels[] = (string) $option_label;
+            }
+        }
+        ?>
+        <div class="ui-enhanced-select<?php echo $multiple ? ' is-multiple' : ''; ?><?php echo $country_mode ? ' is-country' : ''; ?>" data-ui-enhanced-select data-multiple="<?php echo $multiple ? '1' : '0'; ?>">
+            <select class="ui-enhanced-select-native" name="<?php echo esc_attr( $name . ( $multiple ? '[]' : '' ) ); ?>" <?php echo $multiple ? 'multiple' : ''; ?> <?php echo $required ? 'required' : ''; ?> tabindex="-1" aria-hidden="true" data-ui-enhanced-native>
+                <?php if ( ! $multiple ) : ?><option value="" <?php selected( empty( $selected ) ); ?>></option><?php endif; ?>
+                <?php foreach ( $options as $value => $option_label ) : ?><option value="<?php echo esc_attr( $value ); ?>" <?php echo in_array( (string) $value, $selected, true ) ? 'selected' : ''; ?>><?php echo esc_html( $option_label ); ?></option><?php endforeach; ?>
+            </select>
+            <button type="button" class="ui-enhanced-select-trigger" data-ui-enhanced-trigger aria-haspopup="listbox" aria-expanded="false" aria-controls="<?php echo esc_attr( $list_id ); ?>">
+                <span class="ui-enhanced-select-value<?php echo empty( $selected_labels ) ? ' is-placeholder' : ''; ?>" data-ui-enhanced-value><?php echo esc_html( ! empty( $selected_labels ) ? implode( ', ', $selected_labels ) : $placeholder ); ?></span>
+                <span class="ui-enhanced-select-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="ui-enhanced-select-menu" data-ui-enhanced-menu hidden>
+                <?php if ( $country_mode ) : ?><label class="ui-enhanced-select-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" data-ui-enhanced-search placeholder="<?php esc_attr_e( 'Search country', 'hmdia-login-registration' ); ?>" autocomplete="off"></label><?php endif; ?>
+                <div class="ui-enhanced-select-options" id="<?php echo esc_attr( $list_id ); ?>" role="listbox" <?php echo $multiple ? 'aria-multiselectable="true"' : ''; ?> data-ui-enhanced-options>
+                    <?php foreach ( $options as $value => $option_label ) :
+                        $value = (string) $value;
+                        $is_selected = in_array( $value, $selected, true );
+                        $search_text = strtolower( wp_strip_all_tags( (string) $option_label . ' ' . $value ) );
+                        $flag = $country_mode && isset( self::countries()[ $value ] ) ? self::flag( $value ) : '';
+                        ?>
+                        <button type="button" class="ui-enhanced-select-option<?php echo $is_selected ? ' is-selected' : ''; ?>" role="option" aria-selected="<?php echo $is_selected ? 'true' : 'false'; ?>" data-ui-enhanced-option data-value="<?php echo esc_attr( $value ); ?>" data-label="<?php echo esc_attr( $option_label ); ?>" data-search="<?php echo esc_attr( $search_text ); ?>">
+                            <?php if ( $multiple ) : ?><span class="ui-enhanced-select-check" aria-hidden="true">✓</span><?php endif; ?>
+                            <?php if ( $flag ) : ?><span class="ui-enhanced-select-flag" aria-hidden="true"><?php echo esc_html( $flag ); ?></span><?php endif; ?>
+                            <span class="ui-enhanced-select-option-label"><?php echo esc_html( $option_label ); ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
+    private static function render_custom_field( $field, $show_labels ) {
+        if ( ! in_array( $field['type'], array( 'text', 'email', 'phone', 'number', 'url', 'date', 'textarea', 'select', 'checkbox', 'radio' ), true ) ) {
+            do_action( 'hmdia_registration_render_field', $field, $show_labels );
+            return;
+        }
+        $name = self::field_name( $field['key'] );
+        $required = ! empty( $field['required'] );
+        $show_placeholders = ! class_exists( 'HMDIA_Registration_Settings' ) || (bool) HMDIA_Registration_Settings::get( 'reg_show_placeholders' );
+        $placeholder = $show_placeholders ? ( $field['placeholder'] ? $field['placeholder'] : $field['label'] ) : '';
+        $default_country = isset( $field['default_country'] ) && $field['default_country'] ? self::normalize_country( $field['default_country'] ) : self::default_country();
+
+        if ( 'phone' === $field['type'] ) {
+            self::render_phone_field( $show_labels, $required, $name, $field['label'], $placeholder, $default_country );
+            return;
+        }
+        if ( 'checkbox' === $field['type'] ) {
+            ?>
+            <label class="ui-custom-checkbox-field"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1" <?php echo $required ? 'required' : ''; ?>><span class="ui-custom-choice-box" aria-hidden="true">✓</span><span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span></label>
+            <?php
+            return;
+        }
+        if ( 'radio' === $field['type'] ) {
+            ?>
+            <fieldset class="ui-field-front ui-custom-radio-field <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>"><legend><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></legend><div class="ui-custom-radio-options">
+                <?php foreach ( $field['options'] as $option ) : ?><label><input type="radio" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $option ); ?>" <?php echo $required ? 'required' : ''; ?>><span><?php echo esc_html( $option ); ?></span></label><?php endforeach; ?>
+            </div></fieldset>
+            <?php
+            return;
+        }
+        if ( 'select' === $field['type'] ) {
+            ?><div class="ui-field-front ui-custom-field-front <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>"><span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span><?php
+            $options = array(); foreach ( $field['options'] as $option ) { $options[ $option ] = $option; }
+            self::render_enhanced_select( $name, $options, array(), $show_placeholders ? ( $field['placeholder'] ?: __( 'Select an option', 'hmdia-login-registration' ) ) : '', $required );
+            ?></div><?php
+            return;
+        }
+        ?>
+        <label class="ui-field-front ui-custom-field-front <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>">
+            <span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
+            <?php if ( 'textarea' === $field['type'] ) : ?>
+                <textarea name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" rows="4" <?php echo $required ? 'required' : ''; ?>></textarea>
+            <?php elseif ( 'number' === $field['type'] ) : ?>
+                <input type="number" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php echo '' !== $field['min'] ? 'min="' . esc_attr( $field['min'] ) . '"' : ''; ?> <?php echo '' !== $field['max'] ? 'max="' . esc_attr( $field['max'] ) . '"' : ''; ?> <?php echo '' !== $field['step'] ? 'step="' . esc_attr( $field['step'] ) . '"' : 'step="any"'; ?> <?php echo $required ? 'required' : ''; ?>>
+            <?php elseif ( 'url' === $field['type'] ) : ?>
+                <input type="url" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $show_placeholders ? ( $field['placeholder'] ?: 'https://example.com' ) : '' ); ?>" autocomplete="url" <?php echo $required ? 'required' : ''; ?>>
+            <?php else : ?>
+                <input type="<?php echo esc_attr( 'email' === $field['type'] ? 'email' : ( 'date' === $field['type'] ? 'date' : 'text' ) ); ?>" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php echo 'email' === $field['type'] ? 'autocomplete="email"' : ''; ?> <?php echo $required ? 'required' : ''; ?>>
+            <?php endif; ?>
+        </label>
+        <?php
+    }
+
+}
+
+if ( function_exists( 'add_action' ) ) {
+    add_action( 'hmdia_registration_cleanup_pending_registration_upload', array( 'HMDIA_Registration_Registration_Fields', 'cleanup_pending_upload' ) );
+}

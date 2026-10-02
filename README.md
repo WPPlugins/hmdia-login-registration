@@ -1,0 +1,305 @@
+# HMDIA Login & Registration
+
+HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
+
+**Current version:** 2.0.89
+
+## Requirements
+
+- WordPress 6.4+
+- PHP 7.4+
+- HTTPS for production passkey/WebAuthn use
+- Working WordPress email delivery for email codes, magic links, password reset, and notifications
+- Twilio credentials only when SMS registration, SMS login, or SMS 2FA is used
+
+## Free/Core + Pro architecture
+
+Version 2.0 makes this plugin the required **Free/Core** platform. Premium implementations are supplied by separate HMDIA add-ons. Core and its add-ons remain active together and share the same HMDIA dashboard, settings store, account experience, and extension APIs. The Core plugin does not contain the Pro license client, private updater, Strong Authentication/2FA/passkey implementation, Temporary Login Access implementation, Security Alerts runtime, Advanced Sessions runtime, role-based redirect runtime, force-logout endpoint, settings import/export transport, or premium login-notification delivery. Sign-in Activity UI, storage, retention, and reporting are owned by **HMDIA Traffic & IP Security**.
+
+The Core exposes module, feature, email, account, authentication, registration-field, login/registration lifecycle, and redirect hooks so HMDIA Pro and future add-ons can extend the product without copying the Core. Integrations should use the namespaced `HMDIA\LoginRegistration\Extensions` API and current `HMDIA_Registration_*` Core classes. Core defines the current HMDIA PHP APIs without deprecated aliases. Provider lookups retain compatibility with the previous Pro release during sequential upgrades.
+
+Core 2.0.36 keeps Contact Form appearance controlled exclusively through its assigned reusable Design Template. Legacy Contact appearance values remain safely preserved as a hidden fallback, while fields, submissions, emails, frontend rendering, authentication, sessions, and redirects retain their existing behavior.
+
+## Access Control
+
+**General → Access Control** protects the assigned HMDIA Account page and any page containing an HMDIA Account shortcode automatically. Administrators can add other published pages, allow every signed-in user or selected roles, choose a login redirect or 403 message, and return permitted users to the page they originally requested. Authentication entry pages are always excluded to prevent redirect loops.
+
+## Authentication
+
+### Registration methods
+
+**General → Authentication** provides the Free **Email & Password** registration model with verification set to **None**, **Email code**, or **Magic link**.
+
+When HMDIA Pro is active, the same panel also enables advanced account-creation models:
+
+- **Passwordless** — registers with email only and verifies with Email code or Magic link.
+- **Phone number** — registers with an international phone-number field and verifies ownership with an SMS code.
+
+The UI remains unified: Core owns the form/settings platform and the Pro add-on supplies the premium runtime.
+
+### Sign-in methods
+
+Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same login form/settings with:
+
+- Email code
+- Magic link
+- SMS code for phone-number accounts
+
+The Login and Registration settings include compact previews rendered from the real front-end forms so authentication changes can be checked without leaving the dashboard.
+
+### Password and code controls
+
+Authentication includes standalone subgroups for:
+
+- **Password Requirements** — Basic, Balanced, Strong, or Custom password policy
+- **Email code settings** — code length, expiry, attempts, and resend behavior
+- **SMS message** — editable SMS template used by SMS authentication flows
+
+## Two-factor authentication
+
+Pro sites can enable additional verification methods under **General → Authentication → Two-factor Authentication**:
+
+- Authenticator app (TOTP)
+- Passkey / WebAuthn
+- SMS
+- Email OTP
+
+Users enroll and manage available 2FA methods from **Account → Security**. Administrators can optionally require 2FA for selected roles and choose an enrollment grace period. If no role is selected, role-based enforcement is not mandatory.
+
+Authenticator secrets and supported sensitive values are protected at rest where encryption is available. OTPs, raw recovery secrets, and temporary-access bearer tokens are not stored in plaintext.
+
+## Forms
+
+The **Forms** tab provides separate Registration, Login, Account, Popup, Contact Form, and Design Templates workspaces with real previews. Reusable templates cover form width, surface, headings, labels, inputs, choices, buttons, links, and messages, and can be attached independently to Registration, Login, Popup, and Contact. The Free Contact Form supports reusable custom fields, optional Required rules, full-width fields, explicit two-column layouts, stored submissions, user/admin emails, retention, and the `[hmdia_contact_form]` shortcode.
+
+Free registration fields support:
+
+- Input / text
+- Email
+- Phone
+- Number
+- Website / URL
+- Date
+- Textarea
+- Select
+- Checkbox
+- Radio
+
+HMDIA Pro can register advanced builder types such as Date & time, Multi-select, Country, Address, File upload, and Hidden fields through the Core field API. Custom fields are stored as user metadata after successful registration.
+
+## Account page
+
+`[hmdia_registration_account]` renders the signed-in account center. Core account areas include Profile, Password and Logout. Pro can register Security/2FA, advanced Sessions, and advanced Account Builder behavior into the same account experience.
+
+Reusable account shortcodes include:
+
+- `[hmdia_registration_account_profile]`
+- `[hmdia_registration_account_password]`
+- `[hmdia_registration_account_security]`
+- `[hmdia_registration_account_sessions]`
+
+The **Account** admin tab includes a real Account preview with desktop/mobile modes, automatic fit-to-width scaling, and an expanded preview modal.
+
+## Page Setup
+
+**General → Setup** assigns the HMDIA pages used for Login, Registration, Password Reset, and Account.
+
+**Check page status** re-checks the selected pages without saving. **Create all missing pages** keeps its no-JavaScript recovery path and can:
+
+- Create unassigned HMDIA pages
+- Reuse an existing page that already contains the matching HMDIA shortcode
+- Repair HMDIA-created pages when the required shortcode or publication state is missing
+- Verify the resulting page before assigning it
+- Report page-specific failures instead of reporting success when WordPress could not create or repair a page
+
+## Redirects
+
+The default WordPress-login redirect has its own destination selector: Home or any published WordPress page. It does not require Login, Registration, Password Reset, or Account page assignments. It redirects ordinary `wp-login.php` and logged-out admin sign-ins only; WordPress registration and password-reset actions stay native. A missing `[hmdia_registration_login]` shortcode produces a warning, not a save block.
+
+Post-authentication redirects remain independent and support configurable destinations after registration, sign-in, and logout using No redirection, WordPress Dashboard, Internal page, or External URL. **Advanced role-specific registration and sign-in destinations are supplied by HMDIA Pro.** Registration role rules override the general After registration destination after a successful HMDIA registration. Administrator sign-ins preserve safe WordPress admin destinations unless a Pro sign-in role rule intentionally overrides them.
+
+## Captcha
+
+**General → Captcha** supports:
+
+- Built-in honeypot — enabled by default on fresh 2.0 installations, no external keys required
+- Google reCAPTCHA v3
+- Cloudflare Turnstile
+
+The honeypot is an invisible first layer and can run by itself or alongside an external CAPTCHA provider. Provider fields are shown contextually and can protect configured HMDIA authentication forms. Supported native WordPress and WooCommerce authentication surfaces can also use the configured protection where enabled. Existing 1.x sites keep honeypot protection off during migration until the administrator enables it, avoiding an unexpected behavior change.
+
+## SMS
+
+When HMDIA Pro supplies an SMS authentication/2FA module, **General → SMS** contains Twilio configuration and a non-billable connection test. SMS is used only when a configured premium authentication or 2FA flow needs it.
+
+The Twilio Auth Token is handled as a secret setting and is excluded from portable settings exports.
+
+## Users
+
+### All Users
+
+All Users provides account-management actions, registration approval/rejection, security/session information, and Pro session controls.
+
+**Online status tracking interval** controls how often an active logged-in user's `sav_last_activity` value may be updated:
+
+- Never
+- Every 1 minute — highest database activity
+- Every 5 minutes — Recommended
+- Every 10 minutes
+- Every 15 minutes
+- Every 30 minutes
+
+Tracking is request-triggered, not background polling. Shorter intervals make Online/Offline status more precise but can create more user-meta writes on sites with many active logged-in users. **Never** disables presence writes.
+
+### Sign-in Activity
+
+**Sign-in Activity is supplied by HMDIA Traffic & IP Security**, including its dashboard, storage, retention policy, export, and reporting. Core no longer renders the former Authentication Activity view or runs its activity-report queries. For safe mixed-version upgrades, Core preserves the legacy retention settings, activity table, and schema marker for Security to adopt; cleanup scheduling is owned by Security.
+
+The activity system:
+
+- Masks IP addresses
+- Does not store passwords, OTPs, tokens, or authentication secrets
+- Creates its database table only when activity logging is actually used
+- Uses scheduled cleanup instead of table/expiry maintenance on every normal WordPress request
+
+### Temporary Login Access
+
+Temporary Login Access is a Pro feature for short-lived passwordless access links. Raw tokens are shown or emailed only once and only a hash is stored. Temporary users are created lazily and removed when access is revoked or expires.
+
+Temporary Login Access storage is also created lazily. Expired records/users are cleaned by scheduled events instead of running table-existence and expiry queries on every site request.
+
+## Registration approval
+
+Registration access currently supports:
+
+- **Auto approve**
+- **Require admin approval**
+
+Pending users cannot complete normal authentication until approved. Administrators can approve or reject registrations from **Users → All Users**. Older invitation-code/domain-restriction implementation has been removed from the active codebase.
+
+## Email Designer
+
+The Email Designer provides editable user/admin authentication templates, visual/code editing, reusable variables, design controls, previews, and test-email delivery.
+
+Templates include authentication codes, magic links, registration messages, login notifications, password reset, approval notifications, security alerts, and Temporary Login Access where available.
+
+Common variables include:
+
+`{site_name}`, `{user_name}`, `{email}`, `{code}`, `{verification_link}`, `{expires_minutes}`, `{login_url}`, `{reset_url}`, `{ip}`, `{time}`, `{year}`
+
+## WooCommerce
+
+WooCommerce keeps its native My Account forms. HMDIA can apply supported Captcha protection and can display configured HMDIA Login/Registration forms through its popup feature without replacing Checkout authentication logic.
+
+## Security and Sessions
+
+Core provides the security foundation, recent-authentication protection, rate limiting, delivery throttling, spam protection and recovery tooling. HMDIA Pro supplies advanced session policy, suspicious-activity alerts, online-status tracking, and force logout. HMDIA Traffic & IP Security supplies Sign-in Activity logging, retention, export, and reporting. Authentication and user-management actions use WordPress capabilities, nonces, server-side validation, and bounded security state.
+
+## Diagnostics and recovery
+
+**Tools → Diagnostics & Recovery** checks authentication-page readiness, HTTPS/passkey readiness, Captcha, SMS, activity storage, scheduled cleanup, and other important plugin conditions.
+
+Emergency recovery can be enabled temporarily in `wp-config.php`:
+
+```php
+define( 'HMDIA_LOGIN_RECOVERY_MODE', true );
+```
+
+Remove the constant after access is restored. Recovery mode is intended to bypass HMDIA restrictions without deleting users or settings.
+
+WP-CLI commands include:
+
+- `wp hmdia-login status` — redacted Core/Pro/module availability
+- `wp hmdia-login diagnostics` — redacted diagnostics report
+- `wp hmdia-login emergency-reset --yes` — disable HMDIA authentication restrictions without deleting users/design settings
+
+## Settings import and export
+
+**Settings Import & Export transport is supplied by HMDIA Pro.** The Core owns the portable settings schema/validation so add-ons can use one safe format. Portable JSON exports intentionally exclude site-specific or sensitive values such as:
+
+- License activation
+- Twilio credentials
+- Captcha keys/secrets
+- Assigned authentication pages
+- Site-specific redirect page IDs
+- Administrator email addresses
+- Uninstall preference
+- User sessions, passkeys, 2FA secrets, and recovery data
+
+Imports validate the HMDIA format/schema and preserve excluded local values.
+
+## Data lifecycle and performance
+
+- Security-owned Sign-in Activity and Pro-owned Temporary Login Access tables are installed lazily instead of on every activation.
+- Optional-table existence checks are cached within a request.
+- Sign-in Activity and Temporary Login Access cleanup use scheduled events rather than normal-request maintenance.
+- Plugin deactivation clears HMDIA runtime cleanup schedules and queued registration-approval notification events.
+- Core uninstall preserves Security's Sign-in Activity table and schema marker and no longer treats the legacy activity cleanup hook as Core-owned; cleanup scheduling is managed by Security.
+- Historical settings migrations use a single `sav_schema_version` gate; legacy one-off migration marker options are cleaned after a successful schema upgrade.
+
+## Development structure
+
+Version 2.0 introduces a provider-driven Core/Add-on boundary. Commercial entitlement decisions live in Pro; Core asks only whether a feature/module provider is registered. High-churn authentication/component admin styles are separated from the main admin stylesheet, historical settings migrations are separated into their own trait, and premium runtime responsibilities such as sessions, redirects, security alerts, user controls, import/export transport, and premium login-email events now live in focused Pro services.
+
+Core 2.0.73 supports Registration Pro 2.0.23 during the upgrade to Pro 2.0.24. For installations already using Core 2.0.67+ and the previous compatible add-ons (Pro 2.0.23, Traffic & IP Security 1.0.36, Post Submission 0.3.15, Support 1.0.7), update Core first, then Pro, then the other add-ons. The new add-on releases require Core 2.0.73+. Older integrations must first reach those compatible baseline versions. Saved settings, shortcodes, request actions, nonce purposes, cookies and CSS selectors remain supported. Core does not define deprecated code aliases; it can read the previous Pro provider interfaces during sequential updates.
+
+## Production notes
+
+- Use HTTPS for all authentication pages.
+- Configure reliable SMTP/transactional email delivery before requiring email verification.
+- Configure SPF/DKIM for the sending domain.
+- Test authentication changes on staging with caching, security, membership, role-management, SSO, and SMTP plugins used by the site.
+- If WP-Cron is disabled, configure a real server cron to run WordPress scheduled events so cleanup and deferred jobs execute reliably.
+
+## Version
+
+**2.0.11**
+
+- Fixed mobile Account navigation wrapping so Log out is always fully visible.
+- Applied the `#FEF2F2` Log out background with a slightly darker hover state.
+- Authentication runtime files remain unchanged.
+
+**2.0.10**
+
+- Added shared HMDIA Pro entitlement checks for official add-ons without putting commercial license logic in Core.
+- Added conditional Email Designer hooks for add-on templates, previews, saving, and reset behavior.
+- Authentication runtime files remain unchanged.
+
+**2.0.9**
+
+- Fixed the PHP syntax error in the 2.0.8 Access Control settings panel that triggered WordPress's critical-error screen.
+- Added full PHP parsing to release checks before packaging.
+
+**2.0.8**
+
+- Added **General → Access Control** and moved the Admin-bar/wp-admin role policy into that section.
+- Automatically protects assigned and shortcode-based HMDIA Account pages with a server-side guard that runs before page output.
+- Added searchable additional-page selection, logged-in or role-based access, redirect/message handling, and return to the requested page after sign-in.
+- Prevents Login, Registration, Password Reset, and the configured WordPress-login destination from being protected accidentally.
+
+**2.0.7**
+
+- Made selected Admin-bar roles unable to open ordinary wp-admin dashboard screens, redirecting them to the published HMDIA Account page or Home.
+- Kept secure background controllers available so front-end AJAX, form handlers, uploads, cron, REST, and CLI workflows continue working.
+- Protected Administrator/super-admin access and preserved the narrow Profile route needed for mandatory Pro 2FA enrollment when no published Account page exists.
+
+**2.0.6**
+
+- Removed the native Terms-checkbox `required` attribute that themes/builders were converting into a misplaced red asterisk, while retaining immediate HMDIA validation and authoritative server validation.
+- Made the Login identity field follow the chosen sign-in method: SMS uses Phone number, email code/Magic Link use Email address, and password uses the configured identity.
+- Disabled inactive identity groups so switching methods cannot submit a hidden duplicate login value.
+
+**2.0.5**
+
+- Isolated HMDIA form typography and native-control appearance from theme/page-builder styles, including the Registration Terms checkbox.
+- Made 2FA method and passkey buttons follow the configured Login button background, hover background, text colors, radius, size, and weight with authoritative scoped styles.
+- Added default-on Active toggles for user/admin Account deleted emails and the user Password changed, Email address changed, Email change requested, and Confirm new email address templates.
+- Kept email-address changes secure: disabling the confirmation template disables new email-change requests instead of bypassing ownership verification.
+
+**2.0.4**
+
+- Restored Email OTP/passwordless verification on sites where public `admin-post.php` requests are blocked or rewritten by using the proven AJAX transport first.
+- Added completion-marker recovery plus a single safe alternate-route retry so a verified one-time code is not consumed twice when a response is interrupted.
+- Kept inactive two-factor controls hidden against theme button styles and removed a duplicate login-completed event.
+
+**2.0.3**

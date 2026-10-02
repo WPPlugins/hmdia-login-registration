@@ -1,0 +1,662 @@
+(function () {
+  'use strict';
+
+  var root = document.querySelector('[data-sav-setup-wizard]');
+  if (!root) return;
+
+  document.body.classList.add('sav-wizard-active');
+
+  var form = root.querySelector('[data-wizard-form]');
+  var panels = Array.prototype.slice.call(root.querySelectorAll('[data-wizard-panel]'));
+  var progress = Array.prototype.slice.call(root.querySelectorAll('[data-wizard-progress]'));
+  var back = root.querySelector('[data-wizard-back]');
+  var next = root.querySelector('[data-wizard-next]');
+  var finish = root.querySelector('[data-wizard-finish]');
+  var currentStepInput = root.querySelector('[data-wizard-current-step]');
+  var message = root.querySelector('[data-wizard-message]');
+  var createPages = root.querySelector('[data-wizard-create-pages]');
+  var redirectToggle = root.querySelector('[data-wizard-redirect-toggle]');
+  var redirectCard = root.querySelector('[data-wizard-redirect-card]');
+  var redirectNote = root.querySelector('[data-wizard-redirect-note]');
+  var loginDestination = root.querySelector('[data-wizard-login-destination]');
+  var loginDestinationWarning = root.querySelector('[data-wizard-login-destination-warning]');
+  var pagesReadyBox = root.querySelector('[data-wizard-pages-ready]');
+  var pagesReadyText = root.querySelector('[data-wizard-pages-ready-text]');
+  var current = parseInt(root.getAttribute('data-start-step') || '1', 10);
+  var maxStep = 6;
+  var pagesReady = !!(pagesReadyBox && pagesReadyBox.classList.contains('is-ready'));
+  var initialLoginDestinationOption = loginDestination && loginDestination.selectedIndex >= 0
+    ? loginDestination.options[loginDestination.selectedIndex]
+    : null;
+  var loginDestinationReady = !!(initialLoginDestinationOption && initialLoginDestinationOption.value && initialLoginDestinationOption.getAttribute('data-login-destination-ready') !== '0');
+  var creatingPages = false;
+  var firstRender = true;
+
+  // v2.0.15 — make the Setup Wizard page destination searchable while keeping
+  // the native select as the submitted source of truth for existing logic.
+  function enhanceWizardPageSelect(select) {
+    if (!select || select.getAttribute('data-wizard-page-search-enhanced') === '1') return;
+    select.setAttribute('data-wizard-page-search-enhanced', '1');
+    select.classList.add('sav-wizard-page-native-select');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
+
+    var wrap = document.createElement('div');
+    wrap.className = 'sav-wizard-page-select';
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+
+    var trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'sav-wizard-page-select-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.innerHTML = '<span data-wizard-page-select-label></span><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span>';
+    wrap.appendChild(trigger);
+
+    var menu = document.createElement('div');
+    menu.className = 'sav-wizard-page-select-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    menu.innerHTML = '<label class="sav-wizard-page-select-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" autocomplete="off" spellcheck="false" placeholder="Search pages" aria-label="Search pages"></label><div class="sav-wizard-page-select-options" data-wizard-page-select-options></div><div class="sav-wizard-page-select-empty" data-wizard-page-select-empty hidden>No pages found.</div>';
+    wrap.appendChild(menu);
+
+    var search = menu.querySelector('input[type="search"]');
+    var optionsHost = menu.querySelector('[data-wizard-page-select-options]');
+    var empty = menu.querySelector('[data-wizard-page-select-empty]');
+
+    function filter() {
+      var query = String(search ? search.value : '').toLowerCase().trim();
+      var visible = 0;
+      Array.prototype.forEach.call(optionsHost.querySelectorAll('[data-wizard-page-select-option]'), function (button) {
+        var matches = !query || String(button.getAttribute('data-search') || '').indexOf(query) !== -1;
+        button.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      if (empty) empty.hidden = visible !== 0;
+    }
+
+    function sync() {
+      optionsHost.innerHTML = '';
+      Array.prototype.forEach.call(select.options || [], function (option) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sav-wizard-page-select-option';
+        button.setAttribute('role', 'option');
+        button.setAttribute('data-wizard-page-select-option', '');
+        button.setAttribute('data-search', String((option.textContent || option.value) + ' ' + option.value).toLowerCase());
+        button.setAttribute('aria-selected', option.value === select.value ? 'true' : 'false');
+        button.classList.toggle('is-selected', option.value === select.value);
+        button.disabled = !!option.disabled;
+        button.textContent = option.textContent || option.value;
+        button.addEventListener('click', function () {
+          if (button.disabled) return;
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          close(true);
+        });
+        optionsHost.appendChild(button);
+      });
+      var selected = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      var label = trigger.querySelector('[data-wizard-page-select-label]');
+      if (label) label.textContent = selected ? String(selected.textContent || '').trim() : 'Choose destination';
+      trigger.disabled = !!select.disabled;
+      wrap.classList.toggle('is-disabled', !!select.disabled);
+      filter();
+    }
+
+    function open() {
+      if (trigger.disabled) return;
+      sync();
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      if (search) {
+        search.value = '';
+        filter();
+        window.setTimeout(function () { search.focus(); }, 0);
+      }
+    }
+
+    function close(restoreFocus) {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) trigger.focus();
+    }
+
+    trigger.addEventListener('click', function () {
+      if (menu.hidden) open();
+      else close(false);
+    });
+    if (search) {
+      search.addEventListener('input', filter);
+      search.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          close(true);
+        } else if (event.key === 'ArrowDown') {
+          var first = optionsHost.querySelector('[data-wizard-page-select-option]:not([hidden]):not(:disabled)');
+          if (first) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      });
+    }
+    menu.addEventListener('keydown', function (event) {
+      var choices = Array.prototype.slice.call(optionsHost.querySelectorAll('[data-wizard-page-select-option]:not(:disabled)')).filter(function (button) { return !button.hidden; });
+      var index = choices.indexOf(document.activeElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close(true);
+      } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && index >= 0) {
+        event.preventDefault();
+        var nextIndex = event.key === 'ArrowDown' ? Math.min(choices.length - 1, index + 1) : Math.max(0, index - 1);
+        if (choices[nextIndex]) choices[nextIndex].focus();
+      }
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!menu.hidden && !wrap.contains(event.target)) close(false);
+    });
+    select.addEventListener('change', sync);
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
+    }
+    sync();
+  }
+
+  enhanceWizardPageSelect(loginDestination);
+
+  function setMessage(text, type) {
+    if (!message) return;
+    if (!text) {
+      message.hidden = true;
+      message.className = 'sav-wizard-message';
+      message.textContent = '';
+      return;
+    }
+    message.hidden = false;
+    message.className = 'sav-wizard-message' + (type ? ' is-' + type : '');
+    message.innerHTML = '';
+    var icon = document.createElement('span');
+    icon.className = 'dashicons ' + (type === 'error' ? 'dashicons-warning' : 'dashicons-yes-alt');
+    icon.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('span');
+    copy.textContent = text;
+    message.appendChild(icon);
+    message.appendChild(copy);
+    try { message.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+  }
+
+  function showStep(step) {
+    current = Math.max(1, Math.min(maxStep, parseInt(step, 10) || 1));
+    panels.forEach(function (panel) {
+      var active = parseInt(panel.getAttribute('data-wizard-panel'), 10) === current;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+    });
+    progress.forEach(function (item) {
+      var itemStep = parseInt(item.getAttribute('data-wizard-progress'), 10);
+      item.classList.toggle('is-active', itemStep === current);
+      item.classList.toggle('is-complete', itemStep < current);
+    });
+    if (back) back.hidden = current === 1;
+    if (next) next.hidden = current === maxStep;
+    if (finish) finish.hidden = current !== maxStep;
+    if (currentStepInput) currentStepInput.value = String(current);
+    if (current === maxStep) updateSummary();
+    if (!firstRender) setMessage('', '');
+    firstRender = false;
+  }
+
+  function selectedValue(name, fallback) {
+    var checked = form.querySelector('[name="' + name + '"]:checked');
+    return checked ? checked.value : fallback;
+  }
+
+  function selectedText(name, fallback) {
+    var select = form.querySelector('[name="' + name + '"]');
+    if (!select || select.selectedIndex < 0) return fallback;
+    return select.options[select.selectedIndex].textContent || fallback;
+  }
+
+  function setSummaryValue(element, text, isOff) {
+    if (!element) return;
+    element.textContent = text;
+    element.classList.toggle('is-off', !!isOff);
+  }
+
+  function updateSummary() {
+    var pages = root.querySelector('[data-wizard-summary-pages]');
+    var redirect = root.querySelector('[data-wizard-summary-redirect]');
+    var role = root.querySelector('[data-wizard-summary-role]');
+    var verification = root.querySelector('[data-wizard-summary-verification]');
+    var captcha = root.querySelector('[data-wizard-summary-captcha]');
+    setSummaryValue(pages, pagesReady ? 'Ready' : 'Needs attention', !pagesReady);
+    var redirectOn = !!(redirectToggle && redirectToggle.checked && loginDestinationReady);
+    setSummaryValue(redirect, redirectOn ? 'On' : 'Off', !redirectOn);
+    setSummaryValue(role, selectedText('wizard[registration_role]', 'Subscriber'), false);
+    if (verification) {
+      var v = selectedValue('wizard[registration_verification_method]', 'none');
+      setSummaryValue(verification, v === 'email_otp' ? 'Email code' : (v === 'magic_link' ? 'Magic link' : 'None'), v === 'none');
+    }
+    if (captcha) {
+      var c = selectedValue('wizard[captcha_provider]', 'none');
+      var honeypot = form.querySelector('[data-wizard-honeypot]');
+      var honeypotOn = !!(honeypot && honeypot.checked);
+      var label = c === 'turnstile' ? 'Cloudflare Turnstile' : (c === 'recaptcha_v3' ? 'Google reCAPTCHA v3' : (honeypotOn ? 'Built-in honeypot' : 'Off'));
+      setSummaryValue(captcha, label, c === 'none' && !honeypotOn);
+    }
+  }
+
+  function validateCaptchaStep() {
+    if (current !== 5) return true;
+    var provider = selectedValue('wizard[captcha_provider]', 'none');
+    if (provider === 'none') return true;
+    var prefix = provider === 'turnstile' ? 'turnstile' : 'recaptcha';
+    var site = form.querySelector('[name="wizard[' + prefix + '_site_key]"]');
+    var secret = form.querySelector('[name="wizard[' + prefix + '_secret_key]"]');
+    if (!site || !secret || !site.value.trim() || !secret.value.trim()) {
+      setMessage('Enter both the site key and secret key before continuing.', 'error');
+      if (site && !site.value.trim()) site.focus();
+      else if (secret) secret.focus();
+      return false;
+    }
+    return true;
+  }
+
+  function updateChoiceStates() {
+    Array.prototype.slice.call(root.querySelectorAll('.sav-wizard-choice')).forEach(function (choice) {
+      var input = choice.querySelector('input[type=\"radio\"]');
+      choice.classList.toggle('is-selected', !!(input && input.checked));
+    });
+  }
+
+  function updateCaptchaFields() {
+    var provider = selectedValue('wizard[captcha_provider]', 'none');
+    Array.prototype.slice.call(root.querySelectorAll('[data-wizard-captcha-settings]')).forEach(function (box) {
+      box.hidden = box.getAttribute('data-wizard-captcha-settings') !== provider;
+    });
+    Array.prototype.slice.call(root.querySelectorAll('[data-wizard-captcha-test-status]')).forEach(function (status) {
+      if (status.getAttribute('data-wizard-captcha-test-status') !== provider) {
+        status.hidden = true;
+        status.className = 'sav-wizard-captcha-test-status';
+        status.textContent = '';
+      }
+    });
+    var turnstileWidget = root.querySelector('[data-wizard-captcha-test-widget="turnstile"]');
+    if (provider !== 'turnstile' && turnstileWidget) {
+      turnstileWidget.hidden = true;
+      turnstileWidget.innerHTML = '';
+      if (captchaWidgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+        try { window.turnstile.remove(captchaWidgetId); } catch (e) {}
+        captchaWidgetId = null;
+      }
+    }
+    updateChoiceStates();
+  }
+
+  function updatePageRows(pageData) {
+    if (!pageData) return;
+    Object.keys(pageData).forEach(function (key) {
+      var row = root.querySelector('[data-wizard-page-row="' + key + '"]');
+      if (!row) return;
+      var item = pageData[key] || {};
+      var ready = !!item.ready;
+      row.classList.toggle('is-ready', ready);
+      row.classList.toggle('is-missing', !ready);
+      var title = row.querySelector('[data-wizard-page-title]');
+      var status = row.querySelector('[data-wizard-page-status]');
+      var icon = row.querySelector('.sav-wizard-page-icon .dashicons');
+      if (title) title.textContent = item.title || (ready ? item.label : 'Not configured');
+      if (status) status.textContent = ready ? 'Ready' : 'Missing';
+      if (icon) {
+        icon.classList.toggle('dashicons-yes-alt', ready);
+        icon.classList.toggle('dashicons-admin-page', !ready);
+      }
+    });
+  }
+
+  function setPagesReady(ready) {
+    pagesReady = !!ready;
+    if (pagesReadyBox) pagesReadyBox.classList.toggle('is-ready', pagesReady);
+    if (pagesReadyText) pagesReadyText.textContent = pagesReady ? 'All HMDIA pages are ready.' : 'Missing pages can be created and published automatically.';
+    var readyIcon = pagesReadyBox ? pagesReadyBox.querySelector('.dashicons') : null;
+    if (readyIcon) {
+      readyIcon.classList.toggle('dashicons-yes-alt', pagesReady);
+      readyIcon.classList.toggle('dashicons-info-outline', !pagesReady);
+    }
+    if (createPages) createPages.hidden = pagesReady;
+    updateSummary();
+  }
+
+  function refreshLoginDestination() {
+    var option = loginDestination && loginDestination.selectedIndex >= 0
+      ? loginDestination.options[loginDestination.selectedIndex]
+      : null;
+    loginDestinationReady = !!(option && option.value && option.getAttribute('data-login-destination-ready') !== '0');
+    if (redirectToggle) {
+      redirectToggle.disabled = !loginDestinationReady;
+      if (!loginDestinationReady) redirectToggle.checked = false;
+    }
+    if (redirectCard) redirectCard.classList.toggle('is-disabled', !loginDestinationReady);
+    if (redirectNote) redirectNote.hidden = loginDestinationReady;
+    if (loginDestinationWarning) {
+      loginDestinationWarning.hidden = !loginDestinationReady || option.getAttribute('data-has-login-shortcode') === '1';
+    }
+    updateSummary();
+  }
+
+  function request(formData) {
+    return fetch(root.getAttribute('data-ajax-url'), {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: formData
+    }).then(function (response) {
+      return response.json();
+    });
+  }
+
+  var captchaWidgetId = null;
+
+  function captchaField(provider, kind) {
+    var prefix = provider === 'turnstile' ? 'turnstile' : 'recaptcha';
+    var field = form.querySelector('[name="wizard[' + prefix + '_' + kind + '_key]"]');
+    return field ? String(field.value || '').trim() : '';
+  }
+
+  function captchaTestStatus(provider, type, text) {
+    var status = root.querySelector('[data-wizard-captcha-test-status="' + provider + '"]');
+    if (!status) return;
+    status.hidden = !text;
+    status.className = 'sav-wizard-captcha-test-status' + (type ? ' is-' + type : '');
+    status.textContent = text || '';
+  }
+
+  function setCaptchaTesting(button, testing) {
+    if (!button) return;
+    button.disabled = !!testing;
+    button.classList.toggle('is-loading', !!testing);
+    var label = button.querySelector('[data-wizard-captcha-test-label]');
+    if (label) label.textContent = testing ? 'Testing…' : 'Test connection';
+  }
+
+  function loadCaptchaScript(id, src, readyTest) {
+    return new Promise(function (resolve, reject) {
+      if (readyTest && readyTest()) {
+        resolve();
+        return;
+      }
+      var existing = document.getElementById(id);
+      if (existing) {
+        var started = Date.now();
+        var timer = window.setInterval(function () {
+          if (readyTest && readyTest()) {
+            window.clearInterval(timer);
+            resolve();
+          } else if (Date.now() - started > 12000) {
+            window.clearInterval(timer);
+            reject(new Error('Provider script could not be loaded.'));
+          }
+        }, 100);
+        return;
+      }
+      var script = document.createElement('script');
+      script.id = id;
+      script.src = src;
+      script.async = true;
+      script.defer = true;
+      script.onload = function () {
+        window.setTimeout(function () {
+          if (!readyTest || readyTest()) resolve();
+          else reject(new Error('Provider script could not be loaded.'));
+        }, 150);
+      };
+      script.onerror = function () { reject(new Error('Provider script could not be loaded.')); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function verifyCaptchaConnection(provider, token) {
+    var nonce = root.getAttribute('data-captcha-test-nonce') || '';
+    var secret = captchaField(provider, 'secret');
+    if (!nonce) return Promise.reject(new Error('The connection-test endpoint is unavailable. Refresh this page and try again.'));
+
+    var data = new FormData();
+    data.set('action', 'hmdia_registration_test_captcha');
+    data.set('nonce', nonce);
+    data.set('provider', provider);
+    data.set('secret', secret);
+    data.set('token', token || '');
+    data.set('minimum_score', '0.5');
+
+    return request(data).then(function (result) {
+      if (!result || !result.success) {
+        var error = new Error(result && result.data && result.data.message ? result.data.message : 'The provider connection test failed.');
+        if (result && result.data && result.data.connected) error.connected = true;
+        throw error;
+      }
+      return result.data || {};
+    });
+  }
+
+  function finishCaptchaTest(provider, button, token) {
+    return verifyCaptchaConnection(provider, token).then(function (data) {
+      var detail = data && data.message ? data.message : 'Connected and verified.';
+      if (provider === 'recaptcha_v3' && data && typeof data.score !== 'undefined') {
+        detail += ' Score: ' + Number(data.score).toFixed(2) + '.';
+      }
+      captchaTestStatus(provider, 'success', detail);
+      setCaptchaTesting(button, false);
+      return data;
+    }).catch(function (error) {
+      captchaTestStatus(provider, error && error.connected ? 'warning' : 'error', error && error.message ? error.message : 'The provider connection test failed.');
+      setCaptchaTesting(button, false);
+      throw error;
+    });
+  }
+
+  function testRecaptchaConnection(button, siteKey) {
+    return loadCaptchaScript(
+      'sav-wizard-recaptcha-test-script',
+      'https://www.google.com/recaptcha/api.js?render=' + encodeURIComponent(siteKey),
+      function () { return !!(window.grecaptcha && typeof window.grecaptcha.ready === 'function' && typeof window.grecaptcha.execute === 'function'); }
+    ).then(function () {
+      return new Promise(function (resolve, reject) {
+        window.grecaptcha.ready(function () {
+          window.grecaptcha.execute(siteKey, { action: 'sav_admin_test' }).then(resolve).catch(reject);
+        });
+      });
+    }).then(function (token) {
+      return finishCaptchaTest('recaptcha_v3', button, token);
+    });
+  }
+
+  function testTurnstileConnection(button, siteKey) {
+    var widget = root.querySelector('[data-wizard-captcha-test-widget="turnstile"]');
+    if (!widget) return Promise.reject(new Error('Turnstile test container is unavailable.'));
+    widget.hidden = false;
+    widget.innerHTML = '';
+
+    return loadCaptchaScript(
+      'sav-wizard-turnstile-test-script',
+      'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+      function () { return !!(window.turnstile && typeof window.turnstile.render === 'function'); }
+    ).then(function () {
+      return new Promise(function (resolve, reject) {
+        try {
+          if (captchaWidgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+            try { window.turnstile.remove(captchaWidgetId); } catch (e) {}
+            captchaWidgetId = null;
+          }
+          widget.innerHTML = '';
+          captchaWidgetId = window.turnstile.render(widget, {
+            sitekey: siteKey,
+            action: 'sav_admin_test',
+            theme: 'auto',
+            callback: function (token) { resolve(token); },
+            'error-callback': function (code) {
+              reject(new Error('Cloudflare Turnstile could not complete the browser test' + (code ? ' (error ' + code + ')' : '') + '. Check the site key and authorized hostname.'));
+              return true;
+            },
+            'expired-callback': function () { reject(new Error('The Turnstile test expired. Click Test connection and try again.')); }
+          });
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }).then(function (token) {
+      return finishCaptchaTest('turnstile', button, token);
+    });
+  }
+
+  Array.prototype.slice.call(root.querySelectorAll('[data-wizard-captcha-test]')).forEach(function (button) {
+    button.addEventListener('click', function () {
+      var provider = button.getAttribute('data-wizard-captcha-test') || '';
+      var siteKey = captchaField(provider, 'site');
+      var secretKey = captchaField(provider, 'secret');
+      if (!siteKey || !secretKey) {
+        captchaTestStatus(provider, 'error', 'Enter both the site key and secret key before testing.');
+        return;
+      }
+
+      captchaTestStatus(provider, 'progress', provider === 'recaptcha_v3' ? 'Requesting a Google reCAPTCHA test token…' : 'Complete the Turnstile check below to verify the connection.');
+      setCaptchaTesting(button, true);
+      var test = provider === 'recaptcha_v3' ? testRecaptchaConnection(button, siteKey) : testTurnstileConnection(button, siteKey);
+      test.catch(function (error) {
+        var status = root.querySelector('[data-wizard-captcha-test-status="' + provider + '"]');
+        if (status && status.classList.contains('is-progress')) {
+          captchaTestStatus(provider, 'error', error && error.message ? error.message : 'The provider connection test failed.');
+        }
+        setCaptchaTesting(button, false);
+      });
+    });
+  });
+
+  if (next) {
+    next.addEventListener('click', function () {
+      if (!validateCaptchaStep()) return;
+      showStep(current + 1);
+    });
+  }
+
+  if (back) {
+    back.addEventListener('click', function () {
+      showStep(current - 1);
+    });
+  }
+
+  progress.forEach(function (item) {
+    item.addEventListener('click', function () {
+      var target = parseInt(item.getAttribute('data-wizard-progress'), 10);
+      if (target > current && !validateCaptchaStep()) return;
+      showStep(target);
+    });
+  });
+
+  Array.prototype.slice.call(root.querySelectorAll('.sav-wizard-choice input[type=\"radio\"]')).forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      updateChoiceStates();
+      if (radio.hasAttribute('data-wizard-captcha-provider')) updateCaptchaFields();
+    });
+  });
+
+  var honeypotToggle = root.querySelector('[data-wizard-honeypot]');
+  if (honeypotToggle) {
+    honeypotToggle.addEventListener('change', updateSummary);
+  }
+
+  if (loginDestination) loginDestination.addEventListener('change', refreshLoginDestination);
+  if (redirectToggle) redirectToggle.addEventListener('change', updateSummary);
+
+  if (createPages) {
+    createPages.addEventListener('click', function (event) {
+      creatingPages = true;
+      if (!window.fetch || !window.FormData) return;
+      event.preventDefault();
+      createPages.classList.add('is-loading');
+      createPages.disabled = true;
+      var label = createPages.querySelector('[data-wizard-create-pages-label]');
+      if (label) label.textContent = 'Creating…';
+      setMessage('', '');
+      var data = new FormData();
+      data.append('action', 'hmdia_registration_setup_wizard_create_pages');
+      data.append('nonce', root.querySelector('[data-wizard-nonce]').value);
+      request(data).then(function (result) {
+        if (!result || !result.success) {
+          throw new Error(result && result.data && result.data.message ? result.data.message : 'The pages could not be created.');
+        }
+        if (loginDestination && result.data.loginChoices) {
+          var previous = loginDestination.value;
+          var choices = result.data.loginChoices;
+          Object.keys(choices).forEach(function (value) {
+            var choice = choices[value];
+            var option = Array.prototype.find.call(loginDestination.options, function (item) { return item.value === value; });
+            if (!option) { option = document.createElement('option'); option.value = value; loginDestination.appendChild(option); }
+            option.textContent = choice.label;
+            option.disabled = !choice.available;
+            option.setAttribute('data-login-destination-ready', choice.available ? '1' : '0');
+            option.setAttribute('data-has-login-shortcode', choice.has_login_shortcode ? '1' : '0');
+          });
+          loginDestination.value = previous || (result.data.loginDestination && result.data.loginDestination.ready ? result.data.loginDestination.target : '');
+          loginDestination.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        updatePageRows(result.data.pages);
+        setPagesReady(!!result.data.pagesReady);
+        setMessage(result.data.message || 'HMDIA pages are ready.', result.data.failed ? 'error' : 'success');
+      }).catch(function (error) {
+        setMessage(error && error.message ? error.message : 'The pages could not be created. Please try again.', 'error');
+      }).then(function () {
+        creatingPages = false;
+        createPages.classList.remove('is-loading');
+        createPages.disabled = false;
+        if (label) label.textContent = 'Create Missing Pages';
+      });
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (event) {
+      if (creatingPages || (event.submitter && event.submitter.hasAttribute('data-wizard-create-pages'))) {
+        creatingPages = false;
+        return;
+      }
+      if (current !== maxStep) {
+        event.preventDefault();
+        setMessage('Finish Setup is available only on the final review step.', 'error');
+        return;
+      }
+      if (!window.fetch || !window.FormData) return;
+      event.preventDefault();
+      if (!validateCaptchaStep()) return;
+      if (finish) {
+        finish.classList.add('is-loading');
+        finish.disabled = true;
+        var finishLabel = finish.querySelector('[data-wizard-finish-label]');
+        if (finishLabel) finishLabel.textContent = 'Saving…';
+      }
+      setMessage('', '');
+      var data = new FormData(form);
+      request(data).then(function (result) {
+        if (!result || !result.success) {
+          throw new Error(result && result.data && result.data.message ? result.data.message : 'The setup could not be saved.');
+        }
+        setMessage(result.data.message || 'Setup complete.', 'success');
+        if (result.data.redirect) window.location.href = result.data.redirect;
+      }).catch(function (error) {
+        setMessage(error && error.message ? error.message : 'The setup could not be saved. Please try again.', 'error');
+        if (finish) {
+          finish.classList.remove('is-loading');
+          finish.disabled = false;
+          var label = finish.querySelector('[data-wizard-finish-label]');
+          if (label) label.textContent = 'Finish Setup';
+        }
+      });
+    });
+  }
+
+  showStep(current);
+  refreshLoginDestination();
+  updateCaptchaFields();
+  updateChoiceStates();
+  updateSummary();
+}());

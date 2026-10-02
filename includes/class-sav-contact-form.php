@@ -1,0 +1,1549 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Isolated public Contact Form surface.
+ *
+ * This class owns only contact-form rendering, validation, delivery and its
+ * settings. It never participates in credential validation, authentication,
+ * registration, sessions, cookies or redirect resolution.
+ */
+final class HMDIA_Registration_Contact_Form {
+    const OPTION = 'hmdia_registration_contact_form_settings';
+
+    private $frontend;
+
+    public function __construct( HMDIA_Registration_Frontend $frontend ) {
+        $this->frontend = $frontend;
+
+        add_action( 'init', array( $this, 'register_shortcode' ) );
+        add_action( 'wp_ajax_nopriv_hmdia_registration_contact_submit', array( $this, 'submit' ) );
+        add_action( 'wp_ajax_hmdia_registration_contact_submit', array( $this, 'submit' ) );
+        add_action( 'hmdia_settings_saved', array( __CLASS__, 'save_settings' ), 20, 3 );
+        add_action( 'hmdia_settings_section_reset', array( __CLASS__, 'reset_settings' ) );
+
+        add_filter( 'hmdia_email_types', array( __CLASS__, 'email_types' ) );
+        add_filter( 'hmdia_email_preview_types', array( __CLASS__, 'email_preview_types' ) );
+        add_filter( 'hmdia_email_preview_template', array( __CLASS__, 'email_preview_template' ), 10, 3 );
+        add_filter( 'hmdia_email_preview_variables', array( __CLASS__, 'email_preview_variables' ), 10, 2 );
+    }
+
+    public static function defaults() {
+        return array(
+            'enabled'                 => 0,
+            'title'                   => __( 'Contact us', 'hmdia-login-registration' ),
+            'subtitle'                => __( 'Send us a message and we will get back to you.', 'hmdia-login-registration' ),
+            'button'                  => __( 'Send message', 'hmdia-login-registration' ),
+            'success_message'         => __( 'Thanks — your message has been sent.', 'hmdia-login-registration' ),
+            'recipient_email'         => sanitize_email( get_option( 'admin_email' ) ),
+            'store_submissions'       => 1,
+            'retention_days'          => 180,
+            'max_width'               => 620,
+            'max_width_unit'          => 'px',
+            'background'              => '#ffffff',
+            'text'                    => '#1f2937',
+            'muted'                   => '#64748b',
+            'border_width'            => 1,
+            'border'                  => '#dbe4ff',
+            'radius'                  => 14,
+            'padding_top'             => 36,
+            'padding_right'           => 36,
+            'padding_bottom'          => 36,
+            'padding_left'            => 36,
+            'label_font_size'         => 13,
+            'label_font_weight'       => 600,
+            'label_color'             => '#1f2937',
+            'required_mark_color'     => '#dc2626',
+            'label_margin_top'        => 0,
+            'label_margin_right'      => 0,
+            'label_margin_bottom'     => 0,
+            'label_margin_left'       => 0,
+            'field_background'        => '#ffffff',
+            'field_text'              => '#111827',
+            'field_font_size'         => 15,
+            'field_font_weight'       => 450,
+            'field_padding_top'       => 10,
+            'field_padding_right'     => 12,
+            'field_padding_bottom'    => 10,
+            'field_padding_left'      => 12,
+            'field_border_width'      => 1,
+            'field_border_style'      => 'solid',
+            'field_border'            => '#d1d5db',
+            'field_radius'            => 9,
+            'button_background'       => '#4f46e5',
+            'button_text'             => '#ffffff',
+            'button_font_size'        => 15,
+            'button_font_weight'      => 700,
+            'button_padding_top'      => 12,
+            'button_padding_right'    => 18,
+            'button_padding_bottom'   => 12,
+            'button_padding_left'     => 18,
+            'button_border_width'     => 0,
+            'button_border'           => '#4f46e5',
+            'button_radius'           => 10,
+            'email_admin_active'      => 1,
+            'email_admin_subject'     => __( 'New contact message from {name}', 'hmdia-login-registration' ),
+            'email_admin_body'        => __( '<h2>New contact message</h2><p>A new message was submitted through {site_name}.</p><p><strong>From:</strong> {name} ({email})</p><p><strong>Subject:</strong> {subject}</p>{all_fields}', 'hmdia-login-registration' ),
+            'email_user_active'       => 1,
+            'email_user_subject'      => __( 'We received your message', 'hmdia-login-registration' ),
+            'email_user_body'         => __( '<h2>Thanks for contacting us</h2><p>Hello {name},</p><p>We received your message and will reply as soon as possible.</p><p><strong>Your subject:</strong> {subject}</p>', 'hmdia-login-registration' ),
+            'fields'                  => self::default_fields(),
+        );
+    }
+
+    private static function default_fields() {
+        return array(
+            array( 'key' => 'name', 'type' => 'text', 'label' => __( 'Name', 'hmdia-login-registration' ), 'placeholder' => __( 'Your name', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
+            array( 'key' => 'email', 'type' => 'email', 'label' => __( 'Email address', 'hmdia-login-registration' ), 'placeholder' => __( 'you@example.com', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
+            array( 'key' => 'phone', 'type' => 'tel', 'label' => __( 'Phone number', 'hmdia-login-registration' ), 'placeholder' => __( 'Optional', 'hmdia-login-registration' ), 'required' => 0, 'options' => array() ),
+            array( 'key' => 'subject', 'type' => 'text', 'label' => __( 'Subject', 'hmdia-login-registration' ), 'placeholder' => __( 'How can we help?', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
+            array( 'key' => 'message', 'type' => 'textarea', 'label' => __( 'Message', 'hmdia-login-registration' ), 'placeholder' => __( 'Write your message…', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
+        );
+    }
+
+    /**
+     * Match a built-in field by its non-editable type and default label.
+     *
+     * Field keys are intentionally hidden in the builder. Numeric-only keys
+     * can therefore only come from malformed or externally modified request
+     * data, never from a key chosen by an administrator.
+     */
+    private static function core_field_role( $field ) {
+        if ( ! is_array( $field ) ) {
+            return '';
+        }
+
+        $type  = isset( $field['type'] ) ? sanitize_key( (string) $field['type'] ) : '';
+        $label = isset( $field['label'] ) ? strtolower( trim( sanitize_text_field( (string) $field['label'] ) ) ) : '';
+        $english_labels = array(
+            'name'    => 'name',
+            'email'   => 'email address',
+            'phone'   => 'phone number',
+            'subject' => 'subject',
+            'message' => 'message',
+        );
+
+        foreach ( self::default_fields() as $default_field ) {
+            $role = $default_field['key'];
+            if ( $type !== $default_field['type'] ) {
+                continue;
+            }
+            $default_label = strtolower( trim( sanitize_text_field( (string) $default_field['label'] ) ) );
+            if ( $label === $default_label || ( isset( $english_labels[ $role ] ) && $label === $english_labels[ $role ] ) ) {
+                return $role;
+            }
+        }
+
+        return '';
+    }
+
+    private static function numeric_field_key( $key ) {
+        return 1 === preg_match( '/^\d+(?:_\d+)?$/', sanitize_key( (string) $key ) );
+    }
+
+    private static function empty_field_options( $options ) {
+        if ( is_string( $options ) ) {
+            $options = preg_split( '/\r\n|\r|\n/', $options );
+        }
+        if ( ! is_array( $options ) ) {
+            return true;
+        }
+        foreach ( $options as $option ) {
+            if ( is_scalar( $option ) && '' !== trim( (string) $option ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Identify only the stock Email/Message rows added by sanitize_fields().
+     */
+    private static function stock_required_fallback( $field, $role ) {
+        if ( ! is_array( $field ) || ! in_array( $role, array( 'email', 'message' ), true ) ) {
+            return false;
+        }
+        if ( ! isset( $field['key'] ) || $role !== sanitize_key( (string) $field['key'] ) || $role !== self::core_field_role( $field ) ) {
+            return false;
+        }
+
+        $defaults = array();
+        foreach ( self::default_fields() as $default_field ) {
+            $defaults[ $default_field['key'] ] = $default_field;
+        }
+        if ( ! isset( $defaults[ $role ] ) ) {
+            return false;
+        }
+
+        $placeholder = isset( $field['placeholder'] ) ? trim( sanitize_text_field( (string) $field['placeholder'] ) ) : '';
+        $allowed_placeholders = array( trim( sanitize_text_field( (string) $defaults[ $role ]['placeholder'] ) ) );
+        if ( 'email' === $role ) {
+            $allowed_placeholders[] = 'you@example.com';
+        } else {
+            $allowed_placeholders[] = 'Write your message…';
+            $allowed_placeholders[] = 'Write your message...';
+        }
+
+        return in_array( $placeholder, array_unique( $allowed_placeholders ), true )
+            && ! empty( $field['required'] )
+            && self::empty_field_options( isset( $field['options'] ) ? $field['options'] : array() )
+            && ( ! isset( $field['layout'] ) || '' === sanitize_key( (string) $field['layout'] ) )
+            && ( ! isset( $field['column'] ) || 0 === absint( $field['column'] ) );
+    }
+
+    /**
+     * Restore malformed numeric field keys without rewriting field content.
+     *
+     * Strict mode fingerprints only the known 2.0.36–2.0.39 six-row shape
+     * and is used by the database migration. Normal mode also prevents a
+     * malformed future save from persisting numeric-only identifiers.
+     */
+    private static function repair_invalid_field_keys( $raw_fields, &$changed, $strict = false ) {
+        $changed = false;
+        if ( ! is_array( $raw_fields ) ) {
+            return $raw_fields;
+        }
+
+        $fields = array_values( $raw_fields );
+        $numeric = array();
+        $canonical = array();
+        foreach ( $fields as $index => $field ) {
+            if ( ! is_array( $field ) ) {
+                continue;
+            }
+            $key = isset( $field['key'] ) ? sanitize_key( (string) $field['key'] ) : '';
+            if ( self::numeric_field_key( $key ) ) {
+                $numeric[] = array(
+                    'index' => $index,
+                    'key'   => $key,
+                    'role'  => self::core_field_role( $field ),
+                );
+            } elseif ( in_array( $key, array( 'name', 'email', 'phone', 'subject', 'message' ), true ) ) {
+                if ( ! isset( $canonical[ $key ] ) ) {
+                    $canonical[ $key ] = array();
+                }
+                $canonical[ $key ][] = $index;
+            }
+        }
+
+        $known_signature = false;
+        if ( 4 === count( $numeric ) ) {
+            $signature_keys  = wp_list_pluck( $numeric, 'key' );
+            $signature_roles = wp_list_pluck( $numeric, 'role' );
+            $known_signature = array( '0', '0_2', '0_3', '0_4' ) === $signature_keys
+                && array( 'name', 'email', 'subject', 'message' ) === $signature_roles
+                && empty( $canonical['name'] )
+                && empty( $canonical['subject'] )
+                && 1 === count( isset( $canonical['email'] ) ? $canonical['email'] : array() )
+                && 1 === count( isset( $canonical['message'] ) ? $canonical['message'] : array() );
+
+            if ( $known_signature ) {
+                foreach ( array( 'email', 'message' ) as $required_role ) {
+                    $candidate_index = 0;
+                    foreach ( $numeric as $candidate ) {
+                        if ( $required_role === $candidate['role'] ) {
+                            $candidate_index = $candidate['index'];
+                            break;
+                        }
+                    }
+                    $fallback_index = $canonical[ $required_role ][0];
+                    if ( $fallback_index <= $candidate_index || ! self::stock_required_fallback( $fields[ $fallback_index ], $required_role ) ) {
+                        $known_signature = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ( $strict && ! $known_signature ) {
+            return $raw_fields;
+        }
+
+        $remove = array();
+        $claimed_roles = array();
+        foreach ( $numeric as $position => $candidate ) {
+            $index = $candidate['index'];
+            $role  = $candidate['role'];
+            $mapped = false;
+
+            if ( '' !== $role && empty( $claimed_roles[ $role ] ) ) {
+                $conflicts = isset( $canonical[ $role ] ) ? $canonical[ $role ] : array();
+                if ( empty( $conflicts ) ) {
+                    $fields[ $index ]['key'] = $role;
+                    $claimed_roles[ $role ] = true;
+                    $mapped = true;
+                } elseif ( $known_signature && in_array( $role, array( 'email', 'message' ), true ) && 1 === count( $conflicts ) ) {
+                    $fallback_index = $conflicts[0];
+                    if ( $fallback_index > $index && self::stock_required_fallback( $fields[ $fallback_index ], $role ) ) {
+                        $fields[ $index ]['key'] = $role;
+                        $remove[ $fallback_index ] = true;
+                        $claimed_roles[ $role ] = true;
+                        $mapped = true;
+                    }
+                }
+            }
+
+            if ( ! $mapped ) {
+                $fields[ $index ]['key'] = 'field_' . ( $position + 1 );
+            }
+            $changed = true;
+        }
+
+        if ( $remove ) {
+            foreach ( array_keys( $remove ) as $index ) {
+                unset( $fields[ $index ] );
+            }
+        }
+
+        return array_values( $fields );
+    }
+
+    /**
+     * One-time 2.0.40 repair for the exact corrupted saved-field signature.
+     */
+    public static function migrate_corrupted_field_keys_20040() {
+        $saved = get_option( self::OPTION, null );
+        if ( ! is_array( $saved ) || ! isset( $saved['fields'] ) || ! is_array( $saved['fields'] ) ) {
+            return true;
+        }
+
+        $changed = false;
+        $fields = self::repair_invalid_field_keys( $saved['fields'], $changed, true );
+        if ( ! $changed ) {
+            return true;
+        }
+
+        $saved['fields'] = $fields;
+        if ( ! update_option( self::OPTION, $saved, false ) ) {
+            $persisted = get_option( self::OPTION, array() );
+            if ( ! is_array( $persisted ) || ! isset( $persisted['fields'] ) || $fields !== $persisted['fields'] ) {
+                return false;
+            }
+        }
+
+        self::purge_page_cache();
+        return true;
+    }
+
+    private static function collect_shortcode_option_tokens( $value, &$tokens, $path = array(), $depth = 0 ) {
+        if ( $depth >= 12 || count( $tokens ) >= 20 || ! is_array( $value ) ) {
+            return;
+        }
+        foreach ( $value as $key => $child ) {
+            if ( count( $tokens ) >= 20 ) {
+                break;
+            }
+            $segment = is_scalar( $key ) ? trim( (string) $key ) : '';
+            $child_path = $path;
+            if ( '' !== $segment ) {
+                $child_path[] = $segment;
+            }
+            if ( is_array( $child ) ) {
+                self::collect_shortcode_option_tokens( $child, $tokens, $child_path, $depth + 1 );
+                continue;
+            }
+            if ( ! is_scalar( $child ) || false === strpos( (string) $child, '[hmdia_contact_form' ) ) {
+                continue;
+            }
+            if ( '' !== $segment && strlen( $segment ) <= 120 ) {
+                $tokens[] = $segment;
+            }
+            $path_token = implode( '::', $child_path );
+            if ( '' !== $path_token && strlen( $path_token ) <= 240 ) {
+                $tokens[] = $path_token;
+            }
+        }
+    }
+
+    /**
+     * Find published URLs that render the shortcode directly or through a
+     * dynamic page-builder reference to an option containing the shortcode.
+     */
+    private static function contact_page_cache_urls() {
+        global $wpdb;
+
+        $tokens = array( '[hmdia_contact_form' );
+        if ( isset( $wpdb->options ) ) {
+            $option_rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+                $wpdb->prepare(
+                    "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_value LIKE %s LIMIT 50",
+                    '%' . $wpdb->esc_like( '[hmdia_contact_form' ) . '%'
+                ),
+                ARRAY_A
+            );
+            foreach ( is_array( $option_rows ) ? $option_rows : array() as $option_row ) {
+                $value = isset( $option_row['option_value'] ) ? maybe_unserialize( $option_row['option_value'] ) : null;
+                $option_name = isset( $option_row['option_name'] ) ? trim( (string) $option_row['option_name'] ) : '';
+                if ( is_array( $value ) ) {
+                    self::collect_shortcode_option_tokens( $value, $tokens, '' !== $option_name ? array( $option_name ) : array() );
+                } elseif ( is_scalar( $value ) && false !== strpos( (string) $value, '[hmdia_contact_form' ) && '' !== $option_name && strlen( $option_name ) <= 120 ) {
+                    $tokens[] = $option_name;
+                }
+            }
+        }
+        $tokens = array_slice( array_values( array_unique( array_filter( $tokens ) ) ), 0, 21 );
+
+        $conditions = array();
+        $parameters = array();
+        foreach ( $tokens as $token ) {
+            $like = '%' . $wpdb->esc_like( $token ) . '%';
+            $conditions[] = 'LIKE %s';
+            $parameters[] = $like;
+        }
+        if ( ! $conditions ) {
+            return array();
+        }
+
+        $content_conditions = implode( ' OR ', array_map( static function ( $condition ) {
+            return 'post_content ' . $condition;
+        }, $conditions ) );
+        $meta_conditions = implode( ' OR ', array_map( static function ( $condition ) {
+            return 'pm.meta_value ' . $condition;
+        }, $conditions ) );
+        // Table identifiers come from wpdb; condition fragments are fixed LIKE
+        // placeholders, and all search values are bound by prepare() below.
+        $content_query = "SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND (" . $content_conditions . ') LIMIT 100';
+        $meta_query = "SELECT DISTINCT p.ID FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_status = 'publish' AND (" . $meta_conditions . ') LIMIT 100';
+        $content_ids = $wpdb->get_col( $wpdb->prepare( $content_query, $parameters ) ); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Internal LIKE %s fragments only; every search value is bound by wpdb::prepare and table names come from wpdb.
+        $meta_ids = $wpdb->get_col( $wpdb->prepare( $meta_query, $parameters ) ); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Internal LIKE %s fragments only; every search value is bound by wpdb::prepare and table names come from wpdb.
+        $post_ids = array_slice( array_values( array_unique( array_merge( is_array( $content_ids ) ? $content_ids : array(), is_array( $meta_ids ) ? $meta_ids : array() ) ) ), 0, 100 );
+        $urls = array();
+        foreach ( is_array( $post_ids ) ? $post_ids : array() as $post_id ) {
+            $post_type = get_post_type( $post_id );
+            $post_type_object = $post_type ? get_post_type_object( $post_type ) : null;
+            if ( ! $post_type_object || ( empty( $post_type_object->public ) && empty( $post_type_object->publicly_queryable ) ) ) {
+                continue;
+            }
+            $url = get_permalink( $post_id );
+            if ( $url ) {
+                $urls[] = esc_url_raw( $url );
+            }
+        }
+
+        /**
+         * Filter the exact URLs invalidated after Contact Form settings change.
+         */
+        $urls = apply_filters( 'hmdia_contact_form_cache_urls', array_values( array_unique( array_filter( $urls ) ) ) );
+        return is_array( $urls ) ? array_values( array_unique( array_filter( array_map( 'esc_url_raw', $urls ) ) ) ) : array();
+    }
+
+    /**
+     * Purge only affected Super Page Cache/Cloudflare URLs. Passing an empty
+     * URL list would flush the whole site, so an empty discovery is a no-op.
+     */
+    private static function purge_page_cache() {
+        static $scheduled = false;
+        if ( ! did_action( 'wp_loaded' ) ) {
+            if ( ! $scheduled ) {
+                $scheduled = true;
+                add_action( 'wp_loaded', array( __CLASS__, 'purge_page_cache_after_load' ), 99 );
+            }
+            return;
+        }
+        if ( ! has_action( 'swcfpc_purge_cache' ) ) {
+            return;
+        }
+        try {
+            $urls = self::contact_page_cache_urls();
+            if ( ! $urls ) {
+                return;
+            }
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Super Page Cache integration hook; its owning plugin defines this exact name.
+            do_action( 'swcfpc_purge_cache', $urls );
+        } catch ( Throwable $exception ) {
+            // A third-party cache failure must never make Contact settings fail.
+        }
+    }
+
+    public static function purge_page_cache_after_load() {
+        self::purge_page_cache();
+    }
+
+    public static function settings() {
+        $saved = get_option( self::OPTION, array() );
+        $saved = is_array( $saved ) ? $saved : array();
+        $defaults = self::defaults();
+        // Preserve the visual meaning of 2.0.31 settings without rewriting the
+        // option: labels inherited Text color and a future button border should
+        // inherit the saved Button background until the administrator chooses it.
+        if ( ! array_key_exists( 'label_color', $saved ) && isset( $saved['text'] ) && sanitize_hex_color( $saved['text'] ) ) {
+            $defaults['label_color'] = sanitize_hex_color( $saved['text'] );
+        }
+        if ( ! array_key_exists( 'button_border', $saved ) && isset( $saved['button_background'] ) && sanitize_hex_color( $saved['button_background'] ) ) {
+            $defaults['button_border'] = sanitize_hex_color( $saved['button_background'] );
+        }
+        $settings = wp_parse_args( $saved, $defaults );
+        $settings['fields'] = self::sanitize_fields( isset( $settings['fields'] ) ? $settings['fields'] : array() );
+        return $settings;
+    }
+
+    public static function available() {
+        return class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::available( 'contact-form' );
+    }
+
+    public static function active() {
+        $settings = self::settings();
+        return self::available() && ! empty( $settings['enabled'] );
+    }
+
+    private static function field_types() {
+        return array(
+            'text'     => __( 'Text', 'hmdia-login-registration' ),
+            'email'    => __( 'Email', 'hmdia-login-registration' ),
+            'tel'      => __( 'Phone', 'hmdia-login-registration' ),
+            'url'      => __( 'URL', 'hmdia-login-registration' ),
+            'textarea' => __( 'Textarea', 'hmdia-login-registration' ),
+            'select'   => __( 'Select', 'hmdia-login-registration' ),
+            'checkbox' => __( 'Checkbox', 'hmdia-login-registration' ),
+            'number'   => __( 'Number', 'hmdia-login-registration' ),
+            'date'     => __( 'Date', 'hmdia-login-registration' ),
+        );
+    }
+
+    private static function sanitize_fields( $raw_fields ) {
+        $repaired = false;
+        $raw_fields = self::repair_invalid_field_keys( is_array( $raw_fields ) ? $raw_fields : array(), $repaired );
+        $types = self::field_types();
+        $fields = array();
+        $used = array();
+        $layouts = array();
+        foreach ( array_slice( is_array( $raw_fields ) ? $raw_fields : array(), 0, 30 ) as $index => $raw ) {
+            if ( ! is_array( $raw ) ) {
+                continue;
+            }
+            $key = isset( $raw['key'] ) ? sanitize_key( (string) $raw['key'] ) : '';
+            if ( '' === $key ) {
+                $key = 'field_' . ( $index + 1 );
+            }
+            $base_key = substr( $key, 0, 50 );
+            $key = $base_key;
+            $suffix = 2;
+            while ( isset( $used[ $key ] ) ) {
+                $key = substr( $base_key, 0, 45 ) . '_' . $suffix++;
+            }
+            $used[ $key ] = true;
+
+            $type = isset( $raw['type'] ) ? sanitize_key( (string) $raw['type'] ) : 'text';
+            if ( ! isset( $types[ $type ] ) ) {
+                $type = 'text';
+            }
+            if ( 'email' === $key ) {
+                $type = 'email';
+            } elseif ( 'message' === $key ) {
+                $type = 'textarea';
+            }
+            $options = array();
+            $raw_options = isset( $raw['options'] ) ? $raw['options'] : array();
+            if ( is_string( $raw_options ) ) {
+                $raw_options = preg_split( '/\r\n|\r|\n/', $raw_options );
+            }
+            foreach ( array_slice( is_array( $raw_options ) ? $raw_options : array(), 0, 40 ) as $option ) {
+                if ( is_scalar( $option ) ) {
+                    $option = trim( sanitize_text_field( (string) $option ) );
+                    if ( '' !== $option ) {
+                        $options[] = substr( $option, 0, 120 );
+                    }
+                }
+            }
+            $label = isset( $raw['label'] ) ? trim( sanitize_text_field( (string) $raw['label'] ) ) : '';
+            if ( '' === $label ) {
+                $label = ucwords( str_replace( '_', ' ', $key ) );
+            }
+            $layout = isset( $raw['layout'] ) ? substr( sanitize_key( (string) $raw['layout'] ), 0, 48 ) : '';
+            $column = isset( $raw['column'] ) ? absint( $raw['column'] ) : 0;
+            if ( '' !== $layout && in_array( $column, array( 1, 2 ), true ) ) {
+                if ( ! isset( $layouts[ $layout ] ) && count( $layouts ) < 20 ) {
+                    $layouts[ $layout ] = array();
+                }
+                if ( ! isset( $layouts[ $layout ] ) || isset( $layouts[ $layout ][ $column ] ) ) {
+                    $layout = '';
+                    $column = 0;
+                } else {
+                    $layouts[ $layout ][ $column ] = true;
+                }
+            } else {
+                $layout = '';
+                $column = 0;
+            }
+            $fields[] = array(
+                'key'         => $key,
+                'type'        => $type,
+                'label'       => substr( $label, 0, 80 ),
+                'placeholder' => isset( $raw['placeholder'] ) ? substr( sanitize_text_field( (string) $raw['placeholder'] ), 0, 140 ) : '',
+                'required'    => ! empty( $raw['required'] ) ? 1 : 0,
+                'options'     => array_values( array_unique( $options ) ),
+                'layout'      => $layout,
+                'column'      => $column,
+            );
+        }
+
+        $present = wp_list_pluck( $fields, 'key' );
+        foreach ( self::default_fields() as $required_field ) {
+            if ( in_array( $required_field['key'], array( 'email', 'message' ), true ) && ! in_array( $required_field['key'], $present, true ) ) {
+                $fields[] = $required_field;
+            }
+        }
+        return $fields ? $fields : self::default_fields();
+    }
+
+    public static function sanitize_settings( $raw ) {
+        $defaults = self::defaults();
+        $raw = is_array( $raw ) ? $raw : array();
+        $out = $defaults;
+        foreach ( array( 'enabled', 'store_submissions', 'email_admin_active', 'email_user_active' ) as $key ) {
+            $out[ $key ] = ! empty( $raw[ $key ] ) ? 1 : 0;
+        }
+        foreach ( array( 'title', 'subtitle', 'button', 'success_message' ) as $key ) {
+            $out[ $key ] = isset( $raw[ $key ] ) ? substr( sanitize_text_field( (string) $raw[ $key ] ), 0, 240 ) : $defaults[ $key ];
+        }
+        $recipient = isset( $raw['recipient_email'] ) ? sanitize_email( (string) $raw['recipient_email'] ) : '';
+        $out['recipient_email'] = is_email( $recipient ) ? $recipient : sanitize_email( get_option( 'admin_email' ) );
+        $retention = isset( $raw['retention_days'] ) ? absint( $raw['retention_days'] ) : $defaults['retention_days'];
+        $out['retention_days'] = in_array( $retention, array( 0, 30, 90, 180, 365 ), true ) ? $retention : $defaults['retention_days'];
+
+        $width_unit = isset( $raw['max_width_unit'] ) && '%' === $raw['max_width_unit'] ? '%' : 'px';
+        $width_value = isset( $raw['max_width'] ) ? absint( $raw['max_width'] ) : $defaults['max_width'];
+        $out['max_width_unit'] = $width_unit;
+        $out['max_width'] = '%' === $width_unit ? min( 100, max( 20, $width_value ) ) : min( 1200, max( 320, $width_value ) );
+
+        $numeric_bounds = array(
+            'border_width'        => array( 0, 10 ),
+            'radius'              => array( 0, 50 ),
+            'label_font_size'     => array( 8, 32 ),
+            'label_font_weight'   => array( 100, 900 ),
+            'field_font_size'     => array( 8, 32 ),
+            'field_font_weight'   => array( 100, 900 ),
+            'field_border_width'  => array( 0, 10 ),
+            'field_radius'        => array( 0, 50 ),
+            'button_font_size'    => array( 8, 32 ),
+            'button_font_weight'  => array( 100, 900 ),
+            'button_border_width' => array( 0, 10 ),
+            'button_radius'       => array( 0, 50 ),
+        );
+        foreach ( array( 'padding', 'label_margin', 'field_padding', 'button_padding' ) as $spacing_prefix ) {
+            foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+                $numeric_bounds[ $spacing_prefix . '_' . $side ] = array( 0, 80 );
+            }
+        }
+        foreach ( $numeric_bounds as $key => $bounds ) {
+            $value = isset( $raw[ $key ] ) ? absint( $raw[ $key ] ) : $defaults[ $key ];
+            $out[ $key ] = min( $bounds[1], max( $bounds[0], $value ) );
+        }
+        $field_border_style = isset( $raw['field_border_style'] ) ? sanitize_key( (string) $raw['field_border_style'] ) : $defaults['field_border_style'];
+        $out['field_border_style'] = in_array( $field_border_style, array( 'solid', 'dashed', 'dotted', 'double', 'none' ), true ) ? $field_border_style : $defaults['field_border_style'];
+        foreach ( array( 'background', 'text', 'muted', 'border', 'label_color', 'required_mark_color', 'field_background', 'field_text', 'field_border', 'button_background', 'button_text', 'button_border' ) as $key ) {
+            $out[ $key ] = isset( $raw[ $key ] ) && sanitize_hex_color( $raw[ $key ] ) ? sanitize_hex_color( $raw[ $key ] ) : $defaults[ $key ];
+        }
+        foreach ( array( 'email_admin_subject', 'email_user_subject' ) as $key ) {
+            $out[ $key ] = isset( $raw[ $key ] ) ? substr( sanitize_text_field( (string) $raw[ $key ] ), 0, 240 ) : $defaults[ $key ];
+        }
+        foreach ( array( 'email_admin_body', 'email_user_body' ) as $key ) {
+            $out[ $key ] = isset( $raw[ $key ] ) ? wp_kses_post( (string) $raw[ $key ] ) : $defaults[ $key ];
+        }
+        $out['fields'] = self::sanitize_fields( isset( $raw['fields'] ) ? $raw['fields'] : array() );
+        return $out;
+    }
+
+    public static function save_settings( $core_settings, $core_input, $active_tab ) {
+        if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value(), 'sav_save_settings' ) ) {
+            return;
+        }
+
+        if ( empty( $_POST['hmdia_contact'] ) || ! is_array( $_POST['hmdia_contact'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            return;
+        }
+        $raw = wp_unslash( $_POST['hmdia_contact'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- save_settings() calls sanitize_settings() before update_option; it runs through Core manage_options/nonce-verified saving.
+        $current = self::settings();
+        if ( ! array_key_exists( 'recipient_email', $raw ) ) {
+            $raw['recipient_email'] = $current['recipient_email'];
+        }
+        // The Contact email source is intentionally absent while the form is inactive.
+        // Preserve its saved templates instead of treating missing inputs as a reset.
+        foreach ( array( 'admin', 'user' ) as $recipient ) {
+            if ( ! array_key_exists( 'email_' . $recipient . '_subject', $raw ) && ! array_key_exists( 'email_' . $recipient . '_body', $raw ) ) {
+                foreach ( array( 'active', 'subject', 'body' ) as $part ) {
+                    $key = 'email_' . $recipient . '_' . $part;
+                    $raw[ $key ] = $current[ $key ];
+                }
+            }
+        }
+        $settings = self::sanitize_settings( $raw );
+        if ( update_option( self::OPTION, $settings, false ) ) {
+            self::purge_page_cache();
+        }
+        if ( ! empty( $settings['enabled'] ) && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
+            HMDIA_Registration_Form_Submissions::ensure_table();
+        }
+    }
+
+    public static function reset_settings( $section ) {
+        if ( in_array( $section, array( 'forms', 'emails', 'all' ), true ) ) {
+            $current = self::settings();
+            $defaults = self::defaults();
+            if ( 'forms' === $section ) {
+                foreach ( array( 'email_admin_active', 'email_admin_subject', 'email_admin_body', 'email_user_active', 'email_user_subject', 'email_user_body' ) as $email_key ) {
+                    $defaults[ $email_key ] = $current[ $email_key ];
+                }
+            } elseif ( 'emails' === $section ) {
+                foreach ( array_diff( array_keys( $current ), array( 'email_admin_active', 'email_admin_subject', 'email_admin_body', 'email_user_active', 'email_user_subject', 'email_user_body' ) ) as $form_key ) {
+                    $defaults[ $form_key ] = $current[ $form_key ];
+                }
+            }
+            if ( update_option( self::OPTION, $defaults, false ) ) {
+                self::purge_page_cache();
+            }
+        }
+    }
+
+    public function register_shortcode() {
+        HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_contact_form', array( $this, 'shortcode' ) );
+    }
+
+    /**
+     * Preserve the pre-template Contact appearance when the template service is
+     * unavailable during a mixed-version update.
+     */
+    private static function legacy_form_style( $settings ) {
+        $width_unit = isset( $settings['max_width_unit'] ) && '%' === $settings['max_width_unit'] ? '%' : 'px';
+        $variables = array(
+            '--ui-contact-width'                 => absint( $settings['max_width'] ) . $width_unit,
+            '--ui-contact-bg'                    => $settings['background'],
+            '--ui-contact-text'                  => $settings['text'],
+            '--ui-contact-muted'                 => $settings['muted'],
+            '--ui-contact-border-width'          => absint( $settings['border_width'] ) . 'px',
+            '--ui-contact-border'                => $settings['border'],
+            '--ui-contact-radius'                => absint( $settings['radius'] ) . 'px',
+            '--ui-contact-padding-top'           => absint( $settings['padding_top'] ) . 'px',
+            '--ui-contact-padding-right'         => absint( $settings['padding_right'] ) . 'px',
+            '--ui-contact-padding-bottom'        => absint( $settings['padding_bottom'] ) . 'px',
+            '--ui-contact-padding-left'          => absint( $settings['padding_left'] ) . 'px',
+            '--ui-contact-label-size'            => absint( $settings['label_font_size'] ) . 'px',
+            '--ui-contact-label-weight'          => absint( $settings['label_font_weight'] ),
+            '--ui-contact-label-color'           => $settings['label_color'],
+            '--ui-contact-required-color'        => $settings['required_mark_color'],
+            '--ui-contact-label-margin-top'      => absint( $settings['label_margin_top'] ) . 'px',
+            '--ui-contact-label-margin-right'    => absint( $settings['label_margin_right'] ) . 'px',
+            '--ui-contact-label-margin-bottom'   => absint( $settings['label_margin_bottom'] ) . 'px',
+            '--ui-contact-label-margin-left'     => absint( $settings['label_margin_left'] ) . 'px',
+            '--ui-contact-field-bg'              => $settings['field_background'],
+            '--ui-contact-field-text'            => $settings['field_text'],
+            '--ui-contact-field-size'            => absint( $settings['field_font_size'] ) . 'px',
+            '--ui-contact-field-weight'          => absint( $settings['field_font_weight'] ),
+            '--ui-contact-field-padding-top'     => absint( $settings['field_padding_top'] ) . 'px',
+            '--ui-contact-field-padding-right'   => absint( $settings['field_padding_right'] ) . 'px',
+            '--ui-contact-field-padding-bottom'  => absint( $settings['field_padding_bottom'] ) . 'px',
+            '--ui-contact-field-padding-left'    => absint( $settings['field_padding_left'] ) . 'px',
+            '--ui-contact-field-border-width'    => absint( $settings['field_border_width'] ) . 'px',
+            '--ui-contact-field-border-style'    => $settings['field_border_style'],
+            '--ui-contact-field-border'          => $settings['field_border'],
+            '--ui-contact-field-radius'          => absint( $settings['field_radius'] ) . 'px',
+            '--ui-contact-button-bg'             => $settings['button_background'],
+            '--ui-contact-button-text'           => $settings['button_text'],
+            '--ui-contact-button-size'           => absint( $settings['button_font_size'] ) . 'px',
+            '--ui-contact-button-weight'         => absint( $settings['button_font_weight'] ),
+            '--ui-contact-button-padding-top'    => absint( $settings['button_padding_top'] ) . 'px',
+            '--ui-contact-button-padding-right'  => absint( $settings['button_padding_right'] ) . 'px',
+            '--ui-contact-button-padding-bottom' => absint( $settings['button_padding_bottom'] ) . 'px',
+            '--ui-contact-button-padding-left'   => absint( $settings['button_padding_left'] ) . 'px',
+            '--ui-contact-button-border-width'   => absint( $settings['button_border_width'] ) . 'px',
+            '--ui-contact-button-border'         => $settings['button_border'],
+            '--ui-contact-button-radius'         => absint( $settings['button_radius'] ) . 'px',
+        );
+        $style = '';
+        foreach ( $variables as $name => $value ) {
+            $style .= $name . ':' . $value . ';';
+        }
+        return $style;
+    }
+
+    /** Resolve the assigned reusable design and expose Contact-scoped CSS vars. */
+    private static function form_style( $settings ) {
+        if ( ! class_exists( 'HMDIA_Registration_Form_Design_Templates' ) ) {
+            return self::legacy_form_style( $settings );
+        }
+
+        $design = HMDIA_Registration_Form_Design_Templates::resolve( 'contact' );
+        if ( ! is_array( $design ) ) {
+            return self::legacy_form_style( $settings );
+        }
+        $design = HMDIA_Registration_Form_Design_Templates::sanitize_values( $design );
+        $width_unit = '%' === $design['width_unit'] ? '%' : 'px';
+        $shadow = ! empty( $design['main_shadow'] ) ? '0 18px 50px rgba(15,23,42,.10)' : 'none';
+
+        $variables = array(
+            '--ui-primary'                       => $design['accent'],
+            '--ui-shadow'                        => $shadow,
+            '--ui-contact-width'                 => absint( $design['width'] ) . $width_unit,
+            '--ui-contact-accent'                => $design['accent'],
+            '--ui-contact-bg'                    => $design['main_background'],
+            '--ui-contact-text'                  => $design['main_text'],
+            '--ui-contact-muted'                 => $design['main_muted'],
+            '--ui-contact-border-width'          => absint( $design['main_border_width'] ) . 'px',
+            '--ui-contact-border-style'          => $design['main_border_style'],
+            '--ui-contact-border'                => $design['main_border_color'],
+            '--ui-contact-radius'                => absint( $design['main_radius_top_left'] ) . 'px',
+            '--ui-contact-radius-top-left'       => absint( $design['main_radius_top_left'] ) . 'px',
+            '--ui-contact-radius-top-right'      => absint( $design['main_radius_top_right'] ) . 'px',
+            '--ui-contact-radius-bottom-right'   => absint( $design['main_radius_bottom_right'] ) . 'px',
+            '--ui-contact-radius-bottom-left'    => absint( $design['main_radius_bottom_left'] ) . 'px',
+            '--ui-contact-padding-top'           => absint( $design['main_padding_top'] ) . 'px',
+            '--ui-contact-padding-right'         => absint( $design['main_padding_right'] ) . 'px',
+            '--ui-contact-padding-bottom'        => absint( $design['main_padding_bottom'] ) . 'px',
+            '--ui-contact-padding-left'          => absint( $design['main_padding_left'] ) . 'px',
+            '--ui-contact-title-size'            => absint( $design['title_font_size'] ) . 'px',
+            '--ui-contact-title-weight'          => absint( $design['title_font_weight'] ),
+            '--ui-contact-title-color'           => $design['title_color'],
+            '--ui-contact-subtitle-size'         => absint( $design['subtitle_font_size'] ) . 'px',
+            '--ui-contact-subtitle-weight'       => absint( $design['subtitle_font_weight'] ),
+            '--ui-contact-subtitle-color'        => $design['subtitle_color'],
+            '--ui-contact-heading-align'         => $design['heading_align'],
+            '--ui-contact-label-size'            => absint( $design['label_font_size'] ) . 'px',
+            '--ui-contact-label-weight'          => absint( $design['label_font_weight'] ),
+            '--ui-contact-label-color'           => $design['label_color'],
+            '--ui-contact-required-color'        => $design['required_color'],
+            '--ui-contact-label-margin-top'      => absint( $design['label_margin_top'] ) . 'px',
+            '--ui-contact-label-margin-right'    => absint( $design['label_margin_right'] ) . 'px',
+            '--ui-contact-label-margin-bottom'   => absint( $design['label_margin_bottom'] ) . 'px',
+            '--ui-contact-label-margin-left'     => absint( $design['label_margin_left'] ) . 'px',
+            '--ui-contact-field-bg'              => $design['field_background'],
+            '--ui-contact-field-text'            => $design['field_text'],
+            '--ui-contact-field-size'            => absint( $design['field_font_size'] ) . 'px',
+            '--ui-contact-field-weight'          => absint( $design['field_font_weight'] ),
+            '--ui-contact-field-padding-top'     => absint( $design['field_padding_top'] ) . 'px',
+            '--ui-contact-field-padding-right'   => absint( $design['field_padding_right'] ) . 'px',
+            '--ui-contact-field-padding-bottom'  => absint( $design['field_padding_bottom'] ) . 'px',
+            '--ui-contact-field-padding-left'    => absint( $design['field_padding_left'] ) . 'px',
+            '--ui-contact-field-margin-top'      => absint( $design['field_margin_top'] ) . 'px',
+            '--ui-contact-field-margin-right'    => absint( $design['field_margin_right'] ) . 'px',
+            '--ui-contact-field-margin-bottom'   => absint( $design['field_margin_bottom'] ) . 'px',
+            '--ui-contact-field-margin-left'     => absint( $design['field_margin_left'] ) . 'px',
+            '--ui-contact-field-border-width'    => absint( $design['field_border_width_top'] ) . 'px',
+            '--ui-contact-field-border-top'      => absint( $design['field_border_width_top'] ) . 'px',
+            '--ui-contact-field-border-right'    => absint( $design['field_border_width_right'] ) . 'px',
+            '--ui-contact-field-border-bottom'   => absint( $design['field_border_width_bottom'] ) . 'px',
+            '--ui-contact-field-border-left'     => absint( $design['field_border_width_left'] ) . 'px',
+            '--ui-contact-field-border-style'    => $design['field_border_style'],
+            '--ui-contact-field-border'          => $design['field_border_color'],
+            '--ui-contact-field-radius'          => absint( $design['field_radius_top_left'] ) . 'px',
+            '--ui-contact-field-radius-top-left' => absint( $design['field_radius_top_left'] ) . 'px',
+            '--ui-contact-field-radius-top-right'=> absint( $design['field_radius_top_right'] ) . 'px',
+            '--ui-contact-field-radius-bottom-right' => absint( $design['field_radius_bottom_right'] ) . 'px',
+            '--ui-contact-field-radius-bottom-left'  => absint( $design['field_radius_bottom_left'] ) . 'px',
+            '--ui-contact-choice-text-size'      => absint( $design['choice_text_font_size'] ) . 'px',
+            '--ui-contact-choice-text-color'     => $design['choice_text_color'],
+            '--ui-contact-choice-link-color'     => $design['choice_link_color'],
+            '--ui-contact-choice-box-size'       => absint( $design['choice_box_size'] ) . 'px',
+            '--ui-contact-choice-box-bg'         => $design['choice_box_background'],
+            '--ui-contact-choice-box-border-width'=> absint( $design['choice_box_border_width'] ) . 'px',
+            '--ui-contact-choice-box-border'     => $design['choice_box_border_color'],
+            '--ui-contact-choice-box-radius'     => absint( $design['choice_box_radius'] ) . 'px',
+            '--ui-contact-choice-box-checked'    => $design['choice_checked_background'],
+            '--ui-contact-choice-check'          => $design['choice_check_color'],
+            '--ui-contact-choice-margin-top'     => absint( $design['choice_margin_top'] ) . 'px',
+            '--ui-contact-choice-margin-right'   => absint( $design['choice_margin_right'] ) . 'px',
+            '--ui-contact-choice-margin-bottom'  => absint( $design['choice_margin_bottom'] ) . 'px',
+            '--ui-contact-choice-margin-left'    => absint( $design['choice_margin_left'] ) . 'px',
+            '--ui-contact-button-bg'             => $design['button_background'],
+            '--ui-contact-button-hover-bg'       => $design['button_hover_background'],
+            '--ui-contact-button-text'           => $design['button_text'],
+            '--ui-contact-button-hover-text'     => $design['button_hover_text'],
+            '--ui-contact-button-size'           => absint( $design['button_font_size'] ) . 'px',
+            '--ui-contact-button-weight'         => absint( $design['button_font_weight'] ),
+            '--ui-contact-button-padding-top'    => absint( $design['button_padding_top'] ) . 'px',
+            '--ui-contact-button-padding-right'  => absint( $design['button_padding_right'] ) . 'px',
+            '--ui-contact-button-padding-bottom' => absint( $design['button_padding_bottom'] ) . 'px',
+            '--ui-contact-button-padding-left'   => absint( $design['button_padding_left'] ) . 'px',
+            '--ui-contact-button-border-width'   => absint( $design['button_border_width'] ) . 'px',
+            '--ui-contact-button-border-style'   => $design['button_border_style'],
+            '--ui-contact-button-border'         => $design['button_border_color'],
+            '--ui-contact-button-radius'         => absint( $design['button_radius_top_left'] ) . 'px',
+            '--ui-contact-button-radius-top-left'=> absint( $design['button_radius_top_left'] ) . 'px',
+            '--ui-contact-button-radius-top-right'=> absint( $design['button_radius_top_right'] ) . 'px',
+            '--ui-contact-button-radius-bottom-right'=> absint( $design['button_radius_bottom_right'] ) . 'px',
+            '--ui-contact-button-radius-bottom-left'=> absint( $design['button_radius_bottom_left'] ) . 'px',
+            '--ui-contact-button-margin-top'     => absint( $design['button_margin_top'] ) . 'px',
+            '--ui-contact-button-margin-right'   => absint( $design['button_margin_right'] ) . 'px',
+            '--ui-contact-button-margin-bottom'  => absint( $design['button_margin_bottom'] ) . 'px',
+            '--ui-contact-button-margin-left'    => absint( $design['button_margin_left'] ) . 'px',
+            '--ui-contact-link-text-size'        => absint( $design['link_text_font_size'] ) . 'px',
+            '--ui-contact-link-text-weight'      => absint( $design['link_text_font_weight'] ),
+            '--ui-contact-link-text-color'       => $design['link_text_color'],
+            '--ui-contact-link-anchor-size'      => absint( $design['link_anchor_font_size'] ) . 'px',
+            '--ui-contact-link-anchor-weight'    => absint( $design['link_anchor_font_weight'] ),
+            '--ui-contact-link-anchor-color'     => $design['link_anchor_color'],
+            '--ui-contact-message-size'          => absint( $design['message_font_size'] ) . 'px',
+            '--ui-contact-message-weight'        => absint( $design['message_font_weight'] ),
+            '--ui-contact-message-radius'        => absint( $design['message_radius'] ) . 'px',
+            '--ui-contact-success-bg'            => $design['success_background'],
+            '--ui-contact-success-text'          => $design['success_text'],
+            '--ui-contact-success-border'        => $design['success_border'],
+            '--ui-contact-error-bg'              => $design['error_background'],
+            '--ui-contact-error-text'            => $design['error_text'],
+            '--ui-contact-error-border'          => $design['error_border'],
+        );
+
+        $style = '';
+        foreach ( $variables as $name => $value ) {
+            $style .= $name . ':' . $value . ';';
+        }
+        return $style;
+    }
+
+    private static function render_field( $field, $preview = false ) {
+        $key = sanitize_key( $field['key'] );
+        $type = sanitize_key( $field['type'] );
+        $required = ! empty( $field['required'] );
+        $name = $preview ? '' : 'contact_fields[' . $key . ']';
+        ?>
+        <label class="ui-contact-field ui-contact-field-<?php echo esc_attr( $type ); ?>" data-contact-preview-field="<?php echo esc_attr( $key ); ?>">
+            <span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i aria-hidden="true">*</i><?php endif; ?></span>
+            <?php if ( 'textarea' === $type ) : ?>
+                <textarea name="<?php echo esc_attr( $name ); ?>" rows="5" placeholder="<?php echo esc_attr( $field['placeholder'] ); ?>"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>></textarea>
+            <?php elseif ( 'select' === $type ) : ?>
+                <?php $select_placeholder = $field['placeholder'] ? $field['placeholder'] : __( 'Select an option', 'hmdia-login-registration' ); ?>
+                <?php $select_id = wp_unique_id( 'hmdia-contact-select-' ); ?>
+                <div class="ui-enhanced-select ui-contact-enhanced-select<?php echo $preview ? ' is-ready' : ''; ?>" data-ui-enhanced-select data-multiple="0">
+                    <select class="ui-enhanced-select-native" name="<?php echo esc_attr( $name ); ?>"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?> tabindex="-1" aria-hidden="true" data-ui-enhanced-native>
+                        <option value=""></option>
+                        <?php foreach ( $field['options'] as $option ) : ?><option value="<?php echo esc_attr( $option ); ?>"><?php echo esc_html( $option ); ?></option><?php endforeach; ?>
+                    </select>
+                    <button type="button" class="ui-enhanced-select-trigger" data-ui-enhanced-trigger aria-haspopup="listbox" aria-expanded="false" aria-controls="<?php echo esc_attr( $select_id ); ?>"<?php disabled( $preview ); ?>>
+                        <span class="ui-enhanced-select-value is-placeholder" data-ui-enhanced-value><?php echo esc_html( $select_placeholder ); ?></span>
+                        <span class="ui-enhanced-select-chevron" aria-hidden="true"></span>
+                    </button>
+                    <div class="ui-enhanced-select-menu" data-ui-enhanced-menu hidden>
+                        <div class="ui-enhanced-select-options" id="<?php echo esc_attr( $select_id ); ?>" role="listbox" data-ui-enhanced-options>
+                            <?php foreach ( $field['options'] as $option ) : ?>
+                                <button type="button" class="ui-enhanced-select-option" role="option" aria-selected="false" data-ui-enhanced-option data-value="<?php echo esc_attr( $option ); ?>" data-label="<?php echo esc_attr( $option ); ?>" data-search="<?php echo esc_attr( strtolower( wp_strip_all_tags( $option ) ) ); ?>"<?php disabled( $preview ); ?>><span class="ui-enhanced-select-option-label"><?php echo esc_html( $option ); ?></span></button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php elseif ( 'checkbox' === $type ) : ?>
+                <span class="ui-contact-checkbox"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>><i aria-hidden="true"></i><b><?php echo esc_html( $field['placeholder'] ? $field['placeholder'] : $field['label'] ); ?></b></span>
+            <?php else : ?>
+                <input type="<?php echo esc_attr( in_array( $type, array( 'email', 'tel', 'url', 'number', 'date' ), true ) ? $type : 'text' ); ?>" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $field['placeholder'] ); ?>"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>>
+            <?php endif; ?>
+        </label>
+        <?php
+    }
+
+    private static function render_fields( $fields, $preview = false ) {
+        $rendered_layouts = array();
+        foreach ( $fields as $field ) {
+            $layout = isset( $field['layout'] ) ? sanitize_key( (string) $field['layout'] ) : '';
+            if ( '' === $layout ) {
+                self::render_field( $field, $preview );
+                continue;
+            }
+            if ( isset( $rendered_layouts[ $layout ] ) ) {
+                continue;
+            }
+            $rendered_layouts[ $layout ] = true;
+            $columns = array();
+            foreach ( $fields as $candidate ) {
+                if ( $layout !== ( isset( $candidate['layout'] ) ? sanitize_key( (string) $candidate['layout'] ) : '' ) ) {
+                    continue;
+                }
+                $column = isset( $candidate['column'] ) ? absint( $candidate['column'] ) : 0;
+                if ( in_array( $column, array( 1, 2 ), true ) && ! isset( $columns[ $column ] ) ) {
+                    $columns[ $column ] = $candidate;
+                }
+            }
+            if ( empty( $columns ) ) {
+                continue;
+            }
+            ?>
+            <div class="ui-contact-layout-two" data-contact-preview-layout="<?php echo esc_attr( $layout ); ?>">
+                <?php foreach ( array( 1, 2 ) as $column ) : ?>
+                    <div class="ui-contact-layout-column" data-contact-layout-column="<?php echo esc_attr( (string) $column ); ?>"><?php if ( isset( $columns[ $column ] ) ) { self::render_field( $columns[ $column ], $preview ); } ?></div>
+                <?php endforeach; ?>
+            </div>
+            <?php
+        }
+    }
+
+    private function render_form( $preview = false ) {
+        $settings = self::settings();
+        ob_start();
+        ?>
+        <div class="ui-wrap ui-contact" style="<?php echo esc_attr( self::form_style( $settings ) ); ?>" data-ui-root data-ui-contact-root>
+            <div class="ui-card ui-contact-card">
+                <div class="ui-head"><h2 data-contact-preview-title><?php echo esc_html( $settings['title'] ); ?></h2><p data-contact-preview-subtitle><?php echo esc_html( $settings['subtitle'] ); ?></p></div>
+                <?php if ( $preview ) : ?>
+                    <div class="ui-form ui-contact-form" data-ui-contact-preview-form role="form">
+                <?php else : ?>
+                    <form class="ui-form ui-contact-form" data-ui-form="contact" data-ui-contact-form novalidate>
+                <?php endif; ?>
+                    <div class="ui-contact-fields" data-contact-preview-fields>
+                        <?php self::render_fields( $settings['fields'], $preview ); ?>
+                    </div>
+                    <?php if ( ! $preview ) : ?><?php echo wp_kses( $this->frontend->integration_captcha_widget( 'contact' ), HMDIA_Registration_Security::allowed_ui_html() ); ?><?php endif; ?>
+                    <div class="ui-status" role="status" aria-live="polite"></div>
+                    <div class="ui-submit-spacing"><button class="ui-submit" type="submit"<?php disabled( $preview ); ?>><span data-contact-preview-button><?php echo esc_html( $settings['button'] ); ?></span><i class="ui-spinner"></i></button></div>
+                <?php if ( $preview ) : ?>
+                    </div>
+                <?php else : ?>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+
+    public function shortcode() {
+        if ( ! self::active() ) {
+            return current_user_can( 'manage_options' ) ? '<div class="ui-notice ui-notice-info">' . esc_html__( 'The HMDIA Contact Form is inactive. Enable it in HMDIA Login → Forms → Contact form.', 'hmdia-login-registration' ) . '</div>' : '';
+        }
+        $this->frontend->enqueue_external_assets();
+        wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-front' ), HMDIA_REGISTRATION_VERSION );
+        return $this->render_form( false );
+    }
+
+    public static function admin_preview() {
+        $instance = isset( $GLOBALS['hmdia_registration_contact_form_instance'] ) && $GLOBALS['hmdia_registration_contact_form_instance'] instanceof self ? $GLOBALS['hmdia_registration_contact_form_instance'] : null;
+        if ( $instance ) {
+            return $instance->render_form( true );
+        }
+        return '';
+    }
+
+    private static function posted_value( $field, $posted ) {
+        $key = $field['key'];
+        $raw = isset( $posted[ $key ] ) ? $posted[ $key ] : '';
+        if ( is_array( $raw ) ) {
+            $raw = implode( ', ', array_map( 'sanitize_text_field', $raw ) );
+        }
+        $raw = is_scalar( $raw ) ? wp_unslash( (string) $raw ) : '';
+        switch ( $field['type'] ) {
+            case 'email':
+                return sanitize_email( $raw );
+            case 'url':
+                return esc_url_raw( $raw, array( 'http', 'https' ) );
+            case 'textarea':
+                return substr( sanitize_textarea_field( $raw ), 0, 10000 );
+            case 'number':
+                return is_numeric( $raw ) ? (string) (float) $raw : '';
+            case 'date':
+                return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ? $raw : '';
+            case 'checkbox':
+                return '' !== $raw ? __( 'Yes', 'hmdia-login-registration' ) : '';
+            default:
+                return substr( sanitize_text_field( $raw ), 0, 500 );
+        }
+    }
+
+    private static function rate_limit() {
+        return ! is_wp_error( HMDIA_Registration_Request_Limiter::allow( 'contact_submit', HMDIA_Registration_Security::client_ip(), 5, 15 * MINUTE_IN_SECONDS ) );
+    }
+
+    private static function all_fields_html( $values, $fields ) {
+        $labels = array();
+        foreach ( $fields as $field ) {
+            $labels[ $field['key'] ] = $field['label'];
+        }
+        $html = '<table role="presentation" style="width:100%;border-collapse:collapse">';
+        foreach ( $values as $key => $value ) {
+            $html .= '<tr><td style="padding:7px 12px 7px 0;font-weight:600;vertical-align:top">' . esc_html( isset( $labels[ $key ] ) ? $labels[ $key ] : ucwords( str_replace( '_', ' ', $key ) ) ) . '</td><td style="padding:7px 0;white-space:pre-wrap">' . esc_html( $value ) . '</td></tr>';
+        }
+        return $html . '</table>';
+    }
+
+    private static function replace_template_vars( $text, $vars ) {
+        foreach ( $vars as $key => $value ) {
+            $text = str_replace( '{' . $key . '}', (string) $value, (string) $text );
+        }
+        return $text;
+    }
+
+    private static function send_contact_email( $to, $subject, $body, $vars, $reply_to = '' ) {
+        $to = sanitize_email( $to );
+        if ( ! is_email( $to ) ) {
+            return false;
+        }
+        $subject = sanitize_text_field( self::replace_template_vars( $subject, $vars ) );
+        $body = wp_kses_post( self::replace_template_vars( $body, $vars ) );
+        $rendered = HMDIA_Registration_Mailer::render_preview( $subject, $body, $vars );
+        $headers = array( 'Content-Type: text/html; charset=UTF-8' );
+        $from_name = sanitize_text_field( (string) HMDIA_Registration_Settings::get( 'email_from_name' ) );
+        $from_email = sanitize_email( (string) HMDIA_Registration_Settings::get( 'email_from_email' ) );
+        if ( $from_name && is_email( $from_email ) ) {
+            $headers[] = 'From: ' . $from_name . ' <' . $from_email . '>';
+        }
+        $reply_to = sanitize_email( $reply_to );
+        if ( is_email( $reply_to ) ) {
+            $headers[] = 'Reply-To: ' . $reply_to;
+        }
+        return wp_mail( $to, $rendered['subject'], $rendered['html'], $headers );
+    }
+
+    public function submit() {
+        $hmdia_nonce_result = wp_verify_nonce( HMDIA_Registration_Security::nonce_value( 'nonce', true ), 'sav_frontend' );
+        if ( false === $hmdia_nonce_result ) {
+            wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
+        }
+
+        HMDIA_Registration_Security::require_post_shape( array( 'nonce', 'sav_hp_company_website', 'g-recaptcha-response', 'cf-turnstile-response' ), array( 'contact_fields' ) );
+        if ( ! self::available() || ! self::active() ) {
+            wp_send_json_error( array( 'message' => __( 'This contact form is not available.', 'hmdia-login-registration' ) ), 404 );
+        }
+        if ( ! self::rate_limit() ) {
+            wp_send_json_error( array( 'message' => __( 'Too many messages were submitted. Please wait and try again.', 'hmdia-login-registration' ) ), 429 );
+        }
+
+        $captcha = $this->frontend->verify_integration_captcha( 'contact' );
+        if ( is_wp_error( $captcha ) ) {
+            wp_send_json_error( array( 'message' => $captcha->get_error_message() ) );
+        }
+
+        $settings = self::settings();
+        $posted = isset( $_POST['contact_fields'] ) && is_array( $_POST['contact_fields'] ) ? $_POST['contact_fields'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- posted_value() unslashes and sanitizes each field once according to type; unslashing the container here would double-unslash user text.
+        HMDIA_Registration_Security::require_input_shape( $posted, array_column( $settings['fields'], 'key' ) );
+        $values = array();
+        foreach ( $settings['fields'] as $field ) {
+            $value = self::posted_value( $field, $posted );
+            if ( ! empty( $field['required'] ) && '' === trim( $value ) ) {
+                wp_send_json_error( array( 'message' => sprintf( /* translators: 1: field label. */ __( '%s is required.', 'hmdia-login-registration' ), $field['label'] ) ) );
+            }
+            if ( 'email' === $field['type'] && '' !== $value && ! is_email( $value ) ) {
+                wp_send_json_error( array( 'message' => __( 'Enter a valid email address.', 'hmdia-login-registration' ) ) );
+            }
+            if ( 'select' === $field['type'] && '' !== $value && ! in_array( $value, $field['options'], true ) ) {
+                wp_send_json_error( array( 'message' => __( 'Choose a valid option.', 'hmdia-login-registration' ) ) );
+            }
+            $values[ $field['key'] ] = $value;
+        }
+
+        $email = isset( $values['email'] ) ? sanitize_email( $values['email'] ) : '';
+        $name = isset( $values['name'] ) ? sanitize_text_field( $values['name'] ) : '';
+        if ( '' === $name && is_email( $email ) ) {
+            $name = strstr( $email, '@', true );
+        }
+        $subject = isset( $values['subject'] ) ? sanitize_text_field( $values['subject'] ) : __( 'Contact form message', 'hmdia-login-registration' );
+        $vars = array_merge(
+            $values,
+            array(
+                'name'            => $name,
+                'email'           => $email,
+                'subject'         => $subject,
+                'message'         => isset( $values['message'] ) ? $values['message'] : '',
+                'all_fields'      => self::all_fields_html( $values, $settings['fields'] ),
+                'submission_date' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
+                'site_name'       => wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ),
+                'site_url'        => home_url( '/' ),
+                'year'            => wp_date( 'Y' ),
+            )
+        );
+
+        $submission_id = 0;
+        if ( ! empty( $settings['store_submissions'] ) && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
+            $submission_id = HMDIA_Registration_Form_Submissions::insert(
+                array(
+                    'form_key'     => 'contact',
+                    'form_label'   => __( 'Contact form', 'hmdia-login-registration' ),
+                    'user_id'      => get_current_user_id(),
+                    'sender_name'  => $name,
+                    'sender_email' => $email,
+                    'subject'      => $subject,
+                    'payload'      => $values,
+                )
+            );
+        }
+
+        $admin_sent = false;
+        $user_sent = false;
+        if ( ! empty( $settings['email_admin_active'] ) ) {
+            $admin_sent = self::send_contact_email( $settings['recipient_email'], $settings['email_admin_subject'], $settings['email_admin_body'], $vars, $email );
+        }
+        if ( ! empty( $settings['email_user_active'] ) && is_email( $email ) ) {
+            $user_sent = self::send_contact_email( $email, $settings['email_user_subject'], $settings['email_user_body'], $vars );
+        }
+        if ( $submission_id && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
+            HMDIA_Registration_Form_Submissions::update_delivery( $submission_id, $admin_sent, $user_sent );
+        }
+
+        wp_send_json_success( array( 'message' => $settings['success_message'] ) );
+    }
+
+    public static function email_types( $types ) {
+        if ( ! self::active() ) {
+            return $types;
+        }
+        $settings = self::settings();
+        $source = array( 'id' => 'contact_form', 'label' => __( 'Contact Form', 'hmdia-login-registration' ), 'icon' => 'dashicons-email-alt', 'priority' => 10, 'badge' => '' );
+        $variables = array( '{name}', '{email}', '{phone}', '{subject}', '{message}', '{all_fields}', '{submission_date}', '{site_name}', '{site_url}', '{year}' );
+        $types['contact_form_user'] = array(
+            'source' => $source,
+            'recipient' => 'user',
+            'label' => __( 'Message received', 'hmdia-login-registration' ),
+            'help' => __( 'Sent to the visitor after a valid Contact Form submission.', 'hmdia-login-registration' ),
+            'active' => ! empty( $settings['email_user_active'] ),
+            'subject' => $settings['email_user_subject'],
+            'body' => $settings['email_user_body'],
+            'variables' => $variables,
+            'input_names' => array( 'active' => 'hmdia_contact[email_user_active]', 'subject' => 'hmdia_contact[email_user_subject]', 'body' => 'hmdia_contact[email_user_body]' ),
+            'fields' => array(),
+        );
+        $types['contact_form_admin'] = array(
+            'source' => $source,
+            'recipient' => 'admin',
+            'label' => __( 'New contact message', 'hmdia-login-registration' ),
+            'help' => __( 'Sent to the configured recipient after a valid Contact Form submission. Reply-To uses the visitor’s email address.', 'hmdia-login-registration' ),
+            'active' => ! empty( $settings['email_admin_active'] ),
+            'subject' => $settings['email_admin_subject'],
+            'body' => $settings['email_admin_body'],
+            'variables' => $variables,
+            'input_names' => array( 'active' => 'hmdia_contact[email_admin_active]', 'subject' => 'hmdia_contact[email_admin_subject]', 'body' => 'hmdia_contact[email_admin_body]' ),
+            'fields' => array(
+                array( 'type' => 'email', 'name' => 'hmdia_contact[recipient_email]', 'label' => __( 'Recipient email', 'hmdia-login-registration' ), 'value' => $settings['recipient_email'], 'help' => __( 'New Contact Form messages are delivered here.', 'hmdia-login-registration' ), 'placeholder' => 'admin@example.com' ),
+            ),
+        );
+        return $types;
+    }
+
+    public static function email_preview_types( $types ) {
+        return self::active() ? array_values( array_unique( array_merge( (array) $types, array( 'contact_form_user', 'contact_form_admin' ) ) ) ) : $types;
+    }
+
+    public static function email_preview_template( $template, $type, $posted ) {
+        if ( ! in_array( $type, array( 'contact_form_user', 'contact_form_admin' ), true ) ) {
+            return $template;
+        }
+        $root = isset( $posted['hmdia_contact'] ) && is_array( $posted['hmdia_contact'] ) ? wp_unslash( $posted['hmdia_contact'] ) : array();
+        $settings = self::settings();
+        $prefix = 'contact_form_admin' === $type ? 'email_admin' : 'email_user';
+        return array(
+            'subject' => isset( $root[ $prefix . '_subject' ] ) ? sanitize_text_field( $root[ $prefix . '_subject' ] ) : $settings[ $prefix . '_subject' ],
+            'body' => isset( $root[ $prefix . '_body' ] ) ? wp_kses_post( $root[ $prefix . '_body' ] ) : $settings[ $prefix . '_body' ],
+        );
+    }
+
+    public static function email_preview_variables( $variables, $type ) {
+        if ( ! in_array( $type, array( 'contact_form_user', 'contact_form_admin' ), true ) ) {
+            return $variables;
+        }
+        return array_merge(
+            (array) $variables,
+            array(
+                'name' => 'Alex Morgan',
+                'phone' => '+1 555 010 2026',
+                'subject' => 'Question about my account',
+                'message' => 'Hello, I would like some help with my account.',
+                'submission_date' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
+                'all_fields' => '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:7px 12px 7px 0;font-weight:600">Name</td><td style="padding:7px 0">Alex Morgan</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Email</td><td style="padding:7px 0">alex@example.com</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Message</td><td style="padding:7px 0">Hello, I would like some help with my account.</td></tr></table>',
+            )
+        );
+    }
+
+    private static function admin_field( $name, $label, $type = 'text', $value = '', $attributes = array() ) {
+        if ( 'color' === $type ) {
+            $color = sanitize_hex_color( $value ) ?: '#000000';
+            ?>
+            <label class="sav-field sav-field-color">
+                <span><?php echo esc_html( $label ); ?></span>
+                <span class="sav-hex-color-control" data-sav-hex-color>
+                    <button class="sav-hex-color-swatch" type="button" style="--sav-swatch-color:<?php echo esc_attr( $color ); ?>" aria-label="<?php echo esc_attr( $label . ' color. Open color picker.' ); ?>" data-sav-color-swatch></button>
+                    <input class="sav-hex-color-value" type="text" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="<?php echo esc_attr( strtoupper( $color ) ); ?>" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="<?php echo esc_attr( $label . ' HEX value' ); ?>" data-sav-color-value>
+                </span>
+            </label>
+            <?php
+            return;
+        }
+        ?><label class="sav-field"><span><?php echo esc_html( $label ); ?></span><input type="<?php echo esc_attr( $type ); ?>" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="<?php echo esc_attr( $value ); ?>" <?php
+        foreach ( (array) $attributes as $attribute => $attribute_value ) {
+            if ( ! in_array( $attribute, array( 'min', 'max', 'step', 'data-sav-contact-preview-input' ), true ) || ! is_scalar( $attribute_value ) ) {
+                continue;
+            }
+            if ( 'data-sav-contact-preview-input' !== $attribute && ! is_numeric( $attribute_value ) ) {
+                continue;
+            }
+            echo esc_attr( $attribute ) . '="' . esc_attr( $attribute_value ) . '" ';
+        }
+        ?>></label><?php
+    }
+
+    private static function admin_select( $name, $label, $options, $value ) {
+        ?>
+        <label class="sav-field">
+            <span><?php echo esc_html( $label ); ?></span>
+            <select name="hmdia_contact[<?php echo esc_attr( $name ); ?>]">
+                <?php foreach ( $options as $option_value => $option_label ) : ?>
+                    <option value="<?php echo esc_attr( $option_value ); ?>" <?php selected( $value, $option_value ); ?>><?php echo esc_html( $option_label ); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <?php
+    }
+
+    private static function admin_dimension_field( $settings ) {
+        $unit = isset( $settings['max_width_unit'] ) && '%' === $settings['max_width_unit'] ? '%' : 'px';
+        $value = absint( $settings['max_width'] );
+        ?>
+        <label class="sav-field sav-dimension-field sav-contact-width-field">
+            <span class="sav-option-label-line"><span><?php esc_html_e( 'Width', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'contact_width', __( 'Width', 'hmdia-login-registration' ), array( __( 'Choose pixels or percentage.', 'hmdia-login-registration' ) ) ); ?></span>
+            <span class="sav-dimension-control">
+                <input type="number" name="hmdia_contact[max_width]" value="<?php echo esc_attr( $value ); ?>" min="<?php echo '%' === $unit ? '20' : '320'; ?>" max="<?php echo '%' === $unit ? '100' : '1200'; ?>" step="1">
+                <select name="hmdia_contact[max_width_unit]" aria-label="<?php esc_attr_e( 'Width unit', 'hmdia-login-registration' ); ?>">
+                    <option value="px" <?php selected( $unit, 'px' ); ?>>px</option>
+                    <option value="%" <?php selected( $unit, '%' ); ?>>%</option>
+                </select>
+            </span>
+            
+        </label>
+        <?php
+    }
+
+    private static function admin_box_values_field( $base, $label, $settings, $max = 80 ) {
+        $sides = array(
+            'top'    => __( 'Top', 'hmdia-login-registration' ),
+            'right'  => __( 'Right', 'hmdia-login-registration' ),
+            'bottom' => __( 'Bottom', 'hmdia-login-registration' ),
+            'left'   => __( 'Left', 'hmdia-login-registration' ),
+        );
+        ?>
+        <div class="sav-field sav-field-full sav-box-values-field sav-contact-box-values-field">
+            <span><?php echo esc_html( $label ); ?> (px)</span>
+            <div class="sav-box-values-control">
+                <?php foreach ( $sides as $side => $side_label ) : ?>
+                    <?php $key = $base . '_' . $side; ?>
+                    <label>
+                        <small><?php echo esc_html( $side_label ); ?></small>
+                        <input type="number" name="hmdia_contact[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( absint( $settings[ $key ] ) ); ?>" min="0" max="<?php echo esc_attr( absint( $max ) ); ?>" step="1">
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            
+        </div>
+        <?php
+    }
+
+    private static function admin_toggle( $name, $label, $checked, $help = '' ) {
+        ?><label class="sav-toggle-row"><span class="sav-option-label-line"><strong><?php echo esc_html( $label ); ?></strong><?php HMDIA_Registration_Settings::render_info_help( 'contact_' . $name, $label, array( $help ) ); ?></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="1" <?php checked( $checked ); ?>><i aria-hidden="true"></i></span></label><?php
+    }
+
+    private static function render_admin_field_row( $field, $index ) {
+        $types = self::field_types();
+        $options = implode( "\n", isset( $field['options'] ) ? (array) $field['options'] : array() );
+        $layout = isset( $field['layout'] ) ? sanitize_key( (string) $field['layout'] ) : '';
+        $column = isset( $field['column'] ) ? absint( $field['column'] ) : 0;
+        ?>
+        <article class="sav-contact-builder-row" draggable="true" data-sav-contact-field-row data-sav-contact-stable-key="<?php echo esc_attr( $field['key'] ); ?>">
+            <input type="hidden" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][key]" value="<?php echo esc_attr( $field['key'] ); ?>" data-sav-contact-field-key>
+            <input type="hidden" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][layout]" value="<?php echo esc_attr( $layout ); ?>" data-sav-contact-field-layout>
+            <input type="hidden" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][column]" value="<?php echo esc_attr( $column ); ?>" data-sav-contact-field-column>
+            <header>
+                <button type="button" class="sav-contact-drag" aria-label="<?php esc_attr_e( 'Drag to reorder field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></button>
+                <span class="sav-contact-type-badge" data-sav-contact-field-badge><?php echo esc_html( isset( $types[ $field['type'] ] ) ? $types[ $field['type'] ] : $types['text'] ); ?></span>
+                <strong data-sav-contact-field-summary><?php echo esc_html( $field['label'] ); ?></strong>
+                <span class="sav-contact-required-pill" data-sav-contact-required-pill <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
+                <button type="button" class="sav-contact-row-toggle" data-sav-contact-row-toggle aria-expanded="false"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
+                <button type="button" class="sav-contact-row-remove" data-sav-contact-row-remove <?php disabled( in_array( $field['key'], array( 'email', 'message' ), true ) ); ?>><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+            </header>
+            <div class="sav-contact-builder-body" data-sav-contact-row-body hidden>
+                <div class="sav-grid two compact sav-control-grid">
+                    <label class="sav-field"><span><?php esc_html_e( 'Type', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][type]" data-sav-contact-field-type><?php foreach ( $types as $type => $label ) : ?><option value="<?php echo esc_attr( $type ); ?>" <?php selected( $field['type'], $type ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select></label>
+                    <label class="sav-field"><span><?php esc_html_e( 'Label', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][label]" value="<?php echo esc_attr( $field['label'] ); ?>" maxlength="80" data-sav-contact-field-label></label>
+                    <label class="sav-field"><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="140"></label>
+                    <label class="sav-toggle-row sav-contact-required-toggle"><span><strong><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></strong></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-sav-contact-field-required><i aria-hidden="true"></i></span></label>
+                </div>
+                <label class="sav-field sav-field-full sav-contact-options" data-sav-contact-options <?php echo 'select' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][options]" rows="4" placeholder="<?php esc_attr_e( 'One option per line', 'hmdia-login-registration' ); ?>"><?php echo esc_textarea( $options ); ?></textarea></label>
+            </div>
+        </article>
+        <?php
+    }
+
+    private static function render_admin_layout_row( $layout_id, $columns = array() ) {
+        $layout_id = '__LAYOUT_ID__' === (string) $layout_id ? '__LAYOUT_ID__' : sanitize_key( (string) $layout_id );
+        if ( '' === $layout_id ) {
+            return;
+        }
+        ?>
+        <div class="ui-registration-layout-row sav-contact-layout-row" data-sav-contact-layout-row data-layout-id="<?php echo esc_attr( $layout_id ); ?>">
+            <div class="ui-registration-layout-row-top">
+                <span class="ui-registration-drag-handle" draggable="true" data-sav-contact-layout-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Drag to reorder 2-column layout', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                <span class="ui-registration-layout-badge"><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></span>
+                <strong><?php esc_html_e( '2 Columns', 'hmdia-login-registration' ); ?></strong>
+                <button type="button" class="button-link ui-registration-layout-remove ui-danger-action" data-sav-contact-layout-remove title="<?php esc_attr_e( 'Remove layout', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Remove 2-column layout', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+            </div>
+            <div class="ui-registration-layout-slots">
+                <?php foreach ( array( 1, 2 ) as $column ) : ?>
+                    <div class="ui-registration-layout-slot<?php echo isset( $columns[ $column ] ) ? '' : ' is-empty'; ?>" data-sav-contact-layout-slot="<?php echo esc_attr( (string) $column ); ?>">
+                        <div class="ui-registration-layout-placeholder" data-sav-contact-layout-placeholder><span class="dashicons dashicons-move" aria-hidden="true"></span><span><?php esc_html_e( 'Drop field here', 'hmdia-login-registration' ); ?></span></div>
+                        <?php if ( isset( $columns[ $column ] ) ) { self::render_admin_field_row( $columns[ $column ]['field'], $columns[ $column ]['index'] ); } ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    private static function render_admin_builder_items( $fields ) {
+        $rendered_layouts = array();
+        foreach ( $fields as $index => $field ) {
+            $layout = isset( $field['layout'] ) ? sanitize_key( (string) $field['layout'] ) : '';
+            if ( '' === $layout ) {
+                self::render_admin_field_row( $field, $index );
+                continue;
+            }
+            if ( isset( $rendered_layouts[ $layout ] ) ) {
+                continue;
+            }
+            $rendered_layouts[ $layout ] = true;
+            $columns = array();
+            foreach ( $fields as $candidate_index => $candidate ) {
+                if ( $layout !== ( isset( $candidate['layout'] ) ? sanitize_key( (string) $candidate['layout'] ) : '' ) ) {
+                    continue;
+                }
+                $column = isset( $candidate['column'] ) ? absint( $candidate['column'] ) : 0;
+                if ( in_array( $column, array( 1, 2 ), true ) && ! isset( $columns[ $column ] ) ) {
+                    $columns[ $column ] = array( 'field' => $candidate, 'index' => $candidate_index );
+                }
+            }
+            self::render_admin_layout_row( $layout, $columns );
+        }
+    }
+
+    public static function render_designer_panel() {
+        $settings = self::settings();
+        ?>
+        <section class="sav-form-designer-panel sav-contact-designer-panel" data-form-designer-panel="contact" hidden>
+            <div class="sav-contact-designer-grid<?php echo empty( $settings['enabled'] ) ? ' is-contact-disabled' : ''; ?>" data-sav-contact-designer>
+                <aside class="sav-settings-sidebar sav-contact-settings-sidebar">
+                    <nav class="sav-form-settings-nav" role="tablist" aria-label="<?php esc_attr_e( 'Contact form settings', 'hmdia-login-registration' ); ?>">
+                        <div class="sav-form-settings-group" role="presentation">
+                            <span class="sav-form-settings-group-label"><?php esc_html_e( 'Content & behavior', 'hmdia-login-registration' ); ?></span>
+                            <button type="button" class="active" data-sav-contact-settings-tab="general" aria-selected="true"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span><span><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></span></button>
+                            <button type="button" data-sav-contact-settings-tab="fields" aria-selected="false" <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>><span class="dashicons dashicons-list-view" aria-hidden="true"></span><span><?php esc_html_e( 'Form fields', 'hmdia-login-registration' ); ?></span></button>
+                        </div>
+                        <div class="sav-form-settings-group" role="presentation" data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>
+                            <span class="sav-form-settings-group-label"><?php esc_html_e( 'Design', 'hmdia-login-registration' ); ?></span>
+                            <button type="button" data-sav-contact-settings-tab="design" aria-selected="false"><span class="dashicons dashicons-art" aria-hidden="true"></span><span><?php esc_html_e( 'Design template', 'hmdia-login-registration' ); ?></span></button>
+                        </div>
+                    </nav>
+                </aside>
+
+                <div class="sav-contact-settings-content">
+                    <header class="sav-form-settings-pane-header"><strong data-sav-contact-settings-title><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></strong></header>
+                    <section class="sav-contact-settings-panel active" data-sav-contact-settings-panel="general">
+                        <div class="sav-contact-enable-row"><?php self::admin_toggle( 'enabled', __( 'Enable Contact Form', 'hmdia-login-registration' ), $settings['enabled'] ); ?><code data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>[hmdia_contact_form]</code></div>
+                        <div class="sav-contact-general-options" data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>
+                        <div class="sav-grid two compact sav-control-grid">
+                            <?php self::admin_field( 'title', __( 'Heading', 'hmdia-login-registration' ), 'text', $settings['title'], array( 'data-sav-contact-preview-input' => 'title' ) ); ?>
+                            <?php self::admin_field( 'subtitle', __( 'Subheading', 'hmdia-login-registration' ), 'text', $settings['subtitle'], array( 'data-sav-contact-preview-input' => 'subtitle' ) ); ?>
+                            <?php self::admin_field( 'button', __( 'Button text', 'hmdia-login-registration' ), 'text', $settings['button'], array( 'data-sav-contact-preview-input' => 'button' ) ); ?>
+                            <?php self::admin_field( 'success_message', __( 'Success message', 'hmdia-login-registration' ), 'text', $settings['success_message'] ); ?>
+                            <label class="sav-field"><span><?php esc_html_e( 'Submission retention', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[retention_days]"><option value="30" <?php selected( $settings['retention_days'], 30 ); ?>><?php esc_html_e( '30 days', 'hmdia-login-registration' ); ?></option><option value="90" <?php selected( $settings['retention_days'], 90 ); ?>><?php esc_html_e( '90 days', 'hmdia-login-registration' ); ?></option><option value="180" <?php selected( $settings['retention_days'], 180 ); ?>><?php esc_html_e( '180 days', 'hmdia-login-registration' ); ?></option><option value="365" <?php selected( $settings['retention_days'], 365 ); ?>><?php esc_html_e( '1 year', 'hmdia-login-registration' ); ?></option><option value="0" <?php selected( $settings['retention_days'], 0 ); ?>><?php esc_html_e( 'Keep until deleted', 'hmdia-login-registration' ); ?></option></select></label>
+                        </div>
+                        <?php self::admin_toggle( 'store_submissions', __( 'Save valid submissions in Form Submissions', 'hmdia-login-registration' ), $settings['store_submissions'], __( 'The built-in honeypot and the Contact Form option under General → Captcha → Protected Forms control spam protection. Blocked bot requests are never stored.', 'hmdia-login-registration' ) ); ?>
+                        
+                        </div>
+                    </section>
+
+                    <section class="sav-contact-settings-panel" data-sav-contact-settings-panel="fields" hidden>
+                        <div class="sav-contact-builder" data-sav-contact-builder>
+                            <div class="sav-contact-builder-list" data-sav-contact-builder-list>
+                                <?php self::render_admin_builder_items( $settings['fields'] ); ?>
+                            </div>
+                            <div class="ui-custom-fields-head ui-registration-fields-head sav-contact-builder-footer">
+                                <div><strong class="sav-option-label-line"><span><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'contact_fields', __( 'Fields', 'hmdia-login-registration' ), array( __( 'Every field is full width by default. Drag fields into a 2-column layout only when you want them side by side.', 'hmdia-login-registration' ) ) ); ?></strong></div>
+                                <div class="ui-add-field-wrap" data-sav-contact-add-wrap>
+                                    <button type="button" class="button button-primary ui-add-custom-field" data-sav-contact-add-field aria-expanded="false"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><span><?php esc_html_e( 'Add field', 'hmdia-login-registration' ); ?></span></button>
+                                    <div class="ui-add-field-menu" data-sav-contact-add-menu hidden>
+                                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span>
+                                        <div class="sav-help-menu-option"><button type="button" class="ui-add-field-menu-option" data-sav-contact-add-custom>
+                                            <span class="dashicons dashicons-edit" aria-hidden="true"></span>
+                                            <span><strong><?php esc_html_e( 'Custom field', 'hmdia-login-registration' ); ?></strong></span>
+                                        </button><?php HMDIA_Registration_Settings::render_info_help( 'builder_class-sav-contact-form.phpCustom field', __( 'Custom field', 'hmdia-login-registration' ), array( __( 'Add a new contact form input.', 'hmdia-login-registration' ) ) ); ?></div>
+                                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></span>
+                                        <div class="sav-help-menu-option"><button type="button" class="ui-add-field-menu-option" data-sav-contact-add-two-columns>
+                                            <span class="dashicons dashicons-screenoptions" aria-hidden="true"></span>
+                                            <span><strong><?php esc_html_e( '2 Columns', 'hmdia-login-registration' ); ?></strong></span>
+                                        </button><?php HMDIA_Registration_Settings::render_info_help( 'builder_class-sav-contact-form.php2 Columns', __( '2 Columns', 'hmdia-login-registration' ), array( __( 'Place two fields on the same row.', 'hmdia-login-registration' ) ) ); ?></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <template data-sav-contact-field-template><?php self::render_admin_field_row( array( 'key' => '__KEY__', 'type' => 'text', 'label' => __( 'New field', 'hmdia-login-registration' ), 'placeholder' => '', 'required' => 0, 'options' => array(), 'layout' => '', 'column' => 0 ), '__INDEX__' ); ?></template>
+                            <template data-sav-contact-layout-template><?php self::render_admin_layout_row( '__LAYOUT_ID__', array() ); ?></template>
+                        </div>
+                    </section>
+
+                    <section class="sav-contact-settings-panel" data-sav-contact-settings-panel="design" hidden>
+                        <?php if ( class_exists( 'HMDIA_Registration_Form_Design_Templates' ) ) : ?>
+                            <?php HMDIA_Registration_Form_Design_Templates::render_assignment( 'contact' ); ?>
+                        <?php else : ?>
+                            <div class="sav-inline-notice is-warning"><span class="dashicons dashicons-warning" aria-hidden="true"></span><p><?php esc_html_e( 'Design templates are temporarily unavailable. The saved Contact appearance remains active.', 'hmdia-login-registration' ); ?></p></div>
+                        <?php endif; ?>
+                        <div class="sav-contact-appearance-groups" data-sav-contact-legacy-appearance hidden aria-hidden="true">
+                            <section class="sav-contact-appearance-group">
+                                <h3><?php esc_html_e( 'Main section', 'hmdia-login-registration' ); ?></h3>
+                                <div class="sav-grid two compact sav-control-grid">
+                                    <?php self::admin_dimension_field( $settings ); ?>
+                                    <?php self::admin_field( 'background', __( 'Background color', 'hmdia-login-registration' ), 'color', $settings['background'] ); ?>
+                                    <?php self::admin_field( 'text', __( 'Text color', 'hmdia-login-registration' ), 'color', $settings['text'] ); ?>
+                                    <?php self::admin_field( 'muted', __( 'Muted text color', 'hmdia-login-registration' ), 'color', $settings['muted'] ); ?>
+                                    <?php self::admin_field( 'border_width', __( 'Border size', 'hmdia-login-registration' ), 'number', $settings['border_width'], array( 'min' => 0, 'max' => 10, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'radius', __( 'Border radius', 'hmdia-login-registration' ), 'number', $settings['radius'], array( 'min' => 0, 'max' => 50, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'border', __( 'Border color', 'hmdia-login-registration' ), 'color', $settings['border'] ); ?>
+                                </div>
+                                <?php self::admin_box_values_field( 'padding', __( 'Padding', 'hmdia-login-registration' ), $settings ); ?>
+                            </section>
+
+                            <section class="sav-contact-appearance-group">
+                                <h3><?php esc_html_e( 'Labels', 'hmdia-login-registration' ); ?></h3>
+                                <div class="sav-grid two compact sav-control-grid">
+                                    <?php self::admin_field( 'label_font_size', __( 'Font size', 'hmdia-login-registration' ), 'number', $settings['label_font_size'], array( 'min' => 8, 'max' => 32, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'label_font_weight', __( 'Font weight', 'hmdia-login-registration' ), 'number', $settings['label_font_weight'], array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); ?>
+                                    <?php self::admin_field( 'label_color', __( 'Color', 'hmdia-login-registration' ), 'color', $settings['label_color'] ); ?>
+                                    <?php self::admin_field( 'required_mark_color', __( 'Required mark color', 'hmdia-login-registration' ), 'color', $settings['required_mark_color'] ); ?>
+                                </div>
+                                <?php self::admin_box_values_field( 'label_margin', __( 'Margin', 'hmdia-login-registration' ), $settings ); ?>
+                            </section>
+
+                            <section class="sav-contact-appearance-group">
+                                <h3><?php esc_html_e( 'Input fields', 'hmdia-login-registration' ); ?></h3>
+                                <div class="sav-grid two compact sav-control-grid">
+                                    <?php self::admin_field( 'field_font_size', __( 'Font size', 'hmdia-login-registration' ), 'number', $settings['field_font_size'], array( 'min' => 8, 'max' => 32, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'field_font_weight', __( 'Font weight', 'hmdia-login-registration' ), 'number', $settings['field_font_weight'], array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); ?>
+                                    <?php self::admin_field( 'field_text', __( 'Color', 'hmdia-login-registration' ), 'color', $settings['field_text'] ); ?>
+                                    <?php self::admin_field( 'field_background', __( 'Background color', 'hmdia-login-registration' ), 'color', $settings['field_background'] ); ?>
+                                </div>
+                                <?php self::admin_box_values_field( 'field_padding', __( 'Padding', 'hmdia-login-registration' ), $settings ); ?>
+                                <div class="sav-grid two compact sav-control-grid sav-contact-border-controls">
+                                    <?php self::admin_field( 'field_border_width', __( 'Border size', 'hmdia-login-registration' ), 'number', $settings['field_border_width'], array( 'min' => 0, 'max' => 10, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'field_radius', __( 'Border radius', 'hmdia-login-registration' ), 'number', $settings['field_radius'], array( 'min' => 0, 'max' => 50, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'field_border', __( 'Border color', 'hmdia-login-registration' ), 'color', $settings['field_border'] ); ?>
+                                    <?php self::admin_select( 'field_border_style', __( 'Border style', 'hmdia-login-registration' ), array( 'solid' => __( 'Solid', 'hmdia-login-registration' ), 'dashed' => __( 'Dashed', 'hmdia-login-registration' ), 'dotted' => __( 'Dotted', 'hmdia-login-registration' ), 'double' => __( 'Double', 'hmdia-login-registration' ), 'none' => __( 'None', 'hmdia-login-registration' ) ), $settings['field_border_style'] ); ?>
+                                </div>
+                            </section>
+
+                            <section class="sav-contact-appearance-group">
+                                <h3><?php esc_html_e( 'Button', 'hmdia-login-registration' ); ?></h3>
+                                <div class="sav-grid two compact sav-control-grid">
+                                    <?php self::admin_field( 'button_font_size', __( 'Font size', 'hmdia-login-registration' ), 'number', $settings['button_font_size'], array( 'min' => 8, 'max' => 32, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'button_font_weight', __( 'Font weight', 'hmdia-login-registration' ), 'number', $settings['button_font_weight'], array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); ?>
+                                    <?php self::admin_field( 'button_text', __( 'Color', 'hmdia-login-registration' ), 'color', $settings['button_text'] ); ?>
+                                    <?php self::admin_field( 'button_background', __( 'Background color', 'hmdia-login-registration' ), 'color', $settings['button_background'] ); ?>
+                                </div>
+                                <?php self::admin_box_values_field( 'button_padding', __( 'Padding', 'hmdia-login-registration' ), $settings ); ?>
+                                <div class="sav-grid two compact sav-control-grid sav-contact-border-controls">
+                                    <?php self::admin_field( 'button_border_width', __( 'Border size', 'hmdia-login-registration' ), 'number', $settings['button_border_width'], array( 'min' => 0, 'max' => 10, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'button_radius', __( 'Border radius', 'hmdia-login-registration' ), 'number', $settings['button_radius'], array( 'min' => 0, 'max' => 50, 'step' => 1 ) ); ?>
+                                    <?php self::admin_field( 'button_border', __( 'Border color', 'hmdia-login-registration' ), 'color', $settings['button_border'] ); ?>
+                                </div>
+                            </section>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="sav-card sav-contact-live-preview">
+                    <header class="sav-form-preview-toolbar"><span class="sav-form-preview-toolbar-title"><?php esc_html_e( 'Preview', 'hmdia-login-registration' ); ?></span><div class="sav-form-preview-meta"><code>[hmdia_contact_form]</code><strong><?php esc_html_e( 'Contact form', 'hmdia-login-registration' ); ?></strong></div></header>
+                    <div class="sav-contact-preview-stage" data-sav-contact-preview><?php echo wp_kses( self::admin_preview(), HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
+                </section>
+            </div>
+        </section>
+        <?php
+    }
+}

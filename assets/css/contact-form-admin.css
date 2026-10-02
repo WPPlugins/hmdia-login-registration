@@ -1,0 +1,88 @@
+.sav-admin-wrap .sav-form-source-tabs{margin:0 0 16px!important}
+.sav-admin-wrap .sav-contact-designer-panel.active{display:block!important;grid-column:1/-1!important;min-width:0!important}
+.sav-admin-wrap .sav-contact-designer-grid{display:grid;grid-template-columns:var(--sav-settings-sidebar-width,200px) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.sav-admin-wrap .sav-contact-settings-sidebar,.sav-admin-wrap .sav-contact-settings-content,.sav-admin-wrap .sav-contact-live-preview{position:sticky;top:102px;max-height:calc(100vh - 122px);overflow:auto;scrollbar-gutter:stable;min-width:0;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-settings-sidebar{border:1px solid #dbe4ff;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(15,23,42,.04)}
+.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-nav{display:grid!important;gap:0!important;padding:8px!important}
+.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group{display:grid;gap:3px;padding:0 0 9px}
+.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group+.sav-form-settings-group{padding-top:9px;border-top:1px solid #eef1f5}
+.sav-admin-wrap .sav-contact-settings-sidebar button{width:100%;min-height:38px;display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid transparent;border-radius:8px;background:#fff;color:#334155;text-align:left;font-size:12px;font-weight:600;cursor:pointer}
+.sav-admin-wrap .sav-contact-settings-sidebar button:hover{background:#f8faff}
+.sav-admin-wrap .sav-contact-settings-sidebar button.active{border-color:#e0e7ff;background:#eef2ff;color:#4338ca}
+.sav-admin-wrap .sav-contact-settings-sidebar button .dashicons{width:16px;height:16px;font-size:16px;line-height:16px;color:#4f46e5}
+.sav-admin-wrap .sav-contact-settings-content{border:1px solid #dbe4ff;border-radius:12px;background:#fff;box-shadow:0 4px 18px rgba(15,23,42,.055)}
+.sav-admin-wrap .sav-contact-settings-panel{display:grid;gap:18px;padding:20px;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-settings-panel[hidden]{display:none!important}
+.sav-admin-wrap .sav-contact-appearance-groups{display:grid;min-width:0}
+.sav-admin-wrap .sav-contact-appearance-groups[data-sav-contact-legacy-appearance][hidden]{display:none!important}
+.sav-admin-wrap .sav-contact-appearance-group{min-width:0;margin:0 0 20px;padding:0 0 20px;border-bottom:1px solid #edf0f4}
+.sav-admin-wrap .sav-contact-appearance-group:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.sav-admin-wrap .sav-contact-appearance-group>h3{margin:0 0 12px;color:#111827;font-size:var(--sav-ui-title-group,14px);font-weight:var(--sav-ui-weight-bold,700);line-height:1.3;letter-spacing:0;text-transform:none}
+.sav-admin-wrap .sav-contact-appearance-group>.sav-contact-border-controls{margin-top:14px}
+.sav-admin-wrap .sav-contact-appearance-group .sav-contact-box-values-field{margin-top:14px!important}
+.sav-admin-wrap .sav-contact-width-field>small{margin-top:0}
+.sav-admin-wrap .sav-contact-enable-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 16px;border-bottom:1px solid #eef2f7}
+.sav-admin-wrap .sav-contact-enable-row .sav-toggle-row{flex:1;margin:0!important}
+.sav-admin-wrap .sav-contact-enable-row code{padding:7px 9px;border:1px solid #dbe4ff;border-radius:7px;background:#f8faff;color:#4338ca;font-size:11px;font-weight:650;white-space:nowrap}
+.sav-admin-wrap .sav-contact-live-preview{margin:0!important;padding:0!important;border:1px solid #dbe4ff!important;border-radius:12px!important;background:#fff!important;overflow:auto!important}
+.sav-admin-wrap .sav-contact-preview-stage{padding:22px;background:#f6f8fc;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-preview-stage .ui-contact{pointer-events:none}
+.sav-admin-wrap .sav-contact-preview-stage .ui-contact .ui-submit:disabled{opacity:1!important}
+.sav-admin-wrap .sav-contact-preview-stage .ui-contact input:disabled,.sav-admin-wrap .sav-contact-preview-stage .ui-contact textarea:disabled,.sav-admin-wrap .sav-contact-preview-stage .ui-contact select:disabled{opacity:1!important;-webkit-text-fill-color:var(--ui-contact-field-text,#111827)!important}
+.sav-admin-wrap .sav-contact-builder{display:grid;gap:12px}
+.sav-admin-wrap .sav-contact-builder-list{display:grid;gap:8px}
+.sav-admin-wrap .sav-contact-builder-row{border:1px solid #dbe4ff;border-radius:10px;background:#fff;overflow:hidden;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-builder-row.is-dragging{opacity:.55;box-shadow:0 0 0 2px #818cf8}
+.sav-admin-wrap .sav-contact-builder-row>header{display:grid;grid-template-columns:30px auto minmax(0,1fr) auto 34px 34px;gap:8px;align-items:center;min-height:52px;padding:8px 10px;background:#fff;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-builder-row>header>strong{min-width:0;color:#1f2937;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sav-admin-wrap .sav-contact-drag,.sav-admin-wrap .sav-contact-row-toggle,.sav-admin-wrap .sav-contact-row-remove{width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid #dbe4ff;border-radius:8px;background:#f8faff;color:#64748b;cursor:pointer;box-sizing:border-box}
+.sav-admin-wrap .sav-contact-row-toggle,.sav-admin-wrap .sav-contact-row-remove{width:34px;height:34px;background:#fff}
+.sav-admin-wrap .sav-contact-row-toggle:hover{border-color:#c7d2fe;background:#eef2ff;color:#4338ca}
+.sav-admin-wrap .sav-contact-row-remove{border-color:#fecaca;background:#fffafa;color:#b91c1c}
+.sav-admin-wrap .sav-contact-row-remove:disabled{opacity:.42;cursor:not-allowed}
+.sav-admin-wrap .sav-contact-drag .dashicons,.sav-admin-wrap .sav-contact-row-toggle .dashicons,.sav-admin-wrap .sav-contact-row-remove .dashicons{width:16px;height:16px;font-size:16px;line-height:16px}
+.sav-admin-wrap .sav-contact-type-badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:750;text-transform:uppercase}
+.sav-admin-wrap .sav-contact-required-pill{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;background:#fff7ed;color:#c2410c;font-size:10px;font-weight:750}
+.sav-admin-wrap .sav-contact-required-pill[hidden]{display:none!important}
+.sav-admin-wrap .sav-contact-builder-body{display:grid;gap:12px;padding:14px;border-top:1px solid #eef2f7;background:#fbfcff}
+.sav-admin-wrap .sav-contact-builder-body[hidden]{display:none!important}
+.sav-admin-wrap .sav-contact-builder-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px solid #e8ebf1}
+.sav-admin-wrap .sav-contact-builder-footer>div{display:grid;gap:3px}
+.sav-admin-wrap .sav-contact-builder-footer strong{color:#111827;font-size:14px;font-weight:700}
+.sav-admin-wrap .sav-contact-builder-footer small{color:#64748b;font-size:11px;line-height:1.45}
+.sav-admin-wrap .sav-contact-builder-footer .button{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:40px!important;border-radius:9px!important;font-weight:650!important}
+.sav-admin-wrap .sav-contact-builder-footer .dashicons{width:16px;height:16px;font-size:16px;line-height:16px}
+.sav-admin-wrap .sav-contact-builder-footer .ui-add-field-wrap{flex:0 0 auto}
+.sav-admin-wrap .sav-contact-layout-row>.ui-registration-layout-slots>.ui-registration-layout-slot>.sav-contact-builder-row{position:relative;z-index:1;height:100%}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header{grid-template-columns:30px minmax(0,1fr) 34px 34px;padding:7px}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>.sav-contact-type-badge,
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>.sav-contact-required-pill{display:none!important}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>strong{grid-column:2}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-body{padding:10px}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-body .sav-control-grid{grid-template-columns:1fr!important}
+.sav-admin-wrap .sav-contact-options{margin:0!important}
+.sav-admin-wrap .sav-contact-options[hidden]{display:none!important}
+/* Contact settings remain saved while their disabled form hides its controls. */
+.sav-admin-wrap .sav-contact-general-options{display:grid;gap:18px;min-width:0}
+.sav-admin-wrap .sav-contact-general-options>.description{margin:0}
+.sav-admin-wrap [data-sav-contact-enabled-only][hidden],.sav-admin-wrap [data-sav-contact-settings-tab][hidden]{display:none!important}
+.sav-admin-wrap .is-contact-disabled .sav-contact-enable-row{padding-bottom:0;border-bottom:0}
+.sav-admin-wrap .sav-forms-workbench[data-active-form="reset"]>.sav-form-accordion,.sav-admin-wrap .sav-forms-workbench[data-active-form="account"]>.sav-form-accordion,.sav-admin-wrap .sav-forms-workbench[data-active-form="popup"]>.sav-form-accordion,.sav-admin-wrap .sav-forms-workbench[data-active-form="contact"]>.sav-form-accordion{display:none!important}
+.sav-admin-wrap .sav-popup-option-panels{display:block;min-width:0}.sav-admin-wrap .sav-popup-option-panels[hidden]{display:none!important}
+/* Popup General keeps dependent settings together and its page list inside the scrollable panel. */
+.sav-admin-wrap .sav-popup-general-options{display:grid;gap:18px;min-width:0}
+.sav-admin-wrap .sav-popup-general-options>.description{margin:0}
+.sav-admin-wrap .sav-popup-general-options[hidden],.sav-admin-wrap [data-sav-popup-design-navigation][hidden],.sav-admin-wrap [data-sav-popup-settings-tab][hidden]{display:none!important}
+.sav-admin-wrap .sav-popup-settings-content .sav-page-select-popover{position:static;inset:auto;width:100%;max-width:none;box-sizing:border-box}
+.sav-admin-wrap .sav-popup-settings-content .sav-page-select-tools{grid-template-columns:minmax(0,1fr);min-width:0}
+.sav-admin-wrap .sav-popup-settings-content .sav-page-select-search{min-width:0}
+.sav-admin-wrap .sav-popup-settings-content .sav-page-select-all{padding:4px 2px}
+.sav-admin-wrap .sav-popup-settings-content .sav-page-select-list{max-height:240px;overscroll-behavior:contain}
+.sav-admin-wrap .sav-popup-designer-panel.active,.sav-admin-wrap .sav-reset-designer-panel.active,.sav-admin-wrap .sav-account-designer-panel.active{display:block!important;grid-column:1/-1!important;min-width:0!important}
+.sav-admin-wrap .sav-reset-designer-copy{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #dbe4ff;border-radius:10px;background:#f8faff;color:#334155}.sav-admin-wrap .sav-reset-designer-copy>.dashicons{flex:0 0 20px;color:#4f46e5}.sav-admin-wrap .sav-reset-designer-copy strong{display:block;color:#111827;font-size:14px;font-weight:650}.sav-admin-wrap .sav-reset-designer-copy p{margin:5px 0 0;color:#64748b;font-size:12px;line-height:1.55}.sav-admin-wrap .sav-reset-shortcode-row>div{display:grid;gap:3px}.sav-admin-wrap .sav-reset-shortcode-row small{color:#64748b;font-size:11px}.sav-admin-wrap .sav-reset-designer-grid>.sav-form-live-preview{position:sticky;top:102px;max-height:calc(100vh - 122px);overflow:auto;min-width:0;margin:0!important}
+.sav-admin-wrap .sav-contact-pro-lock-note{margin:0 0 14px}.sav-admin-wrap .sav-contact-pro-lock-note>div{display:grid;gap:3px}.sav-admin-wrap .sav-contact-pro-lock-note small{display:block;color:#64748b;font-size:12px;line-height:1.45}
+.sav-admin-wrap .sav-account-designer-panel .sav-tab-reset-footer{margin-top:14px}
+@media(min-width:1101px){.sav-admin-wrap .sav-forms-workbench[data-active-form="reset"],.sav-admin-wrap .sav-forms-workbench[data-active-form="account"],.sav-admin-wrap .sav-forms-workbench[data-active-form="popup"],.sav-admin-wrap .sav-forms-workbench[data-active-form="contact"]{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-forms-workbench[data-active-form="reset"]>.sav-form-designer-panels,.sav-admin-wrap .sav-forms-workbench[data-active-form="account"]>.sav-form-designer-panels,.sav-admin-wrap .sav-forms-workbench[data-active-form="popup"]>.sav-form-designer-panels,.sav-admin-wrap .sav-forms-workbench[data-active-form="contact"]>.sav-form-designer-panels{display:block!important;grid-column:1!important}.sav-admin-wrap .sav-forms-workbench[data-active-form="reset"] .sav-reset-designer-panel.active,.sav-admin-wrap .sav-forms-workbench[data-active-form="account"] .sav-account-designer-panel.active,.sav-admin-wrap .sav-forms-workbench[data-active-form="popup"] .sav-popup-designer-panel.active,.sav-admin-wrap .sav-forms-workbench[data-active-form="contact"] .sav-contact-designer-panel.active{grid-column:1!important}}
+@media(max-width:1100px){.sav-admin-wrap .sav-contact-designer-grid{grid-template-columns:1fr}.sav-admin-wrap .sav-contact-settings-sidebar,.sav-admin-wrap .sav-contact-settings-content,.sav-admin-wrap .sav-contact-live-preview{position:static;max-height:none}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group+.sav-form-settings-group{padding-top:0;padding-left:8px;border-top:0;border-left:1px solid #eef1f5}}
+@media(max-width:1100px){.sav-admin-wrap .sav-reset-designer-grid>.sav-form-live-preview{position:static;max-height:none}}
+@media(max-width:700px){.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-nav{grid-template-columns:1fr!important}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group+.sav-form-settings-group{padding-top:8px;padding-left:0;border-top:1px solid #eef1f5;border-left:0}.sav-admin-wrap .sav-contact-builder-row>header{grid-template-columns:30px minmax(0,1fr) 34px 34px}.sav-admin-wrap .sav-contact-type-badge,.sav-admin-wrap .sav-contact-required-pill{display:none}.sav-admin-wrap .sav-contact-builder-row>header>strong{grid-column:2}.sav-admin-wrap .sav-contact-builder-footer,.sav-admin-wrap .sav-contact-enable-row{align-items:stretch;flex-direction:column}.sav-admin-wrap .sav-contact-preview-stage{padding:12px}}
