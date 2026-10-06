@@ -10,7 +10,7 @@
 
     function fields() {
       return Array.prototype.filter.call(form.elements, function (field) {
-        return /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(field.name || '') && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName);
+        return (field.name === 'hmdia_form_design_payload' || /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(field.name || '')) && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName);
       });
     }
     function editorFor(field) {

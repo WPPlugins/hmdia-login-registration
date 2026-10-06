@@ -1,3 +1,6 @@
+# 2.0.90
+- Show the settings Save button when Design Templates are changed.
+
 # 2.0.89
 - Tell account holders when a security plugin blocks the replacement session after a successful password change.
 - Discard the rejected session token and preserve the password-change notification.
