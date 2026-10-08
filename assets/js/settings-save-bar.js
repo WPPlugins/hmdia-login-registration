@@ -10,7 +10,7 @@
 
     function fields() {
       return Array.prototype.filter.call(form.elements, function (field) {
-        return (field.name === 'hmdia_form_design_payload' || /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(field.name || '')) && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName);
+        return (field.name === 'hmdia_form_design_payload' || /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(field.name || '')) && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName);
       });
     }
     function editorFor(field) {
@@ -51,7 +51,7 @@
     function bindEditor(editor) {
       if (!editor || editors.indexOf(editor) !== -1) return;
       var field = (editor.getElement && editor.getElement()) || document.getElementById(editor.id);
-      if (!field || field.form !== form || !/^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(field.name || '')) return;
+      if (!field || field.form !== form || !/^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(field.name || '')) return;
       editors.push(editor);
       // TinyMCE normalizes stored HTML at initialization; that is not an edit.
       function initialized() {
@@ -113,13 +113,13 @@
       if (window.MutationObserver) new MutationObserver(function (records) {
         if (records.some(function (record) {
           if (bar.contains(record.target)) return false;
-          if (record.type === 'attributes') return /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(record.target.name || '');
+          if (record.type === 'attributes') return /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(record.target.name || '');
           return Array.prototype.some.call(record.addedNodes, hasField) || Array.prototype.some.call(record.removedNodes, hasField);
         })) { bindEditors(); schedule(); }
       }).observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['name', 'value', 'checked', 'selected'] });
     }, 0);
     function hasField(node) {
-      return node.nodeType === 1 && ((node.matches('input,select,textarea') && /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email)\[/.test(node.name || '')) || node.querySelector('[name^="sav["],[name^="hmdia_contact["],[name^="hfc_email["],[name^="hmdia_support_email["]'));
+      return node.nodeType === 1 && ((node.matches('input,select,textarea') && /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(node.name || '')) || node.querySelector('[name^="sav["],[name^="hmdia_contact["],[name^="hfc_email["],[name^="hmdia_support_email["],[name^="hmdia_general_addons["]'));
     }
     return { refresh: schedule, isDirty: dirty, isBusy: function () { return busy; }, setBusy: setBusy };
   };

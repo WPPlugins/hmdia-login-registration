@@ -2,7 +2,9 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.0.90
+**Current version:** 2.1.0
+
+The header includes a **Documentation** link immediately before the version. **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods**, and **Google Sign-In** has its own General section. Core alone displays both as disabled previews with the standard green Pro crown. These previews have no submitted names or save callbacks and do not load authentication services. Pro supplies the real settings and implementations, locks unavailable controls, and enforces entitlement in validation and saving. Stored Pro preferences survive while locked. Core authentication, email handlers and other settings are unchanged.
 
 ## Requirements
 
@@ -17,6 +19,8 @@ HMDIA Login & Registration replaces the standard WordPress authentication experi
 Version 2.0 makes this plugin the required **Free/Core** platform. Premium implementations are supplied by separate HMDIA add-ons. Core and its add-ons remain active together and share the same HMDIA dashboard, settings store, account experience, and extension APIs. The Core plugin does not contain the Pro license client, private updater, Strong Authentication/2FA/passkey implementation, Temporary Login Access implementation, Security Alerts runtime, Advanced Sessions runtime, role-based redirect runtime, force-logout endpoint, settings import/export transport, or premium login-notification delivery. Sign-in Activity UI, storage, retention, and reporting are owned by **HMDIA Traffic & IP Security**.
 
 The Core exposes module, feature, email, account, authentication, registration-field, login/registration lifecycle, and redirect hooks so HMDIA Pro and future add-ons can extend the product without copying the Core. Integrations should use the namespaced `HMDIA\LoginRegistration\Extensions` API and current `HMDIA_Registration_*` Core classes. Core defines the current HMDIA PHP APIs without deprecated aliases. Provider lookups retain compatibility with the previous Pro release during sequential upgrades.
+
+Core 2.0.92 adds bounded provider-registration and General settings extension surfaces, documented in [the extension API](docs/extension-api.md). Pro 2.0.37 supplies optional Google Sign-In on both forms and automatic Google registration through these surfaces. Google credentials, connections and settings remain in Pro. The provider path reuses Core registration validation, safe roles, account creation, approval and notification services, then passes sign-in to Pro for account restrictions and 2FA. Ordinary login and registration keep their existing handlers.
 
 Core 2.0.36 keeps Contact Form appearance controlled exclusively through its assigned reusable Design Template. Legacy Contact appearance values remain safely preserved as a hidden fallback, while fields, submissions, emails, frontend rendering, authentication, sessions, and redirects retain their existing behavior.
 
@@ -44,6 +48,14 @@ Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same lo
 - Email code
 - Magic link
 - SMS code for phone-number accounts
+- Optional Google Sign-In for login and registration
+- Optional primary passkey sign-in for existing users
+
+**Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Sign in with a passkey** under **Use another sign-in method** switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. **Account → Security** keeps **Passkey sign-in** separate from **Use for 2FA**; required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
+
+Primary passkey login is offered only when Core 2.0.96+ and Pro 2.0.40+ are active together. Install Core first, then Pro; the paired requirement avoids offering email-first login against an older Pro implementation. Existing passkey 2FA remains available during the sequential update.
+
+Core 2.0.96 changes the login markup and frontend method switching for email-first passkey submission and adds a display-only General settings slot beneath the native sign-in toggles. Pro owns the passkey setting, server verification and email binding. Core's PHP authentication and email handlers are unchanged. Existing login methods, their configured default and saved settings are retained. Ordinary controls use their configured form or Account main color, including hover, loading and disabled states.
 
 The Login and Registration settings include compact previews rendered from the real front-end forms so authentication changes can be checked without leaving the dashboard.
 

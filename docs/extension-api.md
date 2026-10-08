@@ -106,6 +106,59 @@ The older `hmdia_email_user_nav_items`, `hmdia_email_admin_nav_items` and `hmdia
 
 Add-ons may depend on Core. Core must never directly require a commercial add-on implementation. Premium/third-party providers register into Core and Core asks the registry whether a feature is available.
 
+## Optional authentication form provider controls (Core 2.0.91)
+
+`HMDIA_Registration_Frontend::FORM_PROVIDER_API_VERSION` is `1`. These interfaces add presentation controls to HMDIA's custom login and registration forms; they do not enable an authentication method, authorize a request, create an account, or change Core's existing authentication or registration validation.
+
+The `hmdia_registration_signin_provider_controls( $providers, $context )` filter receives an empty array. Contributions use a unique canonical lowercase provider ID (up to 64 characters), excluding Core's reserved IDs `password`, `email_code`, `magic_link`, `sms_code`, and `passkey`. Each definition must contain a callable `render_callback`:
+
+```php
+add_filter( 'hmdia_registration_signin_provider_controls', function ( $providers, $context ) {
+    if ( My_HMDIA_Provider::ready_for_form( $context ) ) {
+        $providers['example-provider'] = array(
+            'render_callback' => array( My_HMDIA_Provider::class, 'render_login_control' ),
+        );
+    }
+    return $providers;
+}, 10, 2 );
+```
+
+The context is server-generated and contains `surface` (`login`), the sanitized existing `auth_context`, and a boolean `popup`. Core counts valid contributions when deciding whether to display “Use another sign-in method.” Provider callbacks run once inside its method menu, immediately after “Send an email code”; if that method is disabled, they run after the remaining Core controls. Contributions retain their array order. An absent or inactive provider leaves the existing menu unchanged.
+
+`hmdia_registration_registration_provider_controls( $context )` is an action after the normal registration form and before its account prompt. Its context has the same fields, with `surface` set to `registration`. Providers render their optional registration control through this action. The existing form and its normal submission handler continue to own all required fields, password rules, Terms, CAPTCHA, configured verification, role restrictions, and approval.
+
+Callbacks receive the context and echo their markup. Providers own context-appropriate escaping, availability checks, script/style enqueues, status messages, and their server handlers. Use a non-submit button and provider-specific data attributes; Core's `data-ui-auth-method-choice` is reserved for its built-in form methods. Enqueue external services only when the administrator has enabled and configured the provider, and document each service and the data it receives. Recheck provider availability and authorization in every handler; a displayed button is never proof of permission or identity.
+
+The rendering hooks do not authorize account association. A provider assisting the existing registration form must independently bind verified identity proof to the visitor and signup transaction, and associate it only with the exact newly created account. Existing matching-email accounts require an explicit safe account-linking flow. Authentication completion must preserve account restrictions, security-policy decisions, required second factors, and WordPress's final cookie vetoes.
+
+
+## Verified provider registration (Core 2.0.92)
+
+`HMDIA_Registration_Frontend::VERIFIED_REGISTRATION_API_VERSION` is `1`. This is a trusted installed PHP integration, with no public Core AJAX or REST endpoint. The provider verifies its credential on the server and owns expiring, browser-bound authorization, replay protection and safe account association. Browser email claims are never sufficient.
+
+`create_verified_provider_registration( $identity, $context = array() )` accepts only `email`, optional `given_name`/`family_name`, and boolean `email_authoritative` in the identity. Context accepts `scope` (`registration` or `popup_registration`), the matching boolean `popup`, empty `auth_context`, and a canonical provider slug. The call requires POST, the normal `sav_frontend` nonce in `nonce`, and the matching Core popup marker when applicable. WooCommerce contexts are outside this contract.
+
+Core requires authoritative email proof and retains normal registration rate limits, CAPTCHA/honeypot, access and email-conflict checks, required fields/custom uploads, Terms, WordPress registration validation, safe role selection, approval and metadata. SMS registration and non-authoritative email require the ordinary verified signup path. The new account uses Core's passwordless-account marker and an internal random password. The result is the exact newly created `WP_User` or a `WP_Error`; recoverable missing requirements include `required_fields` in error data. It never authenticates a user or changes an existing account.
+
+`verify_provider_registration_captcha( $scope )` accepts only the two registration scopes. It runs Core's unchanged CAPTCHA validator and shares an actually successful configured reCAPTCHA result with a later sign-in policy check for the same token, scope and PHP request. Disabled or failed validation never establishes a cached policy result. Ordinary authentication callers continue to use their existing validators.
+
+After securely associating the exact new account, call `notify_verified_provider_registration( $user )` once in the same request. It validates request-local creation provenance, runs the existing before-registration hook, rechecks approval, then triggers the existing pending-approval notification or configured registration mailers. It returns `false` for pending approval, `true` for an allowed account, or `WP_Error`; it creates no session. `verified_provider_account_url( $user )` supplies the safe Account destination only for that request's newly created user.
+
+The provider must authenticate through native WordPress/security checks and required second factors before granting access or emitting `hmdia_registration_completed`. Creation, pending approval, a pending second factor and rejected cookies are not successful sign-in. Existing users must be associated through explicit local authentication and a safe linking flow; matching email alone never authorizes association.
+
+## General settings contributions (Core 2.0.92)
+
+`HMDIA_Registration_Settings::GENERAL_SETTINGS_API_VERSION` is `1`. Register data-only sections through `hmdia_registration_general_settings_sections`. Core supplies the existing navigation, form, help, fields, dirty-state controls and saver; contributions must not create another form or save bar.
+
+When `HMDIA_Registration_Settings::GENERAL_SETTINGS_SIGNIN_SLOT_VERSION` is defined and at least `1`, a section can set `placement` to `signin_methods`. Core renders its existing fields beneath the native sign-in toggles in General → Authentication → Sign-in Methods, without creating a sidebar tab or separate panel. The section ID, `hmdia_general_addons` input namespace, presence marker and validate/save callbacks remain the same. This display slot does not add the contribution to Core's default-method list or alter native sign-in settings. Omit `placement`, or use `panel`, for the existing standalone section; providers should retain that fallback on older Core versions.
+
+The filter returns canonical section IDs mapped to `title`, optional `icon` (`dashicons-*`), `after` (a native General section), `fields`, callable `validate_callback`, and callable `save_callback`. Each field has a canonical name, `label`, `type` (`toggle` or `text`), scalar `value`, and optional string-array `help`; text fields may specify `maxlength`, `pattern`, `placeholder` and `guidance`. In Core 2.0.97+, an inline `signin_methods` toggle may set the strict boolean `pro_badge` to `true` to display the standard Pro crown beside its label. The badge is presentation only; providers remain responsible for entitlement and authentication checks, and the control's submitted value and enabled state are unchanged. Optional section descriptors include `notices` (`state` and `text`), string-array `guidance` and `links` (`label` and `url`). In Core 2.0.98+, a section can set the strict boolean `disabled` to `true` to disable its contributed controls and `settings_present` marker together. Disabled contributions are omitted from native form submission, so an unrelated save preserves their values. This rendering state is not server authorization; providers must still enforce entitlement and permissions in validation and save callbacks. Missing, false or nonboolean `disabled` values retain the enabled rendering. Core escapes every descriptor and limits contributions to 16 sections with 16 fields each. Native section IDs are reserved.
+
+In Core 2.0.99+, a panel section can set the strict boolean `pro_badge` to `true` to display the same Pro crown beside its heading. Missing, false or nonboolean values do not add the badge; it has no authorization effect.
+
+Core 2.0.99 also supplies display-only fallback previews for the absent `google` and `passkey_login` section IDs. They are disabled and contain neither submitted input names nor a presence marker. They are outside the provider registry and have no validation/save callbacks or access to Pro options. A valid real contribution with the same ID replaces its preview, including during a sequential upgrade; Core does not override that provider's settings or entitlement rules. Use the paired current Pro release for its Google save protections.
+
+Values submit as `hmdia_general_addons[section_id][field_name]` with a Core-generated `settings_present` marker. Core checks its existing capability/nonce and request shape, then passes unslashed values to validation before normal saving. Validation must return a normalized array or `WP_Error` without writing. After all validations pass, the save callback persists its own option and returns `true` or `WP_Error`. Values never enter Core's authentication settings array. Omitted contributions and Core's General reset preserve the add-on's existing values. Deep links use `general_section=section_id#general`.
 
 ## Optional sign-in policy bridge (Core 2.0.58)
 

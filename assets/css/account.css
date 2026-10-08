@@ -519,7 +519,7 @@
 
 
 /* Recent-authentication dialog for sensitive account actions. */
-.ui-reauth-overlay{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.34);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:24px}.ui-reauth-dialog{width:min(440px,100%);box-sizing:border-box;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 24px 70px rgba(15,23,42,.22);padding:26px}.ui-reauth-dialog h3{margin:0 0 8px;font-size:20px;line-height:1.3;font-weight:650;color:#111827}.ui-reauth-copy{margin:0 0 18px;color:#64748b;line-height:1.55}.ui-reauth-field{display:flex;flex-direction:column;gap:7px;font-weight:600;color:#334155}.ui-reauth-field input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font:inherit;background:#fff;color:#111827;outline:0}.ui-reauth-field input:focus{border-color:#4F46E5;box-shadow:0 0 0 3px rgba(79,70,229,.12)}.ui-reauth-error{margin-top:10px;padding:9px 11px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:13px}.ui-reauth-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.ui-reauth-actions button{min-height:38px;padding:7px 15px;border-radius:9px;font-weight:600;cursor:pointer}.ui-reauth-cancel{border:1px solid #d1d5db;background:#fff;color:#374151}.ui-reauth-confirm{border:1px solid #4F46E5;background:#4F46E5;color:#fff}.ui-reauth-actions button:disabled{opacity:.62;cursor:wait}@media(max-width:600px){.ui-reauth-overlay{padding:14px}.ui-reauth-dialog{padding:20px}}
+.ui-reauth-overlay{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.34);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:24px}.ui-reauth-dialog{width:min(440px,100%);box-sizing:border-box;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 24px 70px rgba(15,23,42,.22);padding:26px}.ui-reauth-dialog h3{margin:0 0 8px;font-size:20px;line-height:1.3;font-weight:650;color:#111827}.ui-reauth-copy{margin:0 0 18px;color:#64748b;line-height:1.55}.ui-reauth-field{display:flex;flex-direction:column;gap:7px;font-weight:600;color:#334155}.ui-reauth-field input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font:inherit;background:#fff;color:#111827;outline:0}.ui-reauth-field input:focus{border-color:var(--ui-primary,#4f46e5)!important;box-shadow:0 0 0 3px rgba(79,70,229,.12)!important}.ui-reauth-error{margin-top:10px;padding:9px 11px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:13px}.ui-reauth-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.ui-reauth-actions button{min-height:38px;padding:7px 15px;border-radius:9px;font-weight:600;cursor:pointer}.ui-reauth-cancel{border:1px solid #d1d5db;background:#fff;color:#374151}.ui-reauth-confirm{border:1px solid #4F46E5;background:#4F46E5;color:#fff}.ui-reauth-actions button:disabled{opacity:.62;cursor:wait}@media(max-width:600px){.ui-reauth-overlay{padding:14px}.ui-reauth-dialog{padding:20px}}
 
 /* v2.0.13 — administrator-added Account action links use navigation styling,
    not Account button styling. This keeps their color, spacing, typography,
@@ -598,4 +598,31 @@
 .ui-account-shell.ui-account-hide-passkeys [data-ui-passkey-card],
 .ui-account-shell.ui-account-hide-recovery [data-ui-recovery-card] {
     display: none !important;
+}
+
+/* Body-portalled confirmation actions retain the Account palette. */
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-cancel,
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-confirm{
+  appearance:none!important;
+  border:1px solid var(--ui-primary,#4f46e5)!important;
+  background:#fff!important;
+  color:var(--ui-primary,#4f46e5)!important;
+  box-shadow:none!important;
+}
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-confirm{
+  background:var(--ui-primary,#4f46e5)!important;
+  color:#fff!important;
+}
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-cancel:hover:not(:disabled){
+  background:#eef2ff!important;
+  background:color-mix(in srgb,var(--ui-primary,#4f46e5) 8%,#fff)!important;
+}
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-confirm:hover:not(:disabled){
+  background:var(--ui-primary,#4f46e5)!important;
+  background:color-mix(in srgb,var(--ui-primary,#4f46e5) 88%,#000)!important;
+}
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-cancel:focus-visible,
+.ui-reauth-overlay .ui-reauth-actions .ui-reauth-confirm:focus-visible{
+  outline:2px solid var(--ui-primary,#4f46e5)!important;
+  outline-offset:3px!important;
 }

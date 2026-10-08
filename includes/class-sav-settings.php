@@ -9,6 +9,10 @@ if ( ! trait_exists( 'HMDIA_Registration_Settings_Wizard' ) ) {
 
 class HMDIA_Registration_Settings {
     const SCHEMA_VERSION = 20040;
+    /** Data-only General settings contributions, including their own save namespace. */
+    const GENERAL_SETTINGS_API_VERSION = 1;
+    /** Display-only placement inside Authentication → Sign-in Methods. */
+    const GENERAL_SETTINGS_SIGNIN_SLOT_VERSION = 1;
     use HMDIA_Registration_Settings_Migrations;
     use HMDIA_Registration_Settings_Pages;
     use HMDIA_Registration_Settings_Wizard;
@@ -18,6 +22,215 @@ class HMDIA_Registration_Settings {
     private static $defaults_cache = null;
     private static $value_cache = array();
     private static $saved_cache = null;
+    private $general_addon_sections = null;
+
+    /**
+     * Public integration contract: Core owns navigation, controls, help and saving.
+     * Each trusted provider supplies fields and validate/save callbacks; values stay
+     * in its own option, never in the Core authentication settings array.
+     */
+    private function general_addon_sections() {
+        if ( null !== $this->general_addon_sections ) {
+            return $this->general_addon_sections;
+        }
+        $this->general_addon_sections = array();
+        $sections = apply_filters( 'hmdia_registration_general_settings_sections', array() );
+        if ( ! is_array( $sections ) ) {
+            return $this->general_addon_sections;
+        }
+        $native = array( 'setup', 'authentication', 'security', 'access', 'spam', 'sms' );
+        foreach ( array_slice( $sections, 0, 16, true ) as $id => $section ) {
+            if ( ! is_string( $id ) || ! preg_match( '/\A[a-z][a-z0-9_-]{0,63}\z/D', $id ) || in_array( $id, $native, true ) || ! is_array( $section ) || empty( $section['title'] ) || ! is_string( $section['title'] ) || empty( $section['fields'] ) || ! is_array( $section['fields'] ) || count( $section['fields'] ) > 16 || ! isset( $section['validate_callback'], $section['save_callback'] ) || ! is_callable( $section['validate_callback'] ) || ! is_callable( $section['save_callback'] ) ) {
+                continue;
+            }
+            $valid = true;
+            foreach ( $section['fields'] as $name => $field ) {
+                if ( ! is_string( $name ) || ! preg_match( '/\A[a-z][a-z0-9_-]{0,63}\z/D', $name ) || 'settings_present' === $name || ! is_array( $field ) || empty( $field['label'] ) || ! is_string( $field['label'] ) || ! isset( $field['type'], $field['value'] ) || ! in_array( $field['type'], array( 'toggle', 'text' ), true ) || ! is_scalar( $field['value'] ) ) {
+                    $valid = false;
+                    break;
+                }
+            }
+            if ( ! $valid ) {
+                continue;
+            }
+            $section['after'] = isset( $section['after'] ) && in_array( $section['after'], $native, true ) ? $section['after'] : 'authentication';
+            $section['placement'] = isset( $section['placement'] ) && 'signin_methods' === $section['placement'] ? 'signin_methods' : 'panel';
+            $section['icon'] = isset( $section['icon'] ) && is_string( $section['icon'] ) && preg_match( '/\Adashicons-[a-z0-9-]+\z/D', $section['icon'] ) ? $section['icon'] : 'dashicons-admin-generic';
+            $this->general_addon_sections[ $id ] = $section;
+        }
+        return $this->general_addon_sections;
+    }
+
+    /** Missing Pro controls are display-only; they never join the save registry. */
+    private function general_addon_display_sections() {
+        $sections = $this->general_addon_sections();
+        if ( ! isset( $sections['google'] ) ) {
+            $sections['google'] = array(
+                'title' => __( 'Google Sign-In', 'hmdia-login-registration' ),
+                'icon' => 'dashicons-google',
+                'after' => 'authentication',
+                'placement' => 'panel',
+                'pro_badge' => true,
+                'fields' => array(
+                    'enabled' => array(
+                        'label' => __( 'Enable Google Sign-In', 'hmdia-login-registration' ),
+                        'type' => 'toggle',
+                        'value' => false,
+                        'help' => array(
+                            __( 'Allow users to sign in or register with Google on both HMDIA forms. Requires a configured Web client ID.', 'hmdia-login-registration' ),
+                            __( 'Existing accounts must connect Google after signing in locally. Site verification, approval and two-factor rules still apply. This feature loads Google Identity Services.', 'hmdia-login-registration' ),
+                        ),
+                    ),
+                    'client_id' => array(
+                        'label' => __( 'Google Web client ID', 'hmdia-login-registration' ),
+                        'type' => 'text',
+                        'value' => '',
+                        'maxlength' => 255,
+                        'pattern' => '[0-9]+-[A-Za-z0-9_\-]+\.apps\.googleusercontent\.com',
+                        'placeholder' => '123456789-example.apps.googleusercontent.com',
+                        'help' => array(
+                            __( 'Paste the Client ID from a Google Auth Platform Web application. Add this site’s HTTPS origin to Authorized JavaScript origins. No client secret or redirect URI is needed.', 'hmdia-login-registration' ),
+                        ),
+                    ),
+                ),
+            );
+        }
+        if ( ! isset( $sections['passkey_login'] ) ) {
+            $sections['passkey_login'] = array(
+                'title' => __( 'Passkey', 'hmdia-login-registration' ),
+                'icon' => 'dashicons-admin-network',
+                'after' => 'authentication',
+                'placement' => 'signin_methods',
+                'fields' => array(
+                    'enabled' => array(
+                        'label' => __( 'Passkey', 'hmdia-login-registration' ),
+                        'pro_badge' => true,
+                        'type' => 'toggle',
+                        'value' => false,
+                        'help' => array(
+                            __( 'Allow existing users to sign in with a passkey added in Account → Security. Users enter their account email before the device prompt.', 'hmdia-login-registration' ),
+                            __( 'Passkey sign-in is separate from two-factor verification and does not register new accounts.', 'hmdia-login-registration' ),
+                        ),
+                    ),
+                ),
+            );
+        }
+        return $sections;
+    }
+
+    private function general_addon_nav( $after ) {
+        foreach ( $this->general_addon_display_sections() as $id => $section ) {
+            if ( 'panel' !== $section['placement'] || $after !== $section['after'] ) {
+                continue;
+            }
+            ?>
+            <button type="button" class="<?php echo $this->requested_general_addon() === $id ? 'active' : ''; ?>" data-general-settings-tab="<?php echo esc_attr( $id ); ?>" aria-selected="<?php echo $this->requested_general_addon() === $id ? 'true' : 'false'; ?>"><span class="dashicons <?php echo esc_attr( $section['icon'] ); ?>" aria-hidden="true"></span><span><?php echo esc_html( $section['title'] ); ?></span></button>
+            <?php
+        }
+    }
+
+    private function requested_general_addon() {
+        $id = HMDIA_Registration_Security::get_scalar( 'general_section', 64 );
+        $sections = $this->general_addon_display_sections();
+        return is_string( $id ) && isset( $sections[ $id ] ) && 'panel' === $sections[ $id ]['placement'] ? $id : '';
+    }
+
+    private function general_addon_panels() {
+        $providers = $this->general_addon_sections();
+        foreach ( $this->general_addon_display_sections() as $id => $section ) {
+            if ( 'panel' !== $section['placement'] ) { continue; }
+            ?>
+            <section class="sav-general-settings-panel sav-general-addon-panel<?php echo $this->requested_general_addon() === $id ? ' active' : ''; ?>" data-general-settings-panel="<?php echo esc_attr( $id ); ?>" <?php echo $this->requested_general_addon() === $id ? '' : 'hidden'; ?>>
+                <h2 class="sav-option-heading-line"><span><?php echo esc_html( $section['title'] ); ?></span><?php if ( isset( $section['pro_badge'] ) && true === $section['pro_badge'] ) : ?> <span class="sav-pro-badge" data-sav-pro-feature="<?php echo esc_attr( $section['title'] ); ?>">PRO</span><?php endif; ?></h2>
+                <div class="sav-general-block">
+                    <?php $this->general_addon_fields( $id, $section, false, ! isset( $providers[ $id ] ) ); ?>
+                </div>
+            </section>
+            <?php
+        }
+    }
+
+    /** Missing-provider previews have disabled controls without a save namespace. */
+    private function general_addon_fields( $id, $section, $signin_slot = false, $preview_only = false ) {
+        $is_disabled = $preview_only || ( isset( $section['disabled'] ) && true === $section['disabled'] );
+        ?>
+        <?php if ( ! $preview_only ) : ?><input type="hidden" name="hmdia_general_addons[<?php echo esc_attr( $id ); ?>][settings_present]" value="1" <?php disabled( $is_disabled ); ?>><?php endif; ?>
+        <?php foreach ( $section['fields'] as $name => $field ) :
+            $input_name = 'hmdia_general_addons[' . $id . '][' . $name . ']';
+            $input_id = 'hmdia-general-addon-' . $id . '-' . $name;
+            $help = isset( $field['help'] ) && is_array( $field['help'] ) ? array_filter( $field['help'], 'is_string' ) : array();
+            ?>
+            <?php if ( 'toggle' === $field['type'] ) : ?>
+                <div class="sav-toggle-row<?php echo $signin_slot ? ' sav-signin-method-toggle' : ''; ?>">
+                    <?php if ( $signin_slot ) : ?><span><?php endif; ?>
+                    <span class="sav-option-label-line"><label for="<?php echo esc_attr( $input_id ); ?>"><strong><?php echo esc_html( $field['label'] ); ?><?php if ( $signin_slot && isset( $field['pro_badge'] ) && true === $field['pro_badge'] ) : ?> <span class="sav-pro-badge sav-pro-inline-badge" data-sav-pro-feature="<?php echo esc_attr( $field['label'] ); ?>">PRO</span><?php endif; ?></strong></label><?php self::render_info_help( $input_id, $field['label'], $help, true ); ?></span>
+                    <?php if ( $signin_slot ) : ?></span><?php endif; ?>
+                    <span class="sav-switch"><input id="<?php echo esc_attr( $input_id ); ?>" type="checkbox" <?php if ( ! $preview_only ) : ?>name="<?php echo esc_attr( $input_name ); ?>"<?php endif; ?> value="1" <?php checked( ! $preview_only && ! empty( $field['value'] ) ); ?> <?php disabled( $is_disabled ); ?>><i aria-hidden="true"></i></span>
+                </div>
+            <?php else : ?>
+                <div class="sav-field">
+                    <span class="sav-option-label-line"><label for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html( $field['label'] ); ?></label><?php self::render_info_help( $input_id, $field['label'], $help, true ); ?></span>
+                    <input id="<?php echo esc_attr( $input_id ); ?>" <?php if ( ! $preview_only ) : ?>name="<?php echo esc_attr( $input_name ); ?>"<?php endif; ?> type="text" value="<?php echo esc_attr( $preview_only ? '' : (string) $field['value'] ); ?>" autocomplete="off" spellcheck="false" <?php disabled( $is_disabled ); ?> <?php foreach ( array( 'maxlength', 'pattern', 'placeholder' ) as $attribute ) : if ( isset( $field[ $attribute ] ) && is_scalar( $field[ $attribute ] ) ) : ?><?php echo esc_attr( $attribute ); ?>="<?php echo esc_attr( $field[ $attribute ] ); ?>" <?php endif; endforeach; ?>>
+                    <?php if ( isset( $field['guidance'] ) && is_string( $field['guidance'] ) ) : ?><small><?php echo esc_html( $field['guidance'] ); ?></small><?php endif; ?>
+                </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <?php foreach ( isset( $section['notices'] ) && is_array( $section['notices'] ) ? $section['notices'] : array() as $notice ) :
+            if ( ! is_array( $notice ) || empty( $notice['text'] ) || ! is_string( $notice['text'] ) ) { continue; }
+            $state = isset( $notice['state'] ) && in_array( $notice['state'], array( 'success', 'warning', 'error', 'info' ), true ) ? $notice['state'] : 'info';
+            ?>
+            <p class="sav-inline-notice is-<?php echo esc_attr( $state ); ?>"><?php echo esc_html( $notice['text'] ); ?></p>
+        <?php endforeach; ?>
+        <?php foreach ( isset( $section['guidance'] ) && is_array( $section['guidance'] ) ? $section['guidance'] : array() as $guidance ) : if ( is_string( $guidance ) ) : ?>
+            <p class="description"><?php echo esc_html( $guidance ); ?></p>
+        <?php endif; endforeach; ?>
+        <?php foreach ( isset( $section['links'] ) && is_array( $section['links'] ) ? $section['links'] : array() as $link ) : if ( is_array( $link ) && isset( $link['label'], $link['url'] ) && is_string( $link['label'] ) && is_string( $link['url'] ) && esc_url( $link['url'] ) ) : ?>
+            <p><a href="<?php echo esc_url( $link['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $link['label'] ); ?></a></p>
+        <?php endif; endforeach; ?>
+        <?php
+    }
+
+    /** Display only: native sign-in defaults and saving remain independent. */
+    private function general_addon_signin_fields() {
+        $providers = $this->general_addon_sections();
+        foreach ( $this->general_addon_display_sections() as $id => $section ) {
+            if ( 'signin_methods' === $section['placement'] ) {
+                $this->general_addon_fields( $id, $section, true, ! isset( $providers[ $id ] ) );
+            }
+        }
+    }
+
+    /** Validate every submitted contribution before the Core saver writes anything. */
+    private function validate_general_addons() {
+        $posted = HMDIA_Registration_Security::post_array( 'hmdia_general_addons' );
+        if ( null === $posted ) {
+            return array(); // An unrendered/deactivated provider never resets stored data.
+        }
+        $sections = $this->general_addon_sections();
+        if ( ! HMDIA_Registration_Security::validate_data_tree( $posted ) || count( $posted ) > 16 || array_diff( array_keys( $posted ), array_keys( $sections ) ) ) {
+            return new WP_Error( 'general_addon_shape', __( 'The add-on settings request is invalid. No settings were changed.', 'hmdia-login-registration' ) );
+        }
+        $clean = array();
+        foreach ( $posted as $id => $input ) {
+            if ( ! is_array( $input ) || array_diff( array_keys( $input ), array_merge( array( 'settings_present' ), array_keys( $sections[ $id ]['fields'] ) ) ) ) {
+                return new WP_Error( 'general_addon_shape', __( 'The add-on settings request is invalid. No settings were changed.', 'hmdia-login-registration' ) );
+            }
+            $value = call_user_func( $sections[ $id ]['validate_callback'], $input );
+            if ( is_wp_error( $value ) ) { return $value; }
+            if ( ! is_array( $value ) || ! HMDIA_Registration_Security::validate_data_tree( $value ) ) {
+                return new WP_Error( 'general_addon_shape', __( 'The add-on settings could not be validated. No settings were changed.', 'hmdia-login-registration' ) );
+            }
+            $clean[ $id ] = $value;
+        }
+        return $clean;
+    }
+
+    private function general_addon_save_error( WP_Error $error ) {
+        if ( wp_doing_ajax() ) {
+            wp_send_json_error( array( 'message' => $error->get_error_message(), 'code' => $error->get_error_code() ), 400 );
+        }
+        wp_die( esc_html( $error->get_error_message() ), '', array( 'response' => 400, 'back_link' => true ) );
+    }
 
     public static function clear_cache() {
         self::$value_cache = array();
@@ -4273,7 +4486,10 @@ SVG;
                                 <button type="button" data-tab="tools">Tools</button>
                                 <button type="button" data-tab="addons"><?php esc_html_e( 'License & Addons', 'hmdia-login-registration' ); ?></button>
                             </div>
-                            <span class="hmdia-registration-header-version"><?php echo esc_html( sprintf( /* translators: %s: plugin version. */ __( 'Version %s', 'hmdia-login-registration' ), HMDIA_REGISTRATION_VERSION ) ); ?></span>
+                            <div class="hmdia-registration-header-meta">
+                                <a class="hmdia-registration-header-documentation" href="<?php echo esc_url( 'https://hmdia.com/docs/getting-started/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Documentation', 'hmdia-login-registration' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                                <span class="hmdia-registration-header-version"><?php echo esc_html( sprintf( /* translators: %s: plugin version. */ __( 'Version %s', 'hmdia-login-registration' ), HMDIA_REGISTRATION_VERSION ) ); ?></span>
+                            </div>
                         </nav>
                         <div class="sav-settings-save-bar" data-sav-settings-save-bar hidden style="display:none!important" role="group" aria-label="<?php esc_attr_e( 'Save settings', 'hmdia-login-registration' ); ?>">
                             <button type="button" class="button" data-sav-settings-cancel><?php esc_html_e( 'Cancel', 'hmdia-login-registration' ); ?></button>
@@ -4285,12 +4501,18 @@ SVG;
                             <div class="sav-general-settings-workspace" data-general-settings-workspace>
                                 <div class="sav-settings-sidebar sav-general-settings-sidebar">
                                 <nav class="sav-general-settings-nav" aria-label="General settings sections">
-                                    <button type="button" class="active" data-general-settings-tab="setup" aria-selected="true"><span class="dashicons dashicons-admin-home" aria-hidden="true"></span><span><?php esc_html_e( 'Setup', 'hmdia-login-registration' ); ?></span></button>
+                                    <button type="button" class="<?php echo $this->requested_general_addon() ? '' : 'active'; ?>" data-general-settings-tab="setup" aria-selected="<?php echo $this->requested_general_addon() ? 'false' : 'true'; ?>"><span class="dashicons dashicons-admin-home" aria-hidden="true"></span><span><?php esc_html_e( 'Setup', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'setup' ); ?>
                                     <button type="button" data-general-settings-tab="authentication" aria-selected="false"><span class="dashicons dashicons-lock" aria-hidden="true"></span><span><?php esc_html_e( 'Authentication', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'authentication' ); ?>
                                     <button type="button" data-general-settings-tab="security" aria-selected="false"><span class="dashicons dashicons-shield" aria-hidden="true"></span><span><?php esc_html_e( 'Sessions', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'security' ); ?>
                                     <button type="button" data-general-settings-tab="access" aria-selected="false"><span class="dashicons dashicons-privacy" aria-hidden="true"></span><span><?php esc_html_e( 'Access Control', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'access' ); ?>
                                     <button type="button" data-general-settings-tab="spam" aria-selected="false"><span class="dashicons dashicons-shield-alt" aria-hidden="true"></span><span><?php esc_html_e( 'Captcha', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'spam' ); ?>
                                     <button type="button" data-general-settings-tab="sms" aria-selected="false"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span><span><?php esc_html_e( 'SMS', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->general_addon_nav( 'sms' ); ?>
                                 </nav>
                                 <?php $this->tab_reset_footer( 'general' ); ?>
                                 </div>
@@ -4315,7 +4537,7 @@ SVG;
                                     $show_password_code_settings = $show_code_delivery_settings || $password_registration;
                                     $sms_configured = class_exists( 'HMDIA_Registration_SMS' ) && HMDIA_Registration_SMS::configured();
                                     ?>
-                                    <section class="sav-general-settings-panel active" data-general-settings-panel="setup">
+                                    <section class="sav-general-settings-panel<?php echo $this->requested_general_addon() ? '' : ' active'; ?>" data-general-settings-panel="setup" <?php echo $this->requested_general_addon() ? 'hidden' : ''; ?>>
                                         <h2 class="sav-setup-panel-heading"><span><?php esc_html_e( 'Setup', 'hmdia-login-registration' ); ?></span><a class="sav-run-setup-wizard" href="<?php echo esc_url( $this->setup_wizard_url() ); ?>"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span><span><?php esc_html_e( 'Run Setup Wizard', 'hmdia-login-registration' ); ?></span><span class="dashicons dashicons-arrow-right-alt2 sav-run-setup-wizard-arrow" aria-hidden="true"></span></a></h2>
                                         <div class="sav-general-block">
                                             <div class="sav-grid two compact sav-control-grid">
@@ -4554,6 +4776,7 @@ SVG;
                                                         <?php $this->checkbox( 'signin_sms_enabled', 'SMS code', '', 'sav-signin-method-toggle sav-signin-sms-method' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ), true, false ); ?>
                                                         <?php $this->checkbox( 'signin_email_code_enabled', 'Email code', '', 'sav-signin-method-toggle sav-signin-email-code-method', true, false ); ?>
                                                         <?php $this->checkbox( 'signin_magic_link_enabled', 'Magic link', '', 'sav-signin-method-toggle sav-signin-magic-link-method', true, false ); ?>
+                                                        <?php $this->general_addon_signin_fields(); ?>
                                                     </div>
                                                 </div>
                                                 <div class="sav-general-column sav-signin-methods-default-column">
@@ -4867,6 +5090,7 @@ SVG;
                                             <?php $this->textarea( 'protected_page_message', 'Access-denied message', 'Shown when message mode is selected or a signed-in user does not have an allowed role.', 3 ); ?>
                                         </div>
                                     </section>
+                                    <?php $this->general_addon_panels(); ?>
                                 </div>
                             </div>
                         </section>
@@ -7571,7 +7795,7 @@ SVG;
             wp_die( esc_html__( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) );
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'sav', 'sav_default_pages' ) );
+        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'hmdia_general_addons', 'sav', 'sav_default_pages' ) );
 
         // Reject malformed design JSON before any settings or proxy option is changed.
         HMDIA_Registration_Security::post_json( 'hmdia_form_design_payload', 524288, 32 );
@@ -7619,6 +7843,11 @@ SVG;
             );
             wp_safe_redirect( $url . '#general' );
             exit;
+        }
+
+        $general_addon_values = $this->validate_general_addons();
+        if ( is_wp_error( $general_addon_values ) ) {
+            $this->general_addon_save_error( $general_addon_values );
         }
 
         $in = $importing
@@ -8473,6 +8702,13 @@ SVG;
         }
 
         $out['uninstall_pages'] = ! empty( $out['uninstall_cleanup'] ) && ! empty( $out['uninstall_pages'] ) ? 1 : 0;
+        foreach ( $general_addon_values as $general_addon_id => $general_addon_value ) {
+            $general_addon_sections = $this->general_addon_sections();
+            $general_addon_saved = call_user_func( $general_addon_sections[ $general_addon_id ]['save_callback'], $general_addon_value );
+            if ( is_wp_error( $general_addon_saved ) ) {
+                $this->general_addon_save_error( $general_addon_saved );
+            }
+        }
         update_option( 'hmdia_registration_settings', $out );
         do_action( 'hmdia_settings_saved', $out, $in, $active_tab );
         self::sync_uninstall_cleanup_preference( ! empty( $out['uninstall_cleanup'] ), ! empty( $out['uninstall_pages'] ) );

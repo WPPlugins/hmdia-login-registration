@@ -1,3 +1,46 @@
+# 2.1.0 - 2026-10-07
+- Show locked Passkey and Google Sign-In settings previews even when Pro is not installed; real add-on contributions replace them without duplicate controls.
+- Reuse the standard Pro crown in contributed section headings. Preview controls are disabled, unnamed and excluded from settings saving.
+- Preserve Core authentication, email handlers, defaults, settings storage and frontend login methods.
+
+# 2.0.98 - 2026-10-07
+- Allow providers to disable their General settings controls and presence marker together, preserving omitted add-on preferences during unrelated settings saves.
+- Keep Core authentication, email handlers, native settings saving and Google Sign-In unchanged.
+
+# 2.0.97 - 2026-10-07
+- Add a Documentation link immediately before the version in the settings header, with narrow-screen wrapping and visible keyboard focus.
+- Support the standard Pro crown on inline sign-in setting labels without changing their controls or saving.
+- Preserve authentication, email handlers, license checks and saved settings.
+
+# 2.0.96 - 2026-10-07
+- Switch passkey selection to an email-only identity field and open the device prompt only after valid email submission.
+- Add a display-only General settings contribution slot beneath the native sign-in toggles, allowing Pro's existing passkey option to appear beneath Magic link without a separate sidebar tab.
+- Keep passkey verification and email binding in Pro. Core PHP authentication and email handlers, stored options, configured defaults and other login methods retain their existing behavior.
+- Apply configured frontend main colors to ordinary control hover, loading and disabled states; preserve error and destructive-action styling.
+
+# 2.0.95
+- Extend the passkey frontend interaction to send required CAPTCHA evidence and continue through Pro's independent two-factor challenge.
+- Keep primary passkey verification and the default-off setting in Pro. Core PHP authentication and email handlers are unchanged.
+- Preserve other enabled sign-in methods, the configured default and existing settings.
+
+# 2.0.94
+- Add matching decorative icons to built-in sign-in choices.
+- Show password first among enabled alternatives, followed by available passkey and provider controls, email code, Magic Link and SMS code.
+- Keep the selected method in the main form and preserve the configured default method.
+
+# 2.0.93
+- Keep General add-on toggle explanation icons beside their option labels, using the existing settings components.
+- Preserve authentication, email, settings storage and ordinary form behavior.
+
+# 2.0.92
+- Add a bounded provider-registration extension that reuses registration checks, locked creation, safe roles, account metadata, approval and existing notification services without issuing authentication cookies.
+- Add structured General settings contributions so Pro settings can inherit the Core sidebar, form and save workflow.
+- Preserve ordinary login, registration, verification and settings behavior.
+
+# 2.0.91
+- Add provider display hooks after the email-code login option and on the registration form.
+- Document the display contract for optional Pro providers without changing Core authentication or email handlers.
+
 # 2.0.90
 - Show the settings Save button when Design Templates are changed.
 

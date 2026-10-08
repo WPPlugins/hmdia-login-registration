@@ -37,6 +37,13 @@
                     }, method = data.method || 'password';
                     var overlay = document.createElement('div');
                     overlay.className = 'ui-reauth-overlay';
+                    var paletteSource = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-ui-account]') : null;
+                    paletteSource = paletteSource || roots[0];
+                    if (paletteSource && window.getComputedStyle) {
+                        var palette = window.getComputedStyle(paletteSource);
+                        var primaryColor = palette.getPropertyValue('--ui-account-primary').trim() || palette.getPropertyValue('--ui-primary').trim();
+                        if (primaryColor) overlay.style.setProperty('--ui-primary', primaryColor);
+                    }
                     var dialog = document.createElement('div');
                     dialog.className = 'ui-reauth-dialog';
                     dialog.setAttribute('role', 'dialog');

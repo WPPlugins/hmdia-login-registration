@@ -535,7 +535,7 @@
 
   function applyLoginAuthMethod(root, method) {
     var form = root.querySelector('[data-ui-form="login"]');
-    if (!form) return;
+    if (!form || form.hasAttribute('data-ui-primary-passkey-pending')) return;
 
     var methodInput = form.querySelector('[data-ui-auth-method]');
     var passwordWrap = form.querySelector('[data-ui-password-method-field]');
@@ -545,35 +545,39 @@
     var menu = root.querySelector('[data-ui-auth-method-menu]');
     var toggle = root.querySelector('[data-ui-auth-method-toggle]');
     var identityGroups = form.querySelectorAll('[data-ui-login-identity-group]');
-    var allowed = ['password', 'email_code', 'magic_link', 'sms_code'];
+    var allowed = ['password', 'email_code', 'magic_link', 'sms_code', 'passkey'];
 
     if (allowed.indexOf(method) === -1) return;
     if (methodInput) methodInput.value = method;
 
-    var identityKey = method === 'sms_code' ? 'phone' : ((method === 'email_code' || method === 'magic_link') ? 'email' : 'primary');
+    var identityKey = method === 'sms_code' ? 'phone' : ((method === 'email_code' || method === 'magic_link' || method === 'passkey') ? 'email' : 'primary');
     var activeIdentityInput = null;
     identityGroups.forEach(function (group) {
       var active = group.hasAttribute('data-ui-login-identity-' + identityKey);
       group.hidden = !active;
       group.disabled = !active;
+      group.querySelectorAll('input, select, textarea').forEach(function (input) {
+        input.disabled = !active;
+      });
       if (active) activeIdentityInput = group.querySelector('input:not([type="hidden"])');
     });
 
     if (passwordWrap) passwordWrap.hidden = method !== 'password';
     if (passwordInput) {
       passwordInput.required = method === 'password';
+      passwordInput.disabled = method !== 'password';
       if (method !== 'password') passwordInput.value = '';
     }
 
     if (submit) {
-      var key = method === 'email_code' ? 'data-ui-label-email-code' : (method === 'magic_link' ? 'data-ui-label-magic-link' : (method === 'sms_code' ? 'data-ui-label-sms-code' : 'data-ui-label-password'));
+      var key = method === 'email_code' ? 'data-ui-label-email-code' : (method === 'magic_link' ? 'data-ui-label-magic-link' : (method === 'sms_code' ? 'data-ui-label-sms-code' : (method === 'passkey' ? 'data-ui-label-passkey' : 'data-ui-label-password')));
       var label = submit.getAttribute(key) || '';
       var span = submit.querySelector('span');
       if (span && label) span.textContent = label;
     }
 
     if (note) {
-      var noteKey = method === 'email_code' ? 'data-ui-note-email-code' : (method === 'magic_link' ? 'data-ui-note-magic-link' : (method === 'sms_code' ? 'data-ui-note-sms-code' : ''));
+      var noteKey = method === 'email_code' ? 'data-ui-note-email-code' : (method === 'magic_link' ? 'data-ui-note-magic-link' : (method === 'sms_code' ? 'data-ui-note-sms-code' : (method === 'passkey' ? 'data-ui-note-passkey' : '')));
       var noteText = noteKey ? (note.getAttribute(noteKey) || '') : '';
       note.textContent = noteText;
       note.hidden = !noteText;
@@ -586,8 +590,102 @@
     if (menu) menu.hidden = true;
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
     status(form, '', '');
+    passkeyStatus(root.querySelector('[data-ui-passkey-login-status]'), '', '');
     if (method === 'password' && passwordInput) window.setTimeout(function () { passwordInput.focus(); }, 30);
     else if (activeIdentityInput) window.setTimeout(function () { activeIdentityInput.focus(); }, 30);
+  }
+
+  function submitPasskeyLogin(root, loginForm) {
+    if (loginForm.hasAttribute('data-ui-primary-passkey-pending')) return;
+    var emailGroup = loginForm.querySelector('[data-ui-login-identity-email]');
+    var emailInput = emailGroup ? emailGroup.querySelector('[name="login"]') : null;
+    var email = emailInput ? String(emailInput.value || '').replace(/^\s+|\s+$/g, '') : '';
+    if (!emailInput || emailGroup.disabled || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      status(loginForm, passkeyString('passkeyEmailRequired', 'Enter a valid email address for your account.'), 'error');
+      if (emailInput) emailInput.focus();
+      return;
+    }
+    var passkeyLogin = root.querySelector('[data-ui-passkey-login]');
+    var loginStatus = root.querySelector('[data-ui-passkey-login-status]');
+    status(loginForm, '', '');
+    try { ensurePasskeySupport(); } catch (error) { passkeyStatus(loginStatus, error.message, 'error'); return; }
+    loginForm.setAttribute('data-ui-primary-passkey-pending', '1');
+    if (passkeyLogin) passkeyLogin.disabled = true;
+    loading(loginForm, true);
+    passkeyStatus(loginStatus, passkeyString('passkeyWorking', 'Waiting for your passkey…'), '');
+    var remember = loginForm.querySelector('[name="remember"]') && loginForm.querySelector('[name="remember"]').checked;
+    var sourceContextInput = loginForm.querySelector('[name="sav_context"]');
+    var sourceContext = sourceContextInput ? sourceContextInput.value : '';
+    var popupLoginInput = loginForm.querySelector('[name="sav_popup_login"]');
+    var popupLogin = popupLoginInput && popupLoginInput.value === '1' ? '1' : '';
+    var passkeyReturnUrl = requestedRedirect();
+    if (sourceContext && !passkeyReturnUrl) passkeyReturnUrl = window.location.href;
+    function passkeyLoginData() {
+      var fields = formData(loginForm);
+      var data = {};
+      ['website', 'sav_hp_company_website', 'cf-turnstile-response', 'g-recaptcha-response', 'sav_context', 'sav_popup_form', 'sav_popup_form_nonce'].forEach(function (name) {
+        if (Object.prototype.hasOwnProperty.call(fields, name)) data[name] = fields[name];
+      });
+      return data;
+    }
+    function passkeyLoginError(res) {
+      if (res.data && res.data.challenge) installSecurityChallenge(loginForm, res.data.challenge);
+      return new Error((res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError);
+    }
+    prepareCaptcha(loginForm).then(function () {
+      var data = passkeyLoginData();
+      data.context = 'passwordless';
+      data.login = email;
+      data.remember = remember ? '1' : '';
+      data.return_url = passkeyReturnUrl;
+      data.source_context = sourceContext;
+      data.sav_popup_login = popupLogin;
+      return post('sav_passkey_auth_options', data);
+    })
+      .then(function (res) {
+        if (!res.success) throw passkeyLoginError(res);
+        return passkeyRuntime().get(res.data.options).then(function (credential) { return { token: res.data.token, credential: credential }; });
+      })
+      .then(function (request) {
+        return prepareCaptcha(loginForm).then(function () {
+          var data = passkeyLoginData();
+          data.token = request.token;
+          data.credential = JSON.stringify(request.credential);
+          return post('sav_passkey_auth_finish', data);
+        });
+      })
+      .then(function (res) {
+        resetCaptcha(loginForm);
+        if (!res.success) throw passkeyLoginError(res);
+        if (res.data && res.data.two_factor) {
+          loading(loginForm, false);
+          loginForm.removeAttribute('data-ui-primary-passkey-pending');
+          if (passkeyLogin) passkeyLogin.disabled = false;
+          passkeyStatus(loginStatus, '', '');
+          if (root.querySelector('[data-view="two-factor"]')) {
+            beginTwoFactor(root, res.data);
+            var pendingForm = root.querySelector('[data-ui-form="two-factor"]');
+            if (pendingForm) pendingForm.setAttribute('data-ui-primary-passkey-token', res.data.token || '');
+          }
+          else if (res.data.two_factor_url) window.location.assign(res.data.two_factor_url);
+          else throw new Error(HMDIA_Login_Frontend.strings.genericError);
+          return;
+        }
+        passkeyStatus(loginStatus, (res.data && res.data.message) || '', 'success');
+        var result = res.data || {};
+        if (result.enrollment_redirect) result.redirect = result.enrollment_redirect;
+        loading(loginForm, false);
+        loginForm.removeAttribute('data-ui-primary-passkey-pending');
+        if (passkeyLogin) passkeyLogin.disabled = false;
+        finish(result);
+      })
+      .catch(function (error) {
+        loading(loginForm, false);
+        resetCaptcha(loginForm);
+        passkeyStatus(loginStatus, (error && error.message) || passkeyString('passkeyCancelled', 'Passkey verification was cancelled or unavailable.'), 'error');
+        loginForm.removeAttribute('data-ui-primary-passkey-pending');
+        if (passkeyLogin) passkeyLogin.disabled = false;
+      });
   }
 
   function initRoot(root) {
@@ -626,42 +724,6 @@
       if (authMethodChoice) {
         e.preventDefault();
         applyLoginAuthMethod(root, authMethodChoice.getAttribute('data-ui-auth-method-choice') || '');
-        return;
-      }
-
-      var passkeyLogin = e.target.closest('[data-ui-passkey-login]');
-      if (passkeyLogin) {
-        e.preventDefault();
-        var loginForm = root.querySelector('[data-ui-form="login"]');
-        var loginStatus = root.querySelector('[data-ui-passkey-login-status]');
-        try { ensurePasskeySupport(); } catch (error) { passkeyStatus(loginStatus, error.message, 'error'); return; }
-        passkeyLogin.disabled = true;
-        passkeyLogin.classList.add('is-loading');
-        passkeyStatus(loginStatus, passkeyString('passkeyWorking', 'Waiting for your passkey…'), '');
-        var remember = loginForm && loginForm.querySelector('[name="remember"]') && loginForm.querySelector('[name="remember"]').checked;
-        var sourceContextInput = loginForm ? loginForm.querySelector('[name="sav_context"]') : null;
-        var sourceContext = sourceContextInput ? sourceContextInput.value : '';
-        var popupLogin = loginForm && loginForm.querySelector('[name="sav_popup_login"]') ? '1' : '';
-        var passkeyReturnUrl = requestedRedirect();
-        if (sourceContext && !passkeyReturnUrl) passkeyReturnUrl = window.location.href;
-        post('sav_passkey_auth_options', { context: 'passwordless', remember: remember ? '1' : '', return_url: passkeyReturnUrl, source_context: sourceContext, sav_popup_login: popupLogin })
-          .then(function (res) {
-            if (!res.success) throw new Error((res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError);
-            return passkeyRuntime().get(res.data.options).then(function (credential) { return { token: res.data.token, credential: credential }; });
-          })
-          .then(function (request) {
-            return post('sav_passkey_auth_finish', { token: request.token, credential: JSON.stringify(request.credential) });
-          })
-          .then(function (res) {
-            if (!res.success) throw new Error((res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError);
-            passkeyStatus(loginStatus, (res.data && res.data.message) || '', 'success');
-            finish(res.data || {});
-          })
-          .catch(function (error) {
-            passkeyStatus(loginStatus, (error && error.message) || passkeyString('passkeyCancelled', 'Passkey verification was cancelled or unavailable.'), 'error');
-            passkeyLogin.disabled = false;
-            passkeyLogin.classList.remove('is-loading');
-          });
         return;
       }
 
@@ -811,7 +873,13 @@
           termsControl.focus();
           return;
         }
+        if (kind === 'login' && form.hasAttribute('data-ui-primary-passkey-pending')) return;
         if (!form.reportValidity()) return;
+        var selectedMethod = kind === 'login' ? form.querySelector('[data-ui-auth-method]') : null;
+        if (selectedMethod && selectedMethod.value === 'passkey') {
+          submitPasskeyLogin(root, form);
+          return;
+        }
         var actionMap = {
           register: 'hmdia_registration_register_start',
           login: 'hmdia_registration_login_start',
@@ -839,7 +907,9 @@
           loading(form, false);
           resetCaptcha(form);
           if (!res.success) {
-            if (kind === 'login' && res.data && res.data.challenge) installSecurityChallenge(form, res.data.challenge);
+            var passkeyFlow = kind === 'two-factor' ? form.querySelector('[name="flow_token"]') : null;
+            var passkeyChallenge = passkeyFlow && passkeyFlow.value && form.getAttribute('data-ui-primary-passkey-token') === passkeyFlow.value;
+            if ((kind === 'login' || passkeyChallenge) && res.data && res.data.challenge) installSecurityChallenge(form, res.data.challenge);
             var responseMessage = (res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError;
             if (kind === 'verify' && res.data && res.data.code === 'invalid_flow') {
               expireVerification(root, form, responseMessage);

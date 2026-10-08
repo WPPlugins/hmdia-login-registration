@@ -453,10 +453,16 @@
   .sav-admin-wrap .sav-license-intro-actions .button{width:100%}
 }
 
-/* Primary navigation keeps its version outside the independently scrolling tabs. */
+/* Primary navigation keeps its documentation and version outside the independently scrolling tabs. */
 .sav-admin-wrap .sav-tabs{flex-wrap:nowrap;align-items:center;min-width:0}
 .sav-admin-wrap .sav-tabs .sav-tabs-list{flex:1 1 0;min-width:0;overflow-x:auto}
-.sav-admin-wrap .hmdia-registration-header-version{display:inline-flex;flex:0 0 auto;align-items:center;min-height:36px;margin-inline-start:auto;padding:0 12px;color:rgba(255,255,255,.88);font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
+.sav-admin-wrap .hmdia-registration-header-meta{display:flex;flex:0 0 auto;align-items:center;gap:3px;margin-inline-start:auto;min-width:0}
+.sav-admin-wrap .hmdia-registration-header-documentation{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:36px;box-sizing:border-box;padding:8px 11px;border:0;border-radius:8px;background:transparent;color:#fff;font-size:13px;font-weight:600;line-height:1.25;text-decoration:none;white-space:nowrap;transition:background .15s ease}
+.sav-admin-wrap .hmdia-registration-header-documentation:hover,.sav-admin-wrap .hmdia-registration-header-documentation:focus-visible{background:rgba(255,255,255,.12);color:#fff}
+.sav-admin-wrap .hmdia-registration-header-documentation:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
+.sav-admin-wrap .hmdia-registration-header-version{display:inline-flex;flex:0 0 auto;align-items:center;min-height:36px;padding:0 12px;color:rgba(255,255,255,.88);font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
 .sav-admin-wrap .sav-tabs button[data-tab]:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 .sav-admin-wrap .hmdia-registration-analytics-link{margin:0 0 12px}
 @media(max-width:782px){.sav-admin-wrap .sav-tabs{position:relative;top:auto}.sav-admin-wrap .hmdia-registration-header-version{font-size:11px;padding-inline:8px}}
+@media(max-width:600px){.sav-admin-wrap .sav-tabs{flex-wrap:wrap;gap:3px}.sav-admin-wrap .sav-tabs .sav-tabs-list{flex-basis:100%}.sav-admin-wrap .hmdia-registration-header-meta{width:100%;justify-content:flex-end}.sav-admin-wrap .hmdia-registration-header-documentation{font-size:12px;padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){.sav-admin-wrap .hmdia-registration-header-documentation{transition:none}}

@@ -86,6 +86,13 @@
 .sav-registration-disposable-control{display:flex;align-items:flex-end}.sav-registration-disposable-control .sav-toggle-row{width:100%;min-height:58px}
 .sav-inline-notice{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid #dbe4ff;border-radius:9px;background:#f8faff;color:#334155;font-size:13px;line-height:1.5}
 .sav-inline-notice .dashicons{flex:0 0 auto;width:17px;height:17px;font-size:17px;color:#4f46e5}.sav-inline-notice.is-warning{border-color:#fed7aa;background:#fff7ed;color:#9a3412}.sav-inline-notice.is-info{border-color:#dbe4ff;background:#f8faff}
+.sav-admin-wrap [data-general-settings-panel] .sav-inline-notice.is-success{background:#f0fdf4;border-color:#bbf7d0;color:#15803d}
+.sav-admin-wrap [data-general-settings-panel] .sav-inline-notice.is-error{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.sav-admin-wrap .sav-general-addon-panel .sav-field{min-width:0}
+.sav-admin-wrap .sav-general-addon-panel .sav-field input{min-width:0;max-width:100%}
+.sav-admin-wrap .sav-general-addon-panel .sav-field small{overflow-wrap:anywhere}
+.sav-admin-wrap .sav-general-addon-panel .sav-toggle-row>.sav-option-label-line{display:inline-flex;align-items:center;flex:1 1 auto;gap:8px}
+.sav-admin-wrap .sav-general-addon-panel .sav-toggle-row>.sav-option-label-line>label{min-width:0}
 
 .sav-users-view-tabs{display:inline-flex;align-items:center;gap:5px;margin:0 0 12px;padding:5px;border:1px solid #dbe4ff;border-radius:11px;background:#fff}
 .sav-users-view-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:7px 14px;border:0;border-radius:8px;background:transparent;color:#475569;font-size:13px;font-weight:650;cursor:pointer}

@@ -351,12 +351,27 @@
     // the main URL hash so the top-level tabs remain simple and predictable.
     var generalSectionTabs = document.querySelectorAll('[data-general-settings-tab]');
     var generalSectionPanels = document.querySelectorAll('[data-general-settings-panel]');
+    var generalSectionNav = document.querySelector('.sav-general-settings-nav');
+    if (generalSectionNav) { generalSectionNav.setAttribute('role', 'tablist'); generalSectionNav.setAttribute('aria-orientation', 'vertical'); }
+    generalSectionTabs.forEach(function (button) {
+      var name = button.getAttribute('data-general-settings-tab');
+      button.id = 'hmdia-general-tab-' + name;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', 'hmdia-general-panel-' + name);
+    });
+    generalSectionPanels.forEach(function (panel) {
+      var name = panel.getAttribute('data-general-settings-panel');
+      panel.id = 'hmdia-general-panel-' + name;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', 'hmdia-general-tab-' + name);
+    });
     function activateGeneralSection(name) {
-      if (!document.querySelector('[data-general-settings-panel="' + name + '"]')) name = 'setup';
+      if (!Array.prototype.some.call(generalSectionPanels, function (panel) { return panel.getAttribute('data-general-settings-panel') === name; })) name = 'setup';
       generalSectionTabs.forEach(function (button) {
         var active = button.getAttribute('data-general-settings-tab') === name;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', active ? 'true' : 'false');
+        button.tabIndex = active ? 0 : -1;
       });
       generalSectionPanels.forEach(function (panel) {
         var active = panel.getAttribute('data-general-settings-panel') === name;
@@ -367,11 +382,27 @@
     }
     generalSectionTabs.forEach(function (button) {
       button.addEventListener('click', function () { activateGeneralSection(button.getAttribute('data-general-settings-tab')); });
+      button.addEventListener('keydown', function (event) {
+        if (['ArrowUp', 'ArrowDown', 'Home', 'End'].indexOf(event.key) === -1) return;
+        event.preventDefault();
+        var index = Array.prototype.indexOf.call(generalSectionTabs, button);
+        var next = event.key === 'Home' ? 0 : (event.key === 'End' ? generalSectionTabs.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + generalSectionTabs.length) % generalSectionTabs.length);
+        activateGeneralSection(generalSectionTabs[next].getAttribute('data-general-settings-tab'));
+        generalSectionTabs[next].focus();
+      });
     });
     var savedGeneralSection = 'setup';
     try { savedGeneralSection = window.sessionStorage.getItem('sav_general_section') || 'setup'; } catch (e) {}
     try {
-      var validationError = new URLSearchParams(window.location.search).get('validation_error') || '';
+      var generalQuery = new URLSearchParams(window.location.search);
+      var requestedGeneralSection = generalQuery.get('general_section');
+      if (requestedGeneralSection && Array.prototype.some.call(generalSectionPanels, function (panel) { return panel.getAttribute('data-general-settings-panel') === requestedGeneralSection; })) {
+        savedGeneralSection = requestedGeneralSection;
+        // Apply a bookmark once; subsequent saves restore the section chosen now.
+        generalQuery.delete('general_section');
+        if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + (generalQuery.toString() ? '?' + generalQuery.toString() : '') + window.location.hash);
+      }
+      var validationError = generalQuery.get('validation_error') || '';
       if (validationError.indexOf('two_factor_') === 0) savedGeneralSection = 'authentication';
       if (validationError.indexOf('protected_page_') === 0) savedGeneralSection = 'access';
     } catch (e) {}

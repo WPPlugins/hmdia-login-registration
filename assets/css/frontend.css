@@ -135,8 +135,8 @@
 .ui-auth-separator{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--ui-muted,#64748b);font-size:13px;line-height:1;text-align:center}
 .ui-auth-separator:before,.ui-auth-separator:after{content:"";height:1px;flex:1;background:var(--ui-border,#e2e8f0)}
 .ui-passkey-primary{margin-top:0}
-.ui-passkey-button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid var(--ui-primary,#4f46e5);border-radius:9px;background:transparent;color:var(--ui-primary,#4f46e5);font:inherit;font-weight:700;line-height:1.2;cursor:pointer;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,opacity .15s ease}
-.ui-passkey-button:hover:not(:disabled),.ui-passkey-button:focus-visible:not(:disabled){background:var(--ui-primary,#4f46e5);border-color:var(--ui-primary,#4f46e5);color:var(--ui-primary-text,#fff);box-shadow:0 10px 20px rgba(79,70,229,.14)}
+.ui-wrap .ui-passkey-button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid var(--ui-primary,#4f46e5)!important;border-radius:9px;background:transparent!important;color:var(--ui-primary,#4f46e5)!important;font:inherit;font-weight:700;line-height:1.2;cursor:pointer;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,opacity .15s ease}
+.ui-wrap .ui-passkey-button:hover:not(:disabled),.ui-wrap .ui-passkey-button:focus-visible:not(:disabled){background:var(--ui-primary,#4f46e5)!important;border-color:var(--ui-primary,#4f46e5)!important;color:var(--ui-primary-text,#fff)!important;box-shadow:0 10px 20px rgba(79,70,229,.14)}
 .ui-wrap .ui-passkey-button:active:not(:disabled),.ui-wrap .ui-passkey-button.is-loading,.ui-wrap .ui-passkey-button:disabled{background:var(--ui-primary,#4f46e5)!important;background:color-mix(in srgb,var(--ui-primary,#4f46e5) 88%,#000)!important;border-color:var(--ui-primary,#4f46e5)!important;border-color:color-mix(in srgb,var(--ui-primary,#4f46e5) 88%,#000)!important;color:var(--ui-primary-text,#fff)!important;box-shadow:none!important;opacity:1;cursor:wait}
 .ui-passkey-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .ui-passkey-status{margin-top:9px;padding:8px 10px;border-radius:7px;background:#f8faff;color:#475569;font-size:13px;line-height:1.4}
@@ -191,8 +191,8 @@ html.ui-woo-popup-open{overflow:hidden}
 .ui-woo-popup{position:fixed;inset:0;z-index:999999;display:flex;align-items:flex-start;justify-content:center;padding:6vh 18px 28px;overflow:auto}
 .ui-woo-popup-backdrop{position:fixed;inset:0;background:var(--ui-woo-popup-bg,rgba(15,23,42,.48));backdrop-filter:blur(var(--ui-woo-popup-blur,10px));-webkit-backdrop-filter:blur(var(--ui-woo-popup-blur,10px))}
 .ui-woo-popup-dialog{position:relative;z-index:1;width:100%;max-height:88vh;border:0;background:transparent;box-shadow:none}
-.ui-woo-popup-close{position:fixed;top:calc(6vh + 8px);left:calc(50% + min(50vw - 36px, 270px));z-index:6;width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid #dbe1e8;border-radius:9px;background:#fff;color:#334155;font-size:26px;line-height:1;cursor:pointer;box-shadow:none}
-.ui-woo-popup-close:hover{background:#f8faff;color:#111827}
+.ui-woo-popup-close{position:fixed;top:calc(6vh + 8px);left:calc(50% + min(50vw - 36px, 270px));z-index:6;width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid #dbe1e8!important;border-radius:9px;background:#fff!important;color:#334155!important;font-size:26px;line-height:1;cursor:pointer;box-shadow:none}
+.ui-woo-popup-close:hover,.ui-woo-popup-close:focus-visible{border-color:var(--ui-primary,#4f46e5)!important;background:#f8faff!important;color:var(--ui-primary,#4f46e5)!important}
 .ui-woo-popup-body{max-height:88vh;overflow:auto;padding:0 8px 28px}
 .ui-woo-popup-view[hidden]{display:none!important}
 .ui-woo-popup-body .ui-wrap{margin-top:0;margin-bottom:0}
@@ -201,7 +201,7 @@ html.ui-woo-popup-open{overflow:hidden}
 
 /* v1.9.121 — optional action button positioned beneath the exact authentication popup form. */
 .ui-woo-popup-below-form-action{position:relative;z-index:2;display:flex;justify-content:center;align-items:center;margin:var(--ui-popup-action-margin-top,0) var(--ui-popup-action-margin-right,0) var(--ui-popup-action-margin-bottom,0) var(--ui-popup-action-margin-left,0);padding:0 8px 28px}
-.ui-woo-popup-below-form-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:var(--ui-popup-action-padding,12px);border:var(--ui-popup-action-border-width,1px) solid var(--ui-popup-action-border-color,#d1d5db);border-radius:var(--ui-popup-action-radius,10px);background:var(--ui-popup-action-bg,#4f46e5);color:var(--ui-popup-action-color,#fff)!important;font-size:var(--ui-popup-action-font-size,14px);font-weight:var(--ui-popup-action-font-weight,600);line-height:1.2;text-decoration:none!important;box-shadow:none!important;transition:filter .15s ease,transform .15s ease}
+.ui-woo-popup-below-form-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:var(--ui-popup-action-padding,12px);border:var(--ui-popup-action-border-width,1px) solid var(--ui-popup-action-border-color,#d1d5db)!important;border-radius:var(--ui-popup-action-radius,10px);background:var(--ui-popup-action-bg,#4f46e5)!important;color:var(--ui-popup-action-color,#fff)!important;font-size:var(--ui-popup-action-font-size,14px);font-weight:var(--ui-popup-action-font-weight,600);line-height:1.2;text-decoration:none!important;box-shadow:none!important;transition:filter .15s ease,transform .15s ease}
 .ui-woo-popup-below-form-button:hover{color:var(--ui-popup-action-color,#fff)!important;text-decoration:none!important;filter:brightness(.97)}
 .ui-woo-popup-below-form-button:focus-visible{outline:2px solid #4f46e5;outline-offset:3px}
 @media(max-width:700px){.ui-woo-popup-below-form-action{padding:0 2px 22px}}
@@ -309,8 +309,11 @@ html.ui-woo-popup-open{overflow:hidden}
 .ui-auth-method-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:2px 4px;border:0;background:transparent;cursor:pointer}
 .ui-auth-method-menu{display:grid;gap:7px;margin-top:9px;padding:9px;border:1px solid var(--ui-border,#e2e8f0);border-radius:10px;background:var(--ui-card-bg,#fff);box-shadow:0 10px 24px rgba(15,23,42,.08)}
 .ui-auth-method-menu[hidden],.ui-auth-method-button[hidden],[data-ui-password-method-field][hidden]{display:none!important}
-.ui-auth-method-button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid var(--ui-border,#e2e8f0);border-radius:8px;background:transparent;color:var(--ui-text,#0f172a);font:inherit;font-weight:600;line-height:1.2;cursor:pointer;box-sizing:border-box;transition:border-color .15s ease,background .15s ease,color .15s ease}
-.ui-auth-method-button:hover:not(:disabled),.ui-auth-method-button:focus-visible:not(:disabled){border-color:var(--ui-primary,#4f46e5);background:color-mix(in srgb,var(--ui-primary,#4f46e5) 7%,transparent);color:var(--ui-primary,#4f46e5);outline:0}
+.ui-wrap .ui-auth-method-button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 12px;appearance:none!important;border:1px solid var(--ui-border,#e2e8f0)!important;border-radius:8px;background:transparent!important;color:var(--ui-text,#0f172a)!important;font:inherit;font-weight:600;line-height:1.2;cursor:pointer;box-sizing:border-box;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.ui-auth-method-button .ui-auth-method-icon{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;pointer-events:none}
+.ui-wrap .ui-auth-method-button:hover:not(:disabled),.ui-wrap .ui-auth-method-button:focus-visible:not(:disabled){border-color:var(--ui-primary,#4f46e5)!important;background:var(--ui-card-bg,#fff)!important;background:color-mix(in srgb,var(--ui-primary,#4f46e5) 7%,var(--ui-card-bg,#fff))!important;color:var(--ui-primary,#4f46e5)!important;outline:2px solid var(--ui-primary,#4f46e5)!important;outline-offset:2px}
+.ui-wrap .ui-auth-method-button:active:not(:disabled),.ui-wrap .ui-auth-method-button.is-loading,.ui-wrap .ui-auth-method-button:disabled{border-color:var(--ui-primary,#4f46e5)!important;background:var(--ui-primary,#4f46e5)!important;color:var(--ui-button-text,#fff)!important;box-shadow:none!important;cursor:wait}
+.ui-wrap .ui-link{border:0!important}
 
 .ui-passwordless-note[hidden]{display:none!important}.ui-login .ui-passwordless-note[data-ui-auth-method-note]{margin:0}
 

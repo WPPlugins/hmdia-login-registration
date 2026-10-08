@@ -3,8 +3,8 @@ Contributors: hmdiateam
 Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
-Tested up to: 7.1.2
-Stable tag: 2.0.90
+Tested up to: 7.1.3
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,8 +27,9 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 
 = Pro features =
 
+* Passwordless passkey login, passkey two-factor verification and recovery codes.
 * Two-factor authentication using an authenticator app, email, or SMS.
-* Passkeys and recovery codes.
+* Google Sign-In for login and registration.
 * Temporary Login Access.
 * Advanced session management for Admin & Users.
 * Force User Logout
@@ -73,6 +74,11 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.0 =
+* Add support for Google Sign-In on login and registration forms (Pro).
+* Add support for passwordless passkey login (Pro).
+* Improve sign-in buttons and settings layout.
 
 = 2.0.90 =
 * Fixed an issue that prevented the Save button from appearing after editing Design Templates.
