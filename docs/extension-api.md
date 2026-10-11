@@ -217,3 +217,16 @@ Legacy providers that register only a preview type and no field schema receive t
 Account provider `profile_ui()` and custom-section/shortcode renderers are trusted installed PHP integrations, not interfaces for accepting request HTML. They own late escaping of generated markup and must enqueue browser scripts and styles through WordPress. Core filters its own forms using an explicit allowlist that preserves controls, hidden nonces, accessibility attributes and inline SVG icons. It does not filter an installed third-party shortcode's complete output using the post-content allowlist because that can remove the third party's controls or scripts.
 
 Public token-link endpoints use their purpose-bound, expiring credentials; a page nonce is not a replacement for verification of those credentials. Native `register_post`, `registration_errors`, `wp_login`, `check_ajax_referer` and `check_admin_referer` hooks retain their WordPress names. The standard hooks must not be renamed merely to silence a prefix checker.
+
+
+## Two-factor policy validation and usage reporting
+
+Core 2.1.1 calls `hmdia_registration_validate_2fa_settings` with `(null, proposed_settings, current_settings)` before committing a settings save, import or reset. Providers return `null` to allow the change, or a `WP_Error` to stop it with a user-facing explanation. Preserve an earlier `WP_Error` from another provider. The proposed settings have already been normalized by Core; final direct option writers are also protected by Pro.
+
+Pro 2.0.45 supplies `HMDIA_Login_Pro_Method_Usage::summary($settings = null)`, returning a `methods` map for `totp`, `passkey`, `sms` and `email`, or `WP_Error` on a failed check. Each method supplies `label`, `setting`, `count`, `dependent_count` and `locked`. Counts describe current active enrollment; dependency locks evaluate the proposed policy. Core checks for the provider before loading the usage controls.
+
+The provider's `with_policy_lock($callback)` serializes settings commits and account security preference changes on the current site. Core wraps the settings controller with this lock when it is available. The provider additionally guards direct updates to `hmdia_registration_settings`. Methods locked by the UI retain a named hidden value while their visible checkbox is disabled.
+
+The read-only admin actions `hmdia_2fa_method_usage` and `hmdia_2fa_method_users` require both `manage_options` and `list_users` plus the `hmdia_2fa_method_usage` nonce. The latter accepts an allowlisted method, a positive page and a bounded search string. Results are limited to current-site members and omit credentials, secrets and recovery codes.
+
+Core 2.1.1 shows a confirmation before staging site-wide 2FA as disabled when the usage summary reports active users. The master setting remains an administrator choice; individual-method dependency checks continue while it is enabled. Confirmation changes the form only, and Save settings applies it.

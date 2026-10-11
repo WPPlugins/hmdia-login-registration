@@ -3,8 +3,8 @@ Contributors: hmdiateam
 Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
-Tested up to: 7.1.3
-Stable tag: 2.1.0
+Tested up to: 7.1
+Stable tag: 2.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,11 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.1 =
+* Show active 2FA method counts and a searchable user sidebar when supported by Pro.
+* Confirm disabling site-wide 2FA when users have active methods; preserve their saved methods.
+* Protect users from losing their only usable individual 2FA method and retain locked values during saves.
 
 = 2.1.0 =
 * Add support for Google Sign-In on login and registration forms (Pro).

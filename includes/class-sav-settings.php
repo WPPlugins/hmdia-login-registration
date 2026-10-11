@@ -23,6 +23,7 @@ class HMDIA_Registration_Settings {
     private static $value_cache = array();
     private static $saved_cache = null;
     private $general_addon_sections = null;
+    private $two_factor_save_under_lock = false;
 
     /**
      * Public integration contract: Core owns navigation, controls, help and saving.
@@ -2264,6 +2265,46 @@ SVG;
         $sav_admin_dependencies[] = 'hmdia-registration-settings-view';
         wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, HMDIA_REGISTRATION_VERSION, true );
         wp_enqueue_script( 'hmdia-registration-registration-fields-admin', apply_filters( 'hmdia_registration_builder_script', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields-admin.js' ), array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION, true );
+        $two_factor_usage = $this->two_factor_method_usage();
+        if ( $two_factor_usage ) {
+            $usage_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/two-factor-usage-admin.css' ), 0, 12 );
+            $usage_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/two-factor-usage-admin.js' ), 0, 12 );
+            wp_enqueue_style( 'hmdia-registration-two-factor-usage-admin', HMDIA_REGISTRATION_URL . 'assets/css/two-factor-usage-admin.css', array( 'hmdia-registration-admin-components' ), $usage_css_version );
+            wp_enqueue_script( 'hmdia-registration-two-factor-usage-admin', HMDIA_REGISTRATION_URL . 'assets/js/two-factor-usage-admin.js', array( 'hmdia-registration-admin' ), $usage_js_version, true );
+            wp_localize_script( 'hmdia-registration-two-factor-usage-admin', 'HMDIA_Registration_TwoFactorUsage', array(
+                'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+                'nonce' => wp_create_nonce( 'hmdia_2fa_method_usage' ),
+                'methods' => $two_factor_usage['methods'],
+                'usageUnavailable' => ! empty( $two_factor_usage['error'] ),
+                'strings' => array(
+                    /* translators: %d: Number of users with this two-factor authentication method active. */
+                    'user' => __( '%d user', 'hmdia-login-registration' ),
+                    /* translators: %d: Number of users with this two-factor authentication method active. */
+                    'users' => __( '%d users', 'hmdia-login-registration' ),
+                    /* translators: %d: Number of users who rely on this as their only usable two-factor authentication method. */
+                    'lockedOne' => __( '%d user relies on this as their only usable 2FA method. They must set up another method before you can turn it off.', 'hmdia-login-registration' ),
+                    /* translators: %d: Number of users who rely on this as their only usable two-factor authentication method. */
+                    'lockedMany' => __( '%d users rely on this as their only usable 2FA method. They must set up another method before you can turn it off.', 'hmdia-login-registration' ),
+                    'masterConfirmTitle' => __( 'Turn off two-factor authentication?', 'hmdia-login-registration' ),
+                    'masterConfirmMessage' => __( 'Users have active two-factor authentication. Turning this off stops requiring their 2FA methods during sign-in. Their saved methods will be kept. Click Save changes to apply this change.', 'hmdia-login-registration' ),
+                    'masterConfirmUnavailable' => __( 'User access could not be checked. Turning this off stops requiring any existing 2FA methods during sign-in. Saved methods will be kept. Click Save changes to apply this change.', 'hmdia-login-registration' ),
+                    'masterConfirmCancel' => __( 'Keep enabled', 'hmdia-login-registration' ),
+                    'masterConfirmOff' => __( 'Turn off 2FA', 'hmdia-login-registration' ),
+                    'checking' => __( 'Checking user access…', 'hmdia-login-registration' ),
+                    'error' => __( 'User access could not be checked. Please try again.', 'hmdia-login-registration' ),
+                    'loading' => __( 'Loading users…', 'hmdia-login-registration' ),
+                    'empty' => __( 'No users have activated this method.', 'hmdia-login-registration' ),
+                    'noResults' => __( 'No users match your search.', 'hmdia-login-registration' ),
+                    /* translators: %s: Name of the two-factor authentication method. */
+                    'title' => __( '%s users', 'hmdia-login-registration' ),
+                    'otherMethods' => __( 'Other enabled 2FA methods', 'hmdia-login-registration' ),
+                    'none' => __( 'None', 'hmdia-login-registration' ),
+                    'dependent' => __( 'Only usable 2FA method', 'hmdia-login-registration' ),
+                    /* translators: 1: Current page number, 2: Total number of pages. */
+                    'page' => __( 'Page %1$d of %2$d', 'hmdia-login-registration' ),
+                ),
+            ) );
+        }
         wp_localize_script(
             'hmdia-registration-admin',
             'HMDIA_Registration_Admin',
@@ -2683,6 +2724,101 @@ SVG;
             </div>
         </div>
         <?php
+    }
+
+    /** The optional Pro provider owns enrollment, policy and usage data. */
+    private function two_factor_method_usage() {
+        static $usage = null;
+        if ( ! current_user_can( 'list_users' ) || ! class_exists( 'HMDIA_Registration_Features' ) || ! HMDIA_Registration_Features::pro_enabled() || ! is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'summary' ) ) ) {
+            return array();
+        }
+        if ( null === $usage ) {
+            $usage = HMDIA_Login_Pro_Method_Usage::summary( self::get_saved() );
+        }
+        if ( is_wp_error( $usage ) ) {
+            return array( 'methods' => array(), 'error' => __( 'User access could not be checked. Refresh this page before changing 2FA methods.', 'hmdia-login-registration' ) );
+        }
+        return is_array( $usage ) && isset( $usage['methods'] ) && is_array( $usage['methods'] ) ? $usage : array();
+    }
+
+    private function two_factor_method_checkbox( $name, $label, $class = '' ) {
+        $keys = array( 'two_factor_totp_enabled' => 'totp', 'two_factor_passkey_enabled' => 'passkey', 'two_factor_sms_enabled' => 'sms', 'two_factor_email_enabled' => 'email' );
+        $usage = $this->two_factor_method_usage();
+        $method = isset( $keys[ $name ] ) ? $keys[ $name ] : '';
+        if ( ! $method || empty( $usage['methods'][ $method ] ) ) {
+            $unavailable_checked = ! empty( $usage['error'] ) && ! empty( self::get_saved( $name ) );
+            $this->checkbox( $name, $label, '', $class, true, $unavailable_checked );
+            if ( $unavailable_checked ) {
+                echo '<input type="hidden" name="sav[' . esc_attr( $name ) . ']" value="1">';
+            }
+            return;
+        }
+        $state = $usage['methods'][ $method ];
+        $count = absint( $state['count'] );
+        $dependents = absint( $state['dependent_count'] );
+        $checked = ! empty( self::get_saved( $name ) );
+        $locked = $checked && ! empty( $state['locked'] );
+        $input_id = 'sav-2fa-method-' . $method;
+        $notice_id = $input_id . '-dependents';
+        ?>
+        <div class="sav-2fa-usage-method" data-sav-2fa-method="<?php echo esc_attr( $method ); ?>">
+            <div class="sav-toggle-row <?php echo esc_attr( $class ); ?>">
+                <span class="sav-2fa-method-copy"><span class="sav-option-label-line">
+                    <label for="<?php echo esc_attr( $input_id ); ?>"><strong><?php echo esc_html( $label ); ?></strong></label>
+                    <?php $this->field_info_help( $name, $label, '', true ); ?>
+                    <span class="sav-2fa-usage-count" data-sav-2fa-count><?php echo esc_html( sprintf( /* translators: 1: users using this method. */ _n( '%d user', '%d users', $count, 'hmdia-login-registration' ), $count ) ); ?></span>
+                    <button type="button" class="sav-2fa-view-users" data-sav-2fa-view="<?php echo esc_attr( $method ); ?>" aria-haspopup="dialog" aria-controls="sav-2fa-users-dialog" <?php echo $count > 0 ? '' : 'hidden'; ?>><?php esc_html_e( 'View users', 'hmdia-login-registration' ); ?></button>
+                </span></span>
+                <span class="sav-switch"><input id="<?php echo esc_attr( $input_id ); ?>" type="checkbox" name="sav[<?php echo esc_attr( $name ); ?>]" value="1" <?php checked( $checked ); ?> <?php disabled( $locked ); ?> aria-describedby="<?php echo esc_attr( $notice_id ); ?>" data-sav-2fa-toggle><i></i></span>
+            </div>
+            <p id="<?php echo esc_attr( $notice_id ); ?>" class="sav-2fa-usage-lock" data-sav-2fa-lock <?php echo $locked ? '' : 'hidden'; ?>><?php echo esc_html( sprintf( /* translators: 1: users relying on this method. */ _n( '%d user relies on this as their only usable 2FA method. They must set up another method before you can turn it off.', '%d users rely on this as their only usable 2FA method. They must set up another method before you can turn it off.', $dependents, 'hmdia-login-registration' ), $dependents ) ); ?></p>
+            <input type="hidden" name="sav[<?php echo esc_attr( $name ); ?>]" value="1" data-sav-2fa-retain <?php disabled( ! $locked ); ?>>
+        </div>
+        <?php
+    }
+
+    private function render_two_factor_users_drawer() {
+        $usage = $this->two_factor_method_usage();
+        if ( empty( $usage['methods'] ) ) { return; }
+        ?>
+        <div class="sav-user-modal sav-2fa-users-drawer" data-sav-2fa-drawer hidden aria-hidden="true">
+            <div class="sav-user-modal-backdrop" data-sav-2fa-close></div>
+            <section id="sav-2fa-users-dialog" class="sav-user-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sav-2fa-users-title" tabindex="-1">
+                <div class="sav-2fa-users-toolbar">
+                    <h2 id="sav-2fa-users-title" data-sav-2fa-users-title><?php esc_html_e( '2FA method users', 'hmdia-login-registration' ); ?></h2>
+                    <button type="button" class="sav-user-modal-close" data-sav-2fa-close aria-label="<?php esc_attr_e( 'Close users panel', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+                </div>
+                <div class="sav-user-modal-body">
+                    <div class="sav-2fa-users-search">
+                        <label for="sav-2fa-users-search"><?php esc_html_e( 'Search users', 'hmdia-login-registration' ); ?></label>
+                        <div><input id="sav-2fa-users-search" type="search" maxlength="100" autocomplete="off" placeholder="<?php esc_attr_e( 'Name, username or email', 'hmdia-login-registration' ); ?>" data-sav-2fa-users-search><button type="button" class="button" data-sav-2fa-search><?php esc_html_e( 'Search', 'hmdia-login-registration' ); ?></button></div>
+                    </div>
+                    <p class="sav-2fa-users-message" data-sav-2fa-users-message role="status" aria-live="polite" hidden></p>
+                    <button type="button" class="button sav-2fa-users-retry" data-sav-2fa-retry hidden><?php esc_html_e( 'Try again', 'hmdia-login-registration' ); ?></button>
+                    <div class="sav-2fa-users-list" data-sav-2fa-users-list></div>
+                    <nav class="sav-2fa-users-pagination" aria-label="<?php esc_attr_e( 'Method users pagination', 'hmdia-login-registration' ); ?>" data-sav-2fa-pagination hidden>
+                        <button type="button" class="button" data-sav-2fa-previous><?php esc_html_e( 'Previous', 'hmdia-login-registration' ); ?></button>
+                        <span data-sav-2fa-page aria-live="polite"></span>
+                        <button type="button" class="button" data-sav-2fa-next><?php esc_html_e( 'Next', 'hmdia-login-registration' ); ?></button>
+                    </nav>
+                </div>
+            </section>
+        </div>
+        <?php
+    }
+
+    /** Stop a save, reset or import before any settings side effect occurs. */
+    private function validate_two_factor_method_changes( $out, $current ) {
+        $error = apply_filters( 'hmdia_registration_validate_2fa_settings', null, $out, $current );
+        if ( is_wp_error( $error ) ) { $this->general_addon_save_error( $error ); }
+    }
+
+    /** A guarded option write must not be reported as a successful save. */
+    private function check_two_factor_method_write() {
+        if ( is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'last_error' ) ) ) {
+            $error = HMDIA_Login_Pro_Method_Usage::last_error();
+            if ( is_wp_error( $error ) ) { $this->general_addon_save_error( $error ); }
+        }
     }
 
     private function checkbox( $name, $label, $help = '', $class = '', $pro_feature = false, $force_disabled = false, $preview_only = false, $show_info = true ) {
@@ -4863,10 +4999,12 @@ SVG;
                                                 <div class="sav-grid two sav-strong-auth-methods">
                                                     <div class="sav-general-column">
                                                         <h3><?php esc_html_e( 'Select which 2FA methods users can use to protect their accounts', 'hmdia-login-registration' ); ?></h3>
-                                                        <?php $this->checkbox( 'two_factor_totp_enabled', 'Authenticator app', '', '', true ); ?>
-                                                        <?php $this->checkbox( 'two_factor_passkey_enabled', 'Passkey', '', '', true ); ?>
-                                                        <?php $this->checkbox( 'two_factor_sms_enabled', 'SMS', '', 'sav-two-factor-sms-toggle' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ), true, false ); ?>
-                                                        <?php $this->checkbox( 'two_factor_email_enabled', 'Email OTP', '', 'sav-two-factor-email-toggle', true, false ); ?>
+                                                        <?php $this->two_factor_method_checkbox( 'two_factor_totp_enabled', __( 'Authenticator app', 'hmdia-login-registration' ) ); ?>
+                                                        <?php $this->two_factor_method_checkbox( 'two_factor_passkey_enabled', __( 'Passkey', 'hmdia-login-registration' ) ); ?>
+                                                        <?php $this->two_factor_method_checkbox( 'two_factor_sms_enabled', __( 'SMS', 'hmdia-login-registration' ), 'sav-two-factor-sms-toggle' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ) ); ?>
+                                                        <?php $this->two_factor_method_checkbox( 'two_factor_email_enabled', __( 'Email OTP', 'hmdia-login-registration' ), 'sav-two-factor-email-toggle' ); ?>
+                                                        <?php $method_usage = $this->two_factor_method_usage(); if ( $method_usage ) : ?><p class="sav-2fa-usage-status<?php echo ! empty( $method_usage['error'] ) ? ' is-error' : ''; ?>" data-sav-2fa-usage-status aria-live="polite"<?php echo ! empty( $method_usage['error'] ) ? ' role="alert"' : ' hidden'; ?>><?php echo ! empty( $method_usage['error'] ) ? esc_html( $method_usage['error'] ) : ''; ?></p><?php endif; ?>
+                                                        <?php $this->render_two_factor_users_drawer(); ?>
                                                     </div>
                                                     <div class="sav-general-column">
                                                         <?php $required_2fa_roles = (array) self::get( 'two_factor_required_roles' ); ?>
@@ -7636,7 +7774,9 @@ SVG;
             if ( isset( $current['license_key'] ) ) {
                 $defaults['license_key'] = $current['license_key'];
             }
+            $this->validate_two_factor_method_changes( $defaults, wp_parse_args( $stored_settings, self::defaults() ) );
             update_option( 'hmdia_registration_settings', $defaults );
+            $this->check_two_factor_method_write();
             self::sync_uninstall_cleanup_preference( ! empty( $defaults['uninstall_cleanup'] ), ! empty( $defaults['uninstall_pages'] ) );
             do_action( 'hmdia_settings_section_reset', $section );
             return;
@@ -7697,7 +7837,9 @@ SVG;
             }
         }
         $current = self::connect_auth_page_urls( $current );
+        $this->validate_two_factor_method_changes( $current, wp_parse_args( $stored_settings, self::defaults() ) );
         update_option( 'hmdia_registration_settings', $current );
+        $this->check_two_factor_method_write();
         do_action( 'hmdia_settings_section_reset', $section );
     }
 
@@ -7794,11 +7936,26 @@ SVG;
         if ( false === $hmdia_nonce_result ) {
             wp_die( esc_html__( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) );
         }
+        if ( is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'clear_last_error' ) ) ) {
+            HMDIA_Login_Pro_Method_Usage::clear_last_error();
+        }
 
         HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'hmdia_general_addons', 'sav', 'sav_default_pages' ) );
 
         // Reject malformed design JSON before any settings or proxy option is changed.
         HMDIA_Registration_Security::post_json( 'hmdia_form_design_payload', 524288, 32 );
+
+        // Enrollment and settings commits share one site policy lock. Acquire it
+        // before reading existing settings or running any add-on save callback.
+        if ( ! $this->two_factor_save_under_lock && is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'with_policy_lock' ) ) ) {
+            $result = HMDIA_Login_Pro_Method_Usage::with_policy_lock( function () {
+                $this->two_factor_save_under_lock = true;
+                try { return $this->save(); }
+                finally { $this->two_factor_save_under_lock = false; }
+            } );
+            if ( is_wp_error( $result ) ) { $this->general_addon_save_error( $result ); }
+            return;
+        }
 
         $active_tab = isset( $_POST['sav_active_tab'] ) ? sanitize_key( wp_unslash( $_POST['sav_active_tab'] ) ) : 'general';
         $importing = ! empty( $_POST['sav_import_settings'] );
@@ -8691,6 +8848,8 @@ SVG;
             $this->redirect_back( 'forms', 'validation_error', $form_url_validation_error );
         }
 
+        $this->validate_two_factor_method_changes( $out, $current );
+
         $protected_settings = HMDIA_Registration_Secrets::encrypt_settings( $out );
         if ( is_wp_error( $protected_settings ) ) {
             $this->redirect_back( $active_tab, 'validation_error', 'secret_encryption' );
@@ -8710,6 +8869,7 @@ SVG;
             }
         }
         update_option( 'hmdia_registration_settings', $out );
+        $this->check_two_factor_method_write();
         do_action( 'hmdia_settings_saved', $out, $in, $active_tab );
         self::sync_uninstall_cleanup_preference( ! empty( $out['uninstall_cleanup'] ), ! empty( $out['uninstall_pages'] ) );
         // Keep the per-user sav_passwordless_account marker until that user

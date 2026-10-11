@@ -1,3 +1,10 @@
+# 2.1.1 - 2026-10-10
+- Display active 2FA user counts beside each method and provide a searchable, paginated HMDIA user sidebar.
+- Show View users only for methods with active users; reduce the sidebar width by 40% on desktop and tablet.
+- Identify users who depend on a method and retain checked values for locked individual methods.
+- Allow administrators to turn off site-wide 2FA after a confirmation explaining that configured methods will not be required at sign-in while it is off.
+- Validate individual method changes before saving; Pro also guards direct option updates and imports.
+
 # 2.1.0 - 2026-10-07
 - Show locked Passkey and Google Sign-In settings previews even when Pro is not installed; real add-on contributions replace them without duplicate controls.
 - Reuse the standard Pro crown in contributed section headings. Preview controls are disabled, unnamed and excluded from settings saving.
