@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,7 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 
 * HMDIA Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
 * HMDIA Post Submission: frontend content-submission forms.
+* HMDIA WooCommerce Verification: checkout verification using email codes, SMS codes, or both.
 
 These are separate plugins. The free plugin works without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
 
@@ -57,16 +58,37 @@ CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Secu
 1. Install and activate HMDIA Login & Registration in WordPress.
 2. Use the optional Setup Wizard or configure pages and forms in the plugin settings.
 3. If purchased, install and activate the separate Pro add-on after Core.
+[Documentation](https://hmdia.com/docs/getting-started/).
 
 == Frequently Asked Questions ==
 
-= Does this replace WordPress users? =
+= What does HMDIA Login & Registration replace? =
 
-No. It uses WordPress user accounts and authentication.
+It provides customizable frontend login, registration, password reset and account pages while continuing to use WordPress user accounts and authentication. You can optionally redirect the default WordPress login page to your custom login page.
 
-= Do I need Pro or CAPTCHA keys? =
+= Can I customize the forms and emails? =
 
-No. Free features work without Pro. The honeypot requires no key; Google reCAPTCHA v3 and Cloudflare Turnstile are optional.
+Yes. You can customize form fields, labels, buttons, colors, spacing and authentication email content to match your website.
+
+= Do I need Pro to use the plugin? =
+
+No. The free plugin works independently and includes custom forms, registration verification, email customization, spam protection and contact forms. Pro adds features such as passkeys, two-factor authentication, Google Sign-In and advanced session management.
+
+= Can existing WordPress users sign in? =
+
+Yes. Existing WordPress users can sign in using their current account credentials. Their accounts remain stored and managed in WordPress.
+
+= Do I need CAPTCHA keys? =
+
+No. The built-in honeypot works without API keys. Google reCAPTCHA v3 and Cloudflare Turnstile are optional and require their respective site and secret keys when enabled.
+
+= Why am I not receiving verification emails? =
+
+Email delivery depends on your website’s mail configuration. Check the spam or junk folder, run an email delivery test in the plugin settings, and review your WordPress mail or SMTP configuration.
+
+= Can I verify email addresses and phone numbers at WooCommerce checkout? =
+
+Yes. The separate HMDIA WooCommerce Verification add-on supports email codes, SMS codes, or both at checkout. It requires WooCommerce, a compatible Core version and an active HMDIA Pro entitlement. Customers must complete each enabled verification method before checkout can proceed.
 
 = Does uninstall delete my users or data? =
 
@@ -74,6 +96,10 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.2 =
+* Improve password-manager recognition of email login fields while preserving existing passkey autofill hints.
+* Fix first-attempt CAPTCHA connection tests in settings and the setup wizard when the provider API loads slowly.
 
 = 2.1.1 =
 * Show active 2FA method counts and a searchable user sidebar when supported by Pro.

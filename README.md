@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.1
+**Current version:** 2.1.2
 
 With Pro 2.0.45, **General → Authentication** shows active 2FA user counts beside each method. Turning off **Enable two-factor authentication** displays a confirmation when users have active 2FA methods. While it is off, users are not asked for these methods when signing in; their saved methods are retained. Save settings to apply the change. **View users** appears when at least one user uses the method and opens the HMDIA sidebar with search, pagination and dependency status. The sidebar is 40% narrower on desktop and tablet, with full width retained on small screens. Method changes are blocked when they would remove a user's only usable second factor. Account users choose passkey sign-in or passkey 2FA while retaining their enrolled keys.
 

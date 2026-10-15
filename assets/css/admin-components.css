@@ -1,4 +1,16 @@
 /* Shared admin component refinements. */
+/* Keep compact button glyphs independent of WordPress button line heights. */
+.sav-admin-wrap .button > .dashicons,
+.sav-admin-wrap .button-primary > .dashicons,
+.sav-admin-wrap .button-secondary > .dashicons{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  line-height:1!important;
+  vertical-align:middle;
+}
+
 /* v1.9.351 — restore provider-conditional Captcha fields and use the supplied Google reCAPTCHA mark. */
 .sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="spam"] .sav-captcha-settings-stack [data-sav-captcha-settings][hidden],
 .sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="spam"] .sav-captcha-settings-stack .sav-captcha-credentials[hidden]{

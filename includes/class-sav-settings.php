@@ -13,6 +13,8 @@ class HMDIA_Registration_Settings {
     const GENERAL_SETTINGS_API_VERSION = 1;
     /** Display-only placement inside Authentication → Sign-in Methods. */
     const GENERAL_SETTINGS_SIGNIN_SLOT_VERSION = 1;
+    /** Shared registry fields participate in Core's own settings dirty tracker. */
+    const SETTINGS_DIRTY_SOURCE_API_VERSION = 1;
     use HMDIA_Registration_Settings_Migrations;
     use HMDIA_Registration_Settings_Pages;
     use HMDIA_Registration_Settings_Wizard;
@@ -3926,8 +3928,13 @@ SVG;
         foreach ( $sources as $source ) {
             foreach ( $source['templates'] as $template ) {
                 $editor_id = sanitize_key( $template['id'] . '_addon_body_editor' );
+                $dirty_fields = array( $template['input_names']['active'], $template['input_names']['subject'], $template['input_names']['body'] );
+                foreach ( $template['fields'] as $field ) {
+                    $dirty_fields[] = $field['name'];
+                }
+                $dirty_fields = array_values( array_unique( $dirty_fields ) );
                 ?>
-                <section class="sav-email-section sav-email-template-panel" data-email-section-panel="<?php echo esc_attr( $template['id'] ); ?>" data-email-source-panel="<?php echo esc_attr( $source['id'] ); ?>" data-email-preview-type="<?php echo esc_attr( $template['id'] ); ?>" hidden>
+                <section class="sav-email-section sav-email-template-panel" data-email-section-panel="<?php echo esc_attr( $template['id'] ); ?>" data-email-source-panel="<?php echo esc_attr( $source['id'] ); ?>" data-email-preview-type="<?php echo esc_attr( $template['id'] ); ?>" data-sav-settings-dirty-fields="<?php echo esc_attr( wp_json_encode( $dirty_fields ) ); ?>" hidden>
                     <article class="sav-card sav-email-template sav-email-section-card sav-email-split-card" data-email-type="<?php echo esc_attr( $template['id'] ); ?>" data-email-label="<?php echo esc_attr( $template['label'] . ' email' ); ?>">
                         <?php $this->email_live_preview( $template['id'], $template['label'] ); ?>
                         <div class="sav-email-edit-pane">

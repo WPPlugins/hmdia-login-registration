@@ -386,8 +386,13 @@
         resolve();
         return;
       }
-      var existing = document.getElementById(id);
-      if (existing) {
+      // The provider bootstrap can load before its asynchronous API is ready.
+      // Use the same readiness window on the first and subsequent tests.
+      function waitUntilReady() {
+        if (!readyTest || readyTest()) {
+          resolve();
+          return;
+        }
         var started = Date.now();
         var timer = window.setInterval(function () {
           if (readyTest && readyTest()) {
@@ -398,6 +403,10 @@
             reject(new Error('Provider script could not be loaded.'));
           }
         }, 100);
+      }
+      var existing = document.getElementById(id);
+      if (existing) {
+        waitUntilReady();
         return;
       }
       var script = document.createElement('script');
@@ -405,13 +414,11 @@
       script.src = src;
       script.async = true;
       script.defer = true;
-      script.onload = function () {
-        window.setTimeout(function () {
-          if (!readyTest || readyTest()) resolve();
-          else reject(new Error('Provider script could not be loaded.'));
-        }, 150);
+      script.onload = waitUntilReady;
+      script.onerror = function () {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error('Provider script could not be loaded.'));
       };
-      script.onerror = function () { reject(new Error('Provider script could not be loaded.')); };
       document.head.appendChild(script);
     });
   }

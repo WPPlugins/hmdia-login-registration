@@ -7,10 +7,30 @@
     var cancel = form.querySelector('[data-sav-settings-cancel]');
     if (!bar || !save || !cancel) return null;
     var baseline = null, busy = false, timer = 0, locked = [], editors = [];
+    var declaredNames = Object.create(null);
 
+    // Core emits exact, validated registry names. This metadata is UI-only;
+    // save permissions, nonces and provider validation stay on the server.
+    function collectDeclaredNames() {
+      declaredNames = Object.create(null);
+      Array.prototype.forEach.call(form.querySelectorAll('[data-sav-settings-dirty-fields]'), function (panel) {
+        var raw = panel.getAttribute('data-sav-settings-dirty-fields') || '', names;
+        if (raw.length > 4096) return;
+        try { names = JSON.parse(raw); } catch (error) { return; }
+        if (!Array.isArray(names) || names.length > 11 || !names.every(function (name) {
+          return typeof name === 'string' && name.length <= 190 && /^[A-Za-z_][A-Za-z0-9_-]*(?:\[[A-Za-z0-9_-]+\])+$/.test(name);
+        })) return;
+        names.forEach(function (name) { declaredNames[name] = true; });
+      });
+    }
+    function isTrackedField(field, detached, previousName) {
+      if (!field || !/^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) || (!detached && field.form !== form)) return false;
+      var name = typeof previousName === 'string' ? previousName : (field.name || '');
+      return name === 'hmdia_form_design_payload' || /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(name) || declaredNames[name] === true;
+    }
     function fields() {
       return Array.prototype.filter.call(form.elements, function (field) {
-        return (field.name === 'hmdia_form_design_payload' || /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(field.name || '')) && /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName);
+        return isTrackedField(field);
       });
     }
     function editorFor(field) {
@@ -51,13 +71,14 @@
     function bindEditor(editor) {
       if (!editor || editors.indexOf(editor) !== -1) return;
       var field = (editor.getElement && editor.getElement()) || document.getElementById(editor.id);
-      if (!field || field.form !== form || !/^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(field.name || '')) return;
+      if (!isTrackedField(field)) return;
       editors.push(editor);
+      var initialValue = field.value;
       // TinyMCE normalizes stored HTML at initialization; that is not an edit.
       function initialized() {
         if (baseline !== null) {
           var index = fields().indexOf(field);
-          if (index >= 0 && baseline[index] && baseline[index][0] === field.name && baseline[index][1] === field.value) baseline[index][1] = value(field);
+          if (index >= 0 && baseline[index] && baseline[index][0] === field.name && baseline[index][1] === initialValue && (!editor.isDirty || !editor.isDirty())) baseline[index][1] = value(field);
         }
         schedule();
       }
@@ -103,6 +124,7 @@
     });
     // Run after Core and Pro builders complete their DOM-ready initialization.
     window.setTimeout(function () {
+      collectDeclaredNames();
       bindEditors();
       baseline = snapshot();
       form.classList.add('sav-has-settings-save-bar');
@@ -113,13 +135,19 @@
       if (window.MutationObserver) new MutationObserver(function (records) {
         if (records.some(function (record) {
           if (bar.contains(record.target)) return false;
-          if (record.type === 'attributes') return /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(record.target.name || '');
+          if (record.type === 'attributes') {
+            if (record.attributeName === 'data-sav-settings-dirty-fields') return true;
+            var field = record.target.tagName === 'OPTION' ? record.target.closest('select') : record.target;
+            return isTrackedField(field, true) || (record.attributeName === 'name' && isTrackedField(field, true, record.oldValue));
+          }
           return Array.prototype.some.call(record.addedNodes, hasField) || Array.prototype.some.call(record.removedNodes, hasField);
-        })) { bindEditors(); schedule(); }
-      }).observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['name', 'value', 'checked', 'selected'] });
+        })) { collectDeclaredNames(); bindEditors(); schedule(); }
+      }).observe(form, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['name', 'value', 'checked', 'selected', 'form', 'data-sav-settings-dirty-fields'] });
     }, 0);
     function hasField(node) {
-      return node.nodeType === 1 && ((node.matches('input,select,textarea') && /^(?:sav|hmdia_contact|hfc_email|hmdia_support_email|hmdia_general_addons)\[/.test(node.name || '')) || node.querySelector('[name^="sav["],[name^="hmdia_contact["],[name^="hfc_email["],[name^="hmdia_support_email["],[name^="hmdia_general_addons["]'));
+      if (node.nodeType !== 1) return false;
+      if (node.hasAttribute('data-sav-settings-dirty-fields') || node.querySelector('[data-sav-settings-dirty-fields]') || isTrackedField(node, true)) return true;
+      return Array.prototype.some.call(node.querySelectorAll('input,select,textarea'), function (field) { return isTrackedField(field, true); });
     }
     return { refresh: schedule, isDirty: dirty, isBusy: function () { return busy; }, setBusy: setBusy };
   };

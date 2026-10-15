@@ -1,3 +1,12 @@
+# 2.1.2 - 2026-10-15
+
+- Improve password-manager recognition of email login fields and add an explicit login form marker for Proton Pass.
+- Preserve the existing passkey autofill hints.
+- Wait for CAPTCHA provider readiness on the first connection test and allow failed downloads to be retried.
+- Fix admin button icon alignment with or without Elementor.
+- Include registered add-on email fields in the shared settings Save bar.
+- Add WooCommerce Checkout Verification to the License & Addons catalog.
+
 # 2.1.1 - 2026-10-10
 - Display active 2FA user counts beside each method and provide a searchable, paginated HMDIA user sidebar.
 - Show View users only for methods with active users; reduce the sidebar width by 40% on desktop and tablet.
@@ -211,7 +220,6 @@
 - Require a submission-specific nonce for the new-to-read transition while preserving the existing View workflow and administrator permission checks.
 - Prefix formula-like CSV cells as text and use explicit CSV quoting; stored submission values remain unchanged.
 - Reject malformed request field shapes before scalar conversion or decoding across Core authentication, account, settings and contact handlers. Passwords retain their original characters.
-- Document shared verification gates, prepared-query construction, external CAPTCHA script versions and retained extension interfaces in developer review notes.
 
 ## 2.0.48
 

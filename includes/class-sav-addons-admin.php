@@ -37,6 +37,16 @@ final class HMDIA_Registration_Addons_Admin {
                 'loaded'      => ( defined( 'HMDIA_POST_SUBMISSION_VERSION' ) || defined( 'HFC_VERSION' ) ),
                 'settings'    => admin_url( 'admin.php?page=hmdia-frontend-content' ),
             ),
+            array(
+                'name'               => __( 'WooCommerce Checkout Verification', 'hmdia-login-registration' ),
+                'description'        => __( 'Require customers to verify their checkout email address, phone number, or both using one-time codes before placing an order.', 'hmdia-login-registration' ),
+                'icon'               => 'dashicons-cart',
+                'file'               => 'hmdia-woocommerce-verification/hmdia-woocommerce-verification.php',
+                'active'             => is_callable( array( 'HMDIA\\WooCommerceVerification\\Plugin', 'active' ) ) && \HMDIA\WooCommerceVerification\Plugin::active(),
+                'loaded'             => defined( 'HMDIA_WCV_VERSION' ),
+                'dependencies_ready' => is_callable( array( 'HMDIA\\WooCommerceVerification\\Plugin', 'dependencies_ready' ) ) && \HMDIA\WooCommerceVerification\Plugin::dependencies_ready(),
+                'settings'           => admin_url( 'admin.php?page=hmdia-registration-settings&general_section=woocommerce#general' ),
+            ),
         );
 
         $pro_installed = class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::pro_installed();
@@ -61,6 +71,13 @@ final class HMDIA_Registration_Addons_Admin {
                         $button_text  = __( 'Open settings', 'hmdia-login-registration' );
                         $button_url   = $addon['settings'];
                         $button_class = 'button button-primary sav-addon-action';
+                        $external     = false;
+                    } elseif ( ! empty( $addon['loaded'] ) && isset( $addon['dependencies_ready'] ) && ! $addon['dependencies_ready'] ) {
+                        $status_class = 'is-installed';
+                        $status_text  = __( 'Requirements not met', 'hmdia-login-registration' );
+                        $button_text  = __( 'Open Plugins', 'hmdia-login-registration' );
+                        $button_url   = admin_url( 'plugins.php' );
+                        $button_class = 'button sav-addon-action';
                         $external     = false;
                     } elseif ( ! empty( $addon['loaded'] ) && $pro_installed ) {
                         $status_class = 'is-license';

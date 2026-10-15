@@ -1434,7 +1434,7 @@ class HMDIA_Registration_Frontend {
         } elseif ( 'email' === $identity_mode ) {
             $login_label        = __( 'Email address', 'hmdia-login-registration' );
             $login_type         = 'email';
-            $login_autocomplete = 'email';
+            $login_autocomplete = 'username';
             $login_placeholder  = HMDIA_Registration_Settings::get( 'login_placeholder_email' );
         } elseif ( 'username' === $identity_mode ) {
             $login_label        = __( 'Username', 'hmdia-login-registration' );
@@ -1489,7 +1489,7 @@ class HMDIA_Registration_Frontend {
                         <div class="ui-notice ui-notice-info"><?php esc_html_e( 'For your security, complete authentication on this secure sign-in page.', 'hmdia-login-registration' ); ?></div>
                     <?php endif; ?>
                     <div class="ui-head"><h2><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_title' ) ); ?></h2><p><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_subtitle' ) ); ?></p></div>
-                    <form class="ui-form" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
+                    <form class="ui-form hmdia-login-form" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
                         <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_login" value="1"><input type="hidden" name="sav_popup_form" value="login"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
@@ -1501,7 +1501,7 @@ class HMDIA_Registration_Frontend {
                         <?php endif; ?>
                         <?php if ( $needs_email_identity && 'email' !== $identity_mode ) : ?>
                             <fieldset class="ui-login-identity-group" data-ui-login-identity-group data-ui-login-identity-email <?php echo 'email' === $initial_identity_group ? '' : 'hidden disabled'; ?>>
-                                <?php $this->input( 'login', __( 'Email address', 'hmdia-login-registration' ), 'email', 'email', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_email' ) : '' ); ?>
+                                <?php $this->input( 'login', __( 'Email address', 'hmdia-login-registration' ), 'email', 'username', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_email' ) : '' ); ?>
                             </fieldset>
                         <?php endif; ?>
                         <?php if ( $needs_phone_identity ) : ?>

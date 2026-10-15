@@ -100,6 +100,14 @@ Input names must use a namespaced root plus balanced bracket keys. Core rejects 
 
 Registry v1 supplies the shared UI only. For unsaved live previews, register the template ID through `hmdia_email_preview_types`, return its posted subject/body through `hmdia_email_preview_template`, and add sample variables through `hmdia_email_preview_variables`. Save add-on fields on `hmdia_settings_saved`, restore defaults on `hmdia_settings_section_reset`, and keep delivery in the add-on.
 
+### Shared settings dirty-source contract (Core 2.1.2)
+
+`HMDIA_Registration_Settings::SETTINGS_DIRTY_SOURCE_API_VERSION` is `1`. Core automatically includes every shared email template's validated `input_names` and optional `fields[].name` in its existing settings dirty-state workflow. Subject-only, Active-only, and body-only edits reveal the same Save bar, and restoring the original values returns it to its pristine state. TinyMCE initialization normalization is not a user edit; subsequent content changes and Undo/Redo participate normally.
+
+Core emits the exact declared names as escaped JSON in `data-sav-settings-dirty-fields` on the shared template panel. Only actual input/select/textarea controls associated with the current settings form are tracked. Dynamic declared panels/controls are included, and removed or renamed controls change the snapshot. Invalid metadata is ignored. Providers should use the shared registry rather than hard-coded recognized field roots, a separate Save bar, or private JavaScript overrides.
+
+This declaration is presentation metadata only. It does not grant authorization, expand accepted server input, save provider settings, change mail content or delivery, or change authentication behavior. Existing capability/nonce checks and the provider's own entitlement, validation, and storage remain required. The existing AJAX/native save and Cancel workflows are unchanged.
+
 The older `hmdia_email_user_nav_items`, `hmdia_email_admin_nav_items` and `hmdia_email_template_panels` actions remain available for mixed-version compatibility.
 
 ## Dependency direction
