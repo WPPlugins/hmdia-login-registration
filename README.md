@@ -2,7 +2,15 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.2
+**Current version:** 2.1.3
+
+## Form design priority
+
+HMDIA-owned frontend login, registration, reset, contact, account and identity-confirmation forms give their design settings priority over ordinary theme and plugin CSS, including unlayered `!important` rules. Widths, colours, typography, borders and spacing remain controlled by the plugin. Forms still fit the available parent container on small screens. CAPTCHA provider internals and third-party content embedded in Account sections retain their own styling.
+
+Readable source styles remain in `assets/css/frontend.css`, `registration-fields.css`, `contact-form.css` and `account.css`. After editing them, regenerate `assets/css/form-design-priority.css` with `python3 tools/build-form-design.py`; verify it with `python3 tools/build-form-design.py --check`. The build uses only the Python 3 standard library; Python is not required by WordPress. The generated asset is served through WordPress enqueue APIs and is not generated on page requests.
+
+The protection uses CSS cascade layers in current browsers. It does not override user accessibility styles, a containing page builder's layout, inline `!important` declarations, earlier competing important layers, or scripts that replace form markup/styles. Older browsers without cascade layers retain the original form stylesheet.
 
 With Pro 2.0.45, **General → Authentication** shows active 2FA user counts beside each method. Turning off **Enable two-factor authentication** displays a confirmation when users have active 2FA methods. While it is off, users are not asked for these methods when signing in; their saved methods are retained. Save settings to apply the change. **View users** appears when at least one user uses the method and opens the HMDIA sidebar with search, pagination and dependency status. The sidebar is 40% narrower on desktop and tablet, with full width retained on small screens. Method changes are blocked when they would remove a user's only usable second factor. Account users choose passkey sign-in or passkey 2FA while retaining their enrolled keys.
 

@@ -373,8 +373,31 @@ Approve or reject this account in HMDIA → Users → User Directory: %3$s', 'hm
             return new WP_Error( 'hmdia_registration_registration_decision', __( 'The registration decision is invalid.', 'hmdia-login-registration' ) );
         }
 
-        $status = 'approve' === $decision ? 'approved' : 'rejected';
-        update_user_meta( $user_id, self::META_STATUS, $status );
+        $status = HMDIA_Registration_Security::with_lock(
+            'registration_decision|' . $user_id,
+            static function () use ( $user_id, $decision ) {
+                // Read the current decision after acquiring the shared user lock.
+                wp_cache_delete( $user_id, 'user_meta' );
+                $current = self::status( $user_id );
+                $allowed = 'approve' === $decision ? array( 'pending', 'rejected' ) : array( 'pending' );
+                if ( ! in_array( $current, $allowed, true ) ) {
+                    return new WP_Error( 'hmdia_registration_decision_stale', __( 'This registration has already been reviewed. Refresh the user list before taking another action.', 'hmdia-login-registration' ) );
+                }
+
+                $next = 'approve' === $decision ? 'approved' : 'rejected';
+                if ( ! update_user_meta( $user_id, self::META_STATUS, $next, $current ) ) {
+                    return new WP_Error( 'hmdia_registration_decision_failed', __( 'The registration decision could not be saved. Refresh the user list and try again.', 'hmdia-login-registration' ) );
+                }
+                if ( 'rejected' === $next ) {
+                    // Blocking new logins does not invalidate existing auth cookies.
+                    WP_Session_Tokens::get_instance( $user_id )->destroy_all();
+                }
+                return $next;
+            }
+        );
+        if ( is_wp_error( $status ) ) {
+            return $status;
+        }
         delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
         delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
         delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );

@@ -1,6 +1,13 @@
+# 2.1.3 - 2026-10-20
+
+- Improve form styling compatibility with themes and other plugins.
+- Improve registration approval and rejection handling.
+- Improve contact-form success and error messages.
+
 # 2.1.2 - 2026-10-15
 
-- Improve password-manager recognition of email login fields and add an explicit login form marker for Proton Pass.
+- Improve password-manager recognition with explicit sign-in form metadata, unique login field IDs, and associated labels.
+- Mark offscreen anti-spam inputs as hidden so password-manager detectors do not count them as visible registration fields.
 - Preserve the existing passkey autofill hints.
 - Wait for CAPTCHA provider readiness on the first connection test and allow failed downloads to be retried.
 - Fix admin button icon alignment with or without Elementor.

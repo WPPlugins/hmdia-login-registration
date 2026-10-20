@@ -969,7 +969,7 @@ final class HMDIA_Registration_Contact_Form {
         $settings = self::settings();
         ob_start();
         ?>
-        <div class="ui-wrap ui-contact" style="<?php echo esc_attr( self::form_style( $settings ) ); ?>" data-ui-root data-ui-contact-root>
+        <div class="ui-wrap ui-contact" style="<?php echo esc_attr( self::form_style( $settings ) ); ?>" data-ui-root data-ui-contact-root data-hmdia-form-design>
             <div class="ui-card ui-contact-card">
                 <div class="ui-head"><h2 data-contact-preview-title><?php echo esc_html( $settings['title'] ); ?></h2><p data-contact-preview-subtitle><?php echo esc_html( $settings['subtitle'] ); ?></p></div>
                 <?php if ( $preview ) : ?>
@@ -1158,6 +1158,10 @@ final class HMDIA_Registration_Contact_Form {
         if ( ! empty( $settings['email_admin_active'] ) ) {
             $admin_sent = self::send_contact_email( $settings['recipient_email'], $settings['email_admin_subject'], $settings['email_admin_body'], $vars, $email );
         }
+        // A visitor receipt must follow a durable save or administrator-mail handoff.
+        if ( ! $submission_id && ! $admin_sent ) {
+            wp_send_json_error( array( 'message' => __( 'We could not send your message. Please try again. Your message has not been cleared.', 'hmdia-login-registration' ) ), 503 );
+        }
         if ( ! empty( $settings['email_user_active'] ) && is_email( $email ) ) {
             $user_sent = self::send_contact_email( $email, $settings['email_user_subject'], $settings['email_user_body'], $vars );
         }
@@ -1165,7 +1169,8 @@ final class HMDIA_Registration_Contact_Form {
             HMDIA_Registration_Form_Submissions::update_delivery( $submission_id, $admin_sent, $user_sent );
         }
 
-        wp_send_json_success( array( 'message' => $settings['success_message'] ) );
+        $message = $admin_sent ? $settings['success_message'] : __( 'Thanks — your message has been received.', 'hmdia-login-registration' );
+        wp_send_json_success( array( 'message' => $message ) );
     }
 
     public static function email_types( $types ) {

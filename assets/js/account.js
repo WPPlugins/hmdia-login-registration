@@ -37,6 +37,7 @@
                     }, method = data.method || 'password';
                     var overlay = document.createElement('div');
                     overlay.className = 'ui-reauth-overlay';
+                    overlay.setAttribute('data-hmdia-form-design', '');
                     var paletteSource = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-ui-account]') : null;
                     paletteSource = paletteSource || roots[0];
                     if (paletteSource && window.getComputedStyle) {

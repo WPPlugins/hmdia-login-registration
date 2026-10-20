@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.2
+Stable tag: 2.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,11 +18,19 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 
 = Free features =
 
-* Login, registration, password reset and account pages.
-* Customizable forms, emails and design controls, with a setup wizard.
-* Optional email code or magic link verification for registrations.
-* Password rules, redirects and selected-page access controls.
-* Built-in honeypot; optional Google reCAPTCHA v3 or Cloudflare Turnstile.
+* Custom login, registration, password reset and account pages.
+* Flexible form design controls, reusable templates and live previews.
+* Customizable email templates, branding, previews and test emails.
+* Registration email verification using one-time codes or magic links.
+* Administrator approval for new registrations.
+* Configurable password requirements.
+* Terms & Conditions acceptance on registration forms.
+* Redirect the default WordPress login page.
+* Custom redirects after login, registration and logout.
+* Restrict selected pages by login status and user role.
+* Hide the WordPress admin bar and restrict dashboard access by role.
+* Frontend profile editing and password management.
+* Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
 
 = Pro features =
@@ -97,8 +105,14 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 == Changelog ==
 
+= 2.1.3 =
+* Improve form styling compatibility with themes and other plugins.
+* Improve registration approval and rejection handling.
+* Improve contact-form success and error messages.
+
 = 2.1.2 =
-* Improve password-manager recognition of email login fields while preserving existing passkey autofill hints.
+* Improve password-manager recognition with explicit sign-in form metadata and associated login field labels while preserving existing passkey autofill hints.
+* Mark offscreen anti-spam inputs as hidden to prevent incorrect password-manager form classification.
 * Fix first-attempt CAPTCHA connection tests in settings and the setup wizard when the provider API loads slowly.
 
 = 2.1.1 =

@@ -16,6 +16,15 @@
   box-sizing:border-box;
 }
 .sav-setup-wizard *{box-sizing:border-box}
+/* Keep wizard glyphs independent of WordPress button line heights. */
+.sav-setup-wizard .button > .dashicons{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  line-height:1!important;
+  vertical-align:middle;
+}
 body.sav-wizard-active #wpbody-content{position:relative;min-height:calc(100vh - 32px);isolation:isolate}
 body.sav-wizard-active .sav-admin-wrap.sav-wizard-background{filter:blur(7px);opacity:.62;pointer-events:none;user-select:none;transform:translateZ(0)}
 body.sav-wizard-active #wpbody-content:before{content:"";position:absolute;inset:0;z-index:10;pointer-events:none;background:rgba(241,245,249,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}

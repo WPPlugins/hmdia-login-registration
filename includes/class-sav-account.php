@@ -161,6 +161,7 @@ class HMDIA_Registration_Account {
         hmdia_registration_enqueue_browser_compat();
         wp_enqueue_style( 'dashicons' );
         wp_enqueue_style( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array(), HMDIA_REGISTRATION_VERSION );
+        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), HMDIA_REGISTRATION_VERSION );
         wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
         wp_localize_script(
             'hmdia-registration-account',
@@ -332,7 +333,7 @@ class HMDIA_Registration_Account {
         $settings   = HMDIA_Registration_Settings::get();
         ob_start();
         ?>
-        <div class="ui-account-shell ui-account-standalone<?php echo esc_attr( self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account>
+        <div class="ui-account-shell ui-account-standalone<?php echo esc_attr( self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design>
             <div class="ui-account-content">
                 <section class="ui-account-panel active" data-ui-account-panel="<?php echo esc_attr( $section ); ?>">
                     <?php
@@ -564,7 +565,7 @@ class HMDIA_Registration_Account {
         $layout = 'horizontal' === $settings['account_navigation_layout'] ? 'horizontal' : 'vertical';
         ob_start();
         ?>
-        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account>
+        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
                 <p><?php echo esc_html( sprintf( /* translators: 1: user display name. */ __( 'Signed in as %s', 'hmdia-login-registration' ), $user->display_name ? $user->display_name : $user->user_login ) ); ?></p>

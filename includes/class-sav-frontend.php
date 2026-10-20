@@ -175,6 +175,7 @@ class HMDIA_Registration_Frontend {
         }
         self::$assets_loaded = true;
         wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), HMDIA_REGISTRATION_VERSION );
+        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), HMDIA_REGISTRATION_VERSION );
         wp_enqueue_style( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-front' ), HMDIA_REGISTRATION_VERSION );
         $this->captcha_assets();
         hmdia_registration_enqueue_browser_compat();
@@ -624,7 +625,7 @@ class HMDIA_Registration_Frontend {
             return '';
         }
         return '<div class="sav-honeypot-field" aria-hidden="true" style="position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;" data-sav-honeypot>'
-            . '<label>Leave this field empty<input type="text" name="sav_hp_company_website" value="" tabindex="-1" autocomplete="off" inputmode="none"></label>'
+            . '<label>Leave this field empty<input type="text" name="sav_hp_company_website" value="" tabindex="-1" autocomplete="off" inputmode="none" aria-hidden="true"></label>'
             . '</div>';
     }
 
@@ -1354,7 +1355,7 @@ class HMDIA_Registration_Frontend {
 
         ob_start();
         ?>
-        <div class="ui-wrap ui-registration" <?php echo $auth_mode ? 'id="access-register"' : ''; ?> style="<?php echo esc_attr( $this->style_vars( 'reg', $popup ? 'popup' : 'registration' ) ); ?>" data-ui-root>
+        <div class="ui-wrap ui-registration" <?php echo $auth_mode ? 'id="access-register"' : ''; ?> style="<?php echo esc_attr( $this->style_vars( 'reg', $popup ? 'popup' : 'registration' ) ); ?>" data-ui-root data-hmdia-form-design>
             <div class="ui-card">
                 <?php if ( $approval_pending ) : ?>
                     <div class="ui-view active ui-approval-pending-view" data-view="approval-pending">
@@ -1371,7 +1372,7 @@ class HMDIA_Registration_Frontend {
                 <div class="ui-view <?php echo $approval_pending ? '' : 'active'; ?>" data-view="register">
                     <div class="ui-head"><h2><?php echo esc_html( HMDIA_Registration_Settings::get( 'reg_title' ) ); ?></h2><p><?php echo esc_html( HMDIA_Registration_Settings::get( 'reg_subtitle' ) ); ?></p></div>
                     <form class="ui-form" data-ui-form="register" novalidate>
-                        <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+                        <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_form" value="registration"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
                         <?php $registration_columns_open = false; ?>
@@ -1453,6 +1454,8 @@ class HMDIA_Registration_Frontend {
             $login_autocomplete .= ' webauthn';
         }
 
+        $login_form_id = wp_unique_id( 'hmdia-login-form-' );
+
         $submit_text          = $this->signin_submit_label( $default_method );
         $default_method_note  = $this->signin_method_note( $default_method );
         $email_code_note      = $this->signin_method_note( 'email_code' );
@@ -1479,7 +1482,7 @@ class HMDIA_Registration_Frontend {
 
         ob_start();
         ?>
-        <div class="ui-wrap ui-login" <?php echo $auth_mode ? 'id="access-login"' : ''; ?> style="<?php echo esc_attr( $root_style ); ?>" data-ui-root<?php if ( $popup ) : ?> data-ui-popup-form-style="<?php echo esc_attr( $popup_style ); ?>" data-ui-login-form-style="<?php echo esc_attr( $login_style ); ?>"<?php endif; ?>>
+        <div class="ui-wrap ui-login" <?php echo $auth_mode ? 'id="access-login"' : ''; ?> style="<?php echo esc_attr( $root_style ); ?>" data-ui-root data-hmdia-form-design<?php if ( $popup ) : ?> data-ui-popup-form-style="<?php echo esc_attr( $popup_style ); ?>" data-ui-login-form-style="<?php echo esc_attr( $login_style ); ?>"<?php endif; ?>>
             <div class="ui-card">
                 <div class="ui-view <?php echo ( $has_reset_link || $has_2fa_flow ) ? '' : 'active'; ?>" data-view="login">
                     <?php if ( HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_approval_pending', 'sav_approval_pending' ) ) ) : ?>
@@ -1489,19 +1492,19 @@ class HMDIA_Registration_Frontend {
                         <div class="ui-notice ui-notice-info"><?php esc_html_e( 'For your security, complete authentication on this secure sign-in page.', 'hmdia-login-registration' ); ?></div>
                     <?php endif; ?>
                     <div class="ui-head"><h2><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_title' ) ); ?></h2><p><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_subtitle' ) ); ?></p></div>
-                    <form class="ui-form hmdia-login-form" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
-                        <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+                    <form id="<?php echo esc_attr( $login_form_id ); ?>" name="<?php echo esc_attr( $login_form_id ); ?>" class="ui-form hmdia-login-form" method="post" autocomplete="on" aria-label="<?php esc_attr_e( 'Sign in', 'hmdia-login-registration' ); ?>" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
+                        <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_login" value="1"><input type="hidden" name="sav_popup_form" value="login"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
                         <input type="hidden" name="auth_method" value="<?php echo esc_attr( $default_method ); ?>" data-ui-auth-method>
                         <?php if ( 'phone' !== $identity_mode ) : ?>
                             <fieldset class="ui-login-identity-group" data-ui-login-identity-group data-ui-login-identity-primary <?php echo 'email' === $identity_mode ? 'data-ui-login-identity-email' : ''; ?> <?php echo 'primary' === $initial_identity_group || ( 'email' === $initial_identity_group && 'email' === $identity_mode ) ? '' : 'hidden disabled'; ?>>
-                                <?php $this->input( 'login', $login_label, $login_type, $login_autocomplete, $show_labels, 0, true, true, $show_placeholders ? $login_placeholder : '' ); ?>
+                                <?php $this->input( 'login', $login_label, $login_type, $login_autocomplete, $show_labels, 0, true, true, $show_placeholders ? $login_placeholder : '', $login_form_id . '-username' ); ?>
                             </fieldset>
                         <?php endif; ?>
                         <?php if ( $needs_email_identity && 'email' !== $identity_mode ) : ?>
                             <fieldset class="ui-login-identity-group" data-ui-login-identity-group data-ui-login-identity-email <?php echo 'email' === $initial_identity_group ? '' : 'hidden disabled'; ?>>
-                                <?php $this->input( 'login', __( 'Email address', 'hmdia-login-registration' ), 'email', 'username', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_email' ) : '' ); ?>
+                                <?php $this->input( 'login', __( 'Email address', 'hmdia-login-registration' ), 'email', 'username', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_email' ) : '', $login_form_id . '-email' ); ?>
                             </fieldset>
                         <?php endif; ?>
                         <?php if ( $needs_phone_identity ) : ?>
@@ -1515,7 +1518,7 @@ class HMDIA_Registration_Frontend {
                         <?php endif; ?>
                         <?php if ( $show_password ) : ?>
                             <div data-ui-password-method-field <?php echo 'password' === $default_method ? '' : 'hidden'; ?>>
-                                <?php $this->input( 'password', __( 'Password', 'hmdia-login-registration' ), 'password', 'current-password', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_password' ) : '' ); ?>
+                                <?php $this->input( 'password', __( 'Password', 'hmdia-login-registration' ), 'password', 'current-password', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'login_placeholder_password' ) : '', $login_form_id . '-current-password' ); ?>
                             </div>
                         <?php endif; ?>
                         <?php if ( HMDIA_Registration_Settings::get( 'login_show_remember_me' ) ) : ?>
@@ -1681,7 +1684,7 @@ class HMDIA_Registration_Frontend {
     private function render_reset() {
         ob_start();
         ?>
-        <div class="ui-wrap ui-login" style="<?php echo esc_attr( $this->style_vars( 'login' ) ); ?>" data-ui-root>
+        <div class="ui-wrap ui-login" style="<?php echo esc_attr( $this->style_vars( 'login' ) ); ?>" data-ui-root data-hmdia-form-design>
             <div class="ui-card"><?php echo wp_kses( $this->reset_views( true ), HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
         </div>
         <?php
@@ -1831,22 +1834,22 @@ class HMDIA_Registration_Frontend {
         return '<div class="ui-account-prompt"><span>' . esc_html( $text ) . '</span> <a class="ui-link" href="' . esc_url( $url ) . '">' . esc_html( $link_text ) . '</a></div>';
     }
 
-    private function input( $name, $label, $type, $autocomplete, $show_label, $minlength = 0, $required = true, $required_marker = false, $placeholder = null ) {
+    private function input( $name, $label, $type, $autocomplete, $show_label, $minlength = 0, $required = true, $required_marker = false, $placeholder = null, $input_id = '' ) {
         $is_password = 'password' === $type;
         $placeholder = null === $placeholder ? $label : (string) $placeholder;
         ?>
-        <label class="ui-field-front <?php echo $show_label ? '' : 'ui-label-hidden'; ?>">
+        <label class="ui-field-front <?php echo $show_label ? '' : 'ui-label-hidden'; ?>"<?php if ( $input_id ) : ?> for="<?php echo esc_attr( $input_id ); ?>"<?php endif; ?>>
             <span><?php echo esc_html( $label ); ?><?php if ( $required_marker ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
             <?php if ( $is_password ) : ?>
                 <div class="ui-password-field">
-                    <input type="password" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="<?php echo esc_attr( $autocomplete ); ?>" <?php echo $minlength ? 'minlength="' . esc_attr( $minlength ) . '"' : ''; ?> <?php echo $required ? 'required' : ''; ?>>
+                    <input<?php if ( $input_id ) : ?> id="<?php echo esc_attr( $input_id ); ?>"<?php endif; ?> type="password" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="<?php echo esc_attr( $autocomplete ); ?>" <?php echo $minlength ? 'minlength="' . esc_attr( $minlength ) . '"' : ''; ?> <?php echo $required ? 'required' : ''; ?>>
                     <button type="button" class="ui-password-toggle" data-ui-password-toggle aria-label="<?php esc_attr_e( 'Show password', 'hmdia-login-registration' ); ?>" aria-pressed="false">
                         <svg class="ui-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.6"></circle></svg>
                         <svg class="ui-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a15.7 15.7 0 0 1-3 3.7"></path><path d="M6.1 6.1C3.8 7.7 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.1-.5"></path></svg>
                     </button>
                 </div>
             <?php else : ?>
-                <input type="<?php echo esc_attr( $type ); ?>" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="<?php echo esc_attr( $autocomplete ); ?>" <?php echo $minlength ? 'minlength="' . esc_attr( $minlength ) . '"' : ''; ?> <?php echo $required ? 'required' : ''; ?>>
+                <input<?php if ( $input_id ) : ?> id="<?php echo esc_attr( $input_id ); ?>"<?php endif; ?> type="<?php echo esc_attr( $type ); ?>" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="<?php echo esc_attr( $autocomplete ); ?>" <?php echo $minlength ? 'minlength="' . esc_attr( $minlength ) . '"' : ''; ?> <?php echo $required ? 'required' : ''; ?>>
             <?php endif; ?>
         </label>
         <?php
@@ -2813,12 +2816,15 @@ class HMDIA_Registration_Frontend {
     }
 
     public function handle_registration_verification_link() {
+        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_verify', 'sav_registration_verify' ) ) ) {
+            return;
+        }
         nocache_headers();
         if ( ! headers_sent() ) {
             header( 'Referrer-Policy: no-referrer' );
         }
         $token = HMDIA_Registration_Security::get_token_alias( array( 'hmdia_registration_token', 'sav_token' ) );
-        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_verify', 'sav_registration_verify' ) ) || '' === $token ) {
+        if ( '' === $token ) {
             return;
         }
         // The high-entropy, expiring, single-use flow token authorizes this public
@@ -2867,12 +2873,15 @@ class HMDIA_Registration_Frontend {
     }
 
     public function handle_login_verification_link() {
+        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_login_verify', 'sav_login_verify' ) ) ) {
+            return;
+        }
         nocache_headers();
         if ( ! headers_sent() ) {
             header( 'Referrer-Policy: no-referrer' );
         }
         $token = HMDIA_Registration_Security::get_token_alias( array( 'hmdia_registration_token', 'sav_token' ) );
-        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_login_verify', 'sav_login_verify' ) ) || '' === $token ) {
+        if ( '' === $token ) {
             return;
         }
         // The high-entropy, expiring, single-use flow token authorizes this public
