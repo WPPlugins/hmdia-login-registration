@@ -1,3 +1,13 @@
+# 2.1.7 - 2026-10-24
+
+- Add Editor as an option for the user role assigned after registration.
+
+# 2.1.6 - 2026-10-23
+
+- Add Passkey as an optional default sign-in method with compatible Pro.
+- Keep Passkey sign-in and Passkey two-factor authentication mutually exclusive.
+- Add country selection and a default country to contact-form phone fields.
+
 # 2.1.3 - 2026-10-20
 
 - Improve form styling compatibility with themes and other plugins.

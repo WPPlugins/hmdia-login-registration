@@ -281,8 +281,7 @@ trait HMDIA_Registration_Settings_Wizard {
         $roles = self::registration_roles();
         $role  = isset( $input['registration_role'] ) ? sanitize_key( (string) $input['registration_role'] ) : sanitize_key( (string) $current['registration_role'] );
         if ( ! isset( $roles[ $role ] ) ) {
-            $fallback = sanitize_key( (string) self::defaults()['registration_role'] );
-            $role = isset( $roles[ $fallback ] ) ? $fallback : ( isset( $roles['subscriber'] ) ? 'subscriber' : ( $roles ? (string) array_key_first( $roles ) : 'subscriber' ) );
+            $role = self::registration_role_fallback( $roles );
         }
         $out['registration_role'] = $role;
 
@@ -537,9 +536,10 @@ trait HMDIA_Registration_Settings_Wizard {
                         <label class="sav-wizard-field-card">
                             <span class="sav-wizard-field-icon"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span>
                             <span class="sav-wizard-field-copy">
-                                <strong class="sav-option-label-line"><span><?php esc_html_e( 'User Role After Registration', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'registration_role', __( 'User Role After Registration', 'hmdia-login-registration' ), __( 'Applied to new users created through the HMDIA registration form.', 'hmdia-login-registration' ) ); ?></strong>
+                                <strong class="sav-option-label-line"><span><?php esc_html_e( 'User Role After Registration', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'registration_role', __( 'User Role After Registration', 'hmdia-login-registration' ), __( 'Applied to new users created through the HMDIA registration form. Editor allows new registrants to manage other users’ content. Administrator remains excluded.', 'hmdia-login-registration' ) ); ?></strong>
                             </span>
                             <select name="wizard[registration_role]">
+                                <?php if ( ! isset( $roles[ $settings['registration_role'] ] ) ) : ?><option value="" selected disabled><?php esc_html_e( 'Select a role', 'hmdia-login-registration' ); ?></option><?php endif; ?>
                                 <?php foreach ( $roles as $role_key => $role_label ) : ?>
                                     <option value="<?php echo esc_attr( $role_key ); ?>" <?php selected( $settings['registration_role'], $role_key ); ?>><?php echo esc_html( $role_label ); ?></option>
                                 <?php endforeach; ?>

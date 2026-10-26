@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.3
+Stable tag: 2.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,7 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 = Free features =
 
 * Custom login, registration, password reset and account pages.
-* Flexible form design controls, reusable templates and live previews.
+* Centralized form design templates with form selection and live previews.
 * Customizable email templates, branding, previews and test emails.
 * Registration email verification using one-time codes or magic links.
 * Administrator approval for new registrations.
@@ -32,6 +32,7 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 * Frontend profile editing and password management.
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
+* Contact phone fields with country flags, dialing codes and a configurable default country.
 
 = Pro features =
 
@@ -67,6 +68,8 @@ CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Secu
 2. Use the optional Setup Wizard or configure pages and forms in the plugin settings.
 3. If purchased, install and activate the separate Pro add-on after Core.
 [Documentation](https://hmdia.com/docs/getting-started/).
+[Watch the Setup Wizard tutorial on YouTube](https://www.youtube.com/channel/UCKZPg75DH70wjs5fT0CFTsg/).
+
 
 == Frequently Asked Questions ==
 
@@ -104,6 +107,11 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.4 =
+* Add Passkey as an optional default sign-in method (Pro).
+* Add country flags, dialing codes and a Default country setting to contact form phone fields.
+* Simplify form design navigation and labels.
 
 = 2.1.3 =
 * Improve form styling compatibility with themes and other plugins.

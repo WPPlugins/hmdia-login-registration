@@ -626,3 +626,43 @@
   outline:2px solid var(--ui-primary,#4f46e5)!important;
   outline-offset:3px!important;
 }
+
+/* Submit choices do not restyle security actions, navigation, or other buttons. */
+.ui-account-shell[style*="--ui-submit-align:"] .ui-account-form-actions{
+  justify-content:var(--ui-submit-align)!important;
+}
+.ui-account-shell[style*="--ui-submit-align:"] .ui-account-form-actions>.ui-account-button.primary{
+  width:var(--ui-submit-width)!important;
+  max-width:100%!important;
+}
+.ui-account-shell[style*="--ui-submit-hover-border:"] .ui-account-form-actions>.ui-account-button.primary:not(:disabled):not(.is-loading):hover,
+.ui-account-shell[style*="--ui-submit-hover-border:"] .ui-account-form-actions>.ui-account-button.primary:not(:disabled):not(.is-loading):focus-visible{
+  border-color:var(--ui-submit-hover-border)!important;
+}
+.ui-account-shell [data-hmdia-design-examples]{display:grid;gap:8px;margin-bottom:14px}
+.ui-account-shell [data-hmdia-design-examples] .ui-account-message{margin:0!important}
+.ui-account-shell [data-ui-account-profile-message],
+.ui-account-shell [data-ui-account-password-message],
+.ui-account-shell [data-ui-account-sessions-message],
+.ui-account-shell [data-hmdia-design-examples] .ui-account-message{
+  font-size:var(--ui-account-message-size,14px)!important;
+  font-weight:var(--ui-account-message-weight,inherit)!important;
+  border-radius:var(--ui-account-message-radius,8px)!important;
+  border:var(--ui-account-message-border-width,0px) solid transparent!important;
+}
+.ui-account-shell [data-ui-account-profile-message].is-success,
+.ui-account-shell [data-ui-account-password-message].is-success,
+.ui-account-shell [data-ui-account-sessions-message].is-success,
+.ui-account-shell [data-hmdia-design-examples] .ui-account-message.is-success{
+  background:var(--ui-account-success-bg,#ecfdf5)!important;
+  color:var(--ui-account-success-text,#047857)!important;
+  border-color:var(--ui-account-success-border,transparent)!important;
+}
+.ui-account-shell [data-ui-account-profile-message].is-error,
+.ui-account-shell [data-ui-account-password-message].is-error,
+.ui-account-shell [data-ui-account-sessions-message].is-error,
+.ui-account-shell [data-hmdia-design-examples] .ui-account-message.is-error{
+  background:var(--ui-account-error-bg,#fef2f2)!important;
+  color:var(--ui-account-error-text,#b91c1c)!important;
+  border-color:var(--ui-account-error-border,transparent)!important;
+}

@@ -2,7 +2,23 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.3
+**Current version:** 2.1.4
+
+## Form design templates
+
+Manage reusable form styles in **Forms → Design**. The built-in **Default Form** is read-only and lists the forms using it. **Add template** starts with editable Default Form styles. Choose **Global** as the fallback across forms, or select individual Registration, Login, Account, Popup and Contact forms. A specific form assignment takes priority over Global. Preview tabs follow the selected forms; Global offers all five previews.
+
+Existing custom templates, values and assignments remain in place. Popup inheritance keeps using each Login or Registration design until an explicit popup design is selected. The first central template save retains a recovery copy of the original design state and legacy presentation values. Template saves reject stale revisions and report storage failures. Selecting Delete for an assigned template explains how to clear Apply to, save the assignments, and then delete it. Save settings to apply changes. Applied form names appear as badges. The Heading group controls titles and subtitles. Margin controls for labels, fields, choices and submit buttons expose Top and Bottom; existing horizontal margins remain preserved. Submit buttons also support hover border color and Left, Center, Right or Full width alignment. Unchanged templates keep their existing button layout; an empty hover border color inherits the regular border color. Success and error examples appear only in Design previews. Actual Account message colors, typography and borders follow the same design controls.
+
+## Registration role
+
+Administrators can choose Editor under General → Setup → User Role After Registration or in the setup wizard. This assigns content-management permissions to new registrants. Administrator remains excluded, and modified Editor roles are checked against the registration permission restrictions. The default role and existing users are unchanged.
+
+## Passkey sign-in and contact phone fields
+
+With Pro 2.1.6, administrators can select Passkey as the default sign-in method. Passkey sign-in and Passkey 2FA are mutually exclusive. Existing passkeys are retained. Users who rely on Passkey as their only 2FA method must add another usable factor before the administrator can switch the site to Passkey sign-in.
+
+Contact-form phone fields use the same country selector, flags and dialing codes as registration phone fields. Each contact phone field has its own Default country setting.
 
 ## Form design priority
 
@@ -12,7 +28,7 @@ Readable source styles remain in `assets/css/frontend.css`, `registration-fields
 
 The protection uses CSS cascade layers in current browsers. It does not override user accessibility styles, a containing page builder's layout, inline `!important` declarations, earlier competing important layers, or scripts that replace form markup/styles. Older browsers without cascade layers retain the original form stylesheet.
 
-With Pro 2.0.45, **General → Authentication** shows active 2FA user counts beside each method. Turning off **Enable two-factor authentication** displays a confirmation when users have active 2FA methods. While it is off, users are not asked for these methods when signing in; their saved methods are retained. Save settings to apply the change. **View users** appears when at least one user uses the method and opens the HMDIA sidebar with search, pagination and dependency status. The sidebar is 40% narrower on desktop and tablet, with full width retained on small screens. Method changes are blocked when they would remove a user's only usable second factor. Account users choose passkey sign-in or passkey 2FA while retaining their enrolled keys.
+With Pro 2.0.45, **General → Authentication** shows active 2FA user counts beside each method. Turning off **Enable two-factor authentication** displays a confirmation when users have active 2FA methods. While it is off, users are not asked for these methods when signing in; their saved methods are retained. Save settings to apply the change. **View users** appears when at least one user uses the method and opens the HMDIA sidebar with search, pagination and dependency status. The sidebar is 40% narrower on desktop and tablet, with full width retained on small screens. Method changes are blocked when they would remove a user's only usable second factor. When site-wide Passkey sign-in is enabled, Passkey 2FA controls are disabled with an explanation. Turning off Passkey sign-in allows the administrator to enable Passkey 2FA again; enrolled keys are retained.
 
 The header includes a **Documentation** link immediately before the version. **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods**, and **Google Sign-In** has its own General section. Core alone displays both as disabled previews with the standard green Pro crown. These previews have no submitted names or save callbacks and do not load authentication services. Pro supplies the real settings and implementations, locks unavailable controls, and enforces entitlement in validation and saving. Stored Pro preferences survive while locked. Core authentication, email handlers and other settings are unchanged.
 
@@ -63,7 +79,7 @@ Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same lo
 
 **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Sign in with a passkey** under **Use another sign-in method** switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. With Pro 2.0.45, **Account → Security** lets users choose **Passkey sign-in** or **Use for 2FA**; enabling one turns off the other, and required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
 
-Primary passkey login is offered only when Core 2.0.96+ and Pro 2.0.40+ are active together. Install Core first, then Pro; the paired requirement avoids offering email-first login against an older Pro implementation. Existing passkey 2FA remains available during the sequential update.
+Use Core 2.1.6 and Pro 2.1.6 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
 
 Core 2.0.96 changes the login markup and frontend method switching for email-first passkey submission and adds a display-only General settings slot beneath the native sign-in toggles. Pro owns the passkey setting, server verification and email binding. Core's PHP authentication and email handlers are unchanged. Existing login methods, their configured default and saved settings are retained. Ordinary controls use their configured form or Account main color, including hover, loading and disabled states.
 

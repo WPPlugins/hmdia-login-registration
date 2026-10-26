@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     var prefix = document.body.getAttribute('data-hmdia-preview-prefix');
-    if (['reg', 'login', 'reset', 'contact', 'account'].indexOf(prefix) === -1) {
+    if (['reg', 'login', 'reset', 'contact', 'account', 'popup'].indexOf(prefix) === -1) {
         return;
     }
     var account = prefix === 'account';
@@ -12,7 +12,7 @@
 
     function sendHeight() {
         framePending = false;
-        var content = account ? (root || document.querySelector('main')) : document.querySelector('main .ui-wrap');
+        var content = account ? (root || document.querySelector('main')) : document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap');
         var height = 0;
         if (content) {
             var bounds = content.getBoundingClientRect();
@@ -88,7 +88,7 @@
     window.addEventListener('load', queueHeight);
     window.addEventListener('resize', queueHeight);
     if (window.ResizeObserver) {
-        var observed = root || document.querySelector('main .ui-wrap') || document.querySelector('main') || document.documentElement;
+        var observed = root || document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap') || document.querySelector('main') || document.documentElement;
         new ResizeObserver(queueHeight).observe(observed);
     }
     queueHeight();

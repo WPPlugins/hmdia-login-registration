@@ -951,6 +951,16 @@ class HMDIA_Registration_Frontend {
         }
         $values['--ui-terms-link-color'] = $values['--ui-choice-link-color'];
 
+        // Optional submit controls leave the established layout untouched until edited.
+        if ( ! empty( $design['button_hover_border_color'] ) ) {
+            $values['--ui-submit-hover-border'] = $design['button_hover_border_color'];
+        }
+        $alignment = isset( $design['button_alignment'] ) ? $design['button_alignment'] : 'legacy';
+        if ( in_array( $alignment, array( 'left', 'center', 'right', 'full' ), true ) ) {
+            $values['--ui-submit-align'] = 'full' === $alignment ? 'stretch' : $alignment;
+            $values['--ui-submit-width'] = 'full' === $alignment ? '100%' : 'auto';
+        }
+
         $style = '';
         foreach ( $values as $property => $value ) {
             $style .= $property . ':' . esc_attr( $value ) . ';';
@@ -1230,7 +1240,9 @@ class HMDIA_Registration_Frontend {
         if ( '' === $auth_context && HMDIA_Registration_Settings::get( 'signin_sms_enabled' ) ) {
             $methods[] = 'sms_code';
         }
-        if ( version_compare( (string) HMDIA_Registration_Features::pro_constant( 'VERSION' ), '2.0.40', '>=' ) && class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) && HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_passwordless_enabled() && $this->context_feature_enabled( 'passkey', $auth_context ) ) {
+        $preview_passkey = HMDIA_Registration_Settings::preview_primary_passkey_available();
+        $passkey_enabled = null !== $preview_passkey ? $preview_passkey : ( version_compare( (string) HMDIA_Registration_Features::pro_constant( 'VERSION' ), '2.0.40', '>=' ) && class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) && HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_passwordless_enabled() );
+        if ( $passkey_enabled && $this->context_feature_enabled( 'passkey', $auth_context ) ) {
             $methods[] = 'passkey';
         }
 
@@ -1249,7 +1261,7 @@ class HMDIA_Registration_Frontend {
         if ( 'email_otp' === $default ) {
             $default = 'email_code';
         }
-        if ( in_array( $default, $enabled, true ) && 'passkey' !== $default ) {
+        if ( in_array( $default, $enabled, true ) ) {
             return $default;
         }
 
@@ -1312,12 +1324,12 @@ class HMDIA_Registration_Frontend {
         return '<svg class="ui-auth-method-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $icons[ $method ] . '</svg>';
     }
 
-    public function render_admin_preview_form( $prefix ) {
+    public function render_admin_preview_form( $prefix, $popup = false ) {
         $prefix = 'reg' === sanitize_key( (string) $prefix ) ? 'reg' : 'login';
         if ( 'reg' === $prefix ) {
-            return $this->render_registration( false, '' );
+            return $this->render_registration( false, '', (bool) $popup );
         }
-        return $this->render_login( true, false, '' );
+        return $this->render_login( true, false, '', (bool) $popup );
     }
 
     public function render_admin_preview_reset() {
@@ -2351,8 +2363,10 @@ class HMDIA_Registration_Frontend {
         } else {
             $registration_role = sanitize_key( (string) HMDIA_Registration_Settings::get( 'registration_role' ) );
             if ( ! isset( $registration_roles[ $registration_role ] ) ) {
-                $default_role = sanitize_key( (string) HMDIA_Registration_Settings::defaults()['registration_role'] );
-                $registration_role = isset( $registration_roles[ $default_role ] ) ? $default_role : ( isset( $registration_roles['subscriber'] ) ? 'subscriber' : ( $registration_roles ? (string) array_key_first( $registration_roles ) : 'subscriber' ) );
+                $registration_role = HMDIA_Registration_Settings::registration_role_fallback( $registration_roles );
+            }
+            if ( ! ( $auth_context && isset( $registration_roles['customer'] ) ) && ! isset( $registration_roles[ $registration_role ] ) ) {
+                return new WP_Error( 'registration_role_unavailable', __( 'No safe registration role is available. Contact the site administrator.', 'hmdia-login-registration' ) );
             }
             // HMDIA is a local WordPress registration plugin: after the requested
             // verification flow succeeds, create the account through WordPress's

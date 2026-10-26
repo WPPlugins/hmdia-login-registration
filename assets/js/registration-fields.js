@@ -19,6 +19,7 @@
         var countryValue = root.querySelector('[data-ui-phone-country-value]');
         var flag = root.querySelector('[data-ui-phone-flag]');
         var dial = root.querySelector('[data-ui-phone-dial]');
+        var contactNative = root.hasAttribute('data-ui-contact-phone') ? root.querySelector('[data-contact-phone-country-native]') : null;
         if (!trigger || !menu || !local || !full || !countryValue || !dial) return;
 
         function currentDial() {
@@ -51,6 +52,7 @@
         function openMenu() {
             menu.hidden = false;
             trigger.setAttribute('aria-expanded', 'true');
+            if (contactNative) positionContactMenu();
             if (search) {
                 window.setTimeout(function () { search.focus(); }, 0);
             }
@@ -73,19 +75,27 @@
             });
         }
 
-        function choose(option) {
+        function choose(option, restoreFocus) {
             if (!option) return;
             optionsWrap.querySelectorAll('[data-country]').forEach(function (item) {
                 var selected = item === option;
                 item.classList.toggle('is-selected', selected);
                 item.setAttribute('aria-selected', selected ? 'true' : 'false');
+                if (contactNative) item.tabIndex = selected ? 0 : -1;
             });
             countryValue.value = option.getAttribute('data-country') || '';
             dial.textContent = option.getAttribute('data-dial') || '';
+            if (contactNative) {
+                var countryLabel = trigger.getAttribute('data-contact-phone-label');
+                if (countryLabel) trigger.setAttribute('aria-label', countryLabel.replace('%1$s', option.getAttribute('data-country-name') || countryValue.value).replace('%2$s', dial.textContent));
+            }
             var optionFlag = option.querySelector('.ui-phone-option-flag');
-            if (flag && optionFlag) flag.textContent = optionFlag.textContent;
+            if (flag && optionFlag) {
+                // WordPress may replace contact flag text with an emoji image.
+                flag.textContent = contactNative ? (option.getAttribute('data-flag') || optionFlag.textContent) : optionFlag.textContent;
+            }
             syncFull();
-            closeMenu(true);
+            closeMenu(restoreFocus !== false);
         }
 
         trigger.addEventListener('click', function () {
@@ -132,6 +142,63 @@
         document.addEventListener('pointerdown', function (event) {
             if (!menu.hidden && !root.contains(event.target)) closeMenu(false);
         });
+        if (contactNative) {
+            var positionContactMenu = function () {
+                var rect = trigger.getBoundingClientRect();
+                var viewport = window.innerHeight || document.documentElement.clientHeight;
+                var below = Math.max(0, viewport - rect.bottom - 18);
+                var above = Math.max(0, rect.top - 18);
+                var useAbove = below < 200 && above > below;
+                var available = Math.max(80, Math.min(320, useAbove ? above : below));
+                menu.style.top = useAbove ? 'auto' : 'calc(100% + 7px)';
+                menu.style.bottom = useAbove ? 'calc(100% + 7px)' : 'auto';
+                menu.style.maxHeight = available + 'px';
+                optionsWrap.style.maxHeight = Math.max(35, available - 58) + 'px';
+            };
+            function visiblePhoneOptions() {
+                return Array.prototype.filter.call(optionsWrap.querySelectorAll('[data-country]'), function (option) { return !option.hidden; });
+            }
+            optionsWrap.querySelectorAll('[data-country]').forEach(function (option) { option.tabIndex = option.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+            optionsWrap.addEventListener('focusin', function (event) {
+                var active = event.target.closest('[data-country]');
+                if (active) optionsWrap.querySelectorAll('[data-country]').forEach(function (option) { option.tabIndex = option === active ? 0 : -1; });
+            });
+            trigger.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                event.preventDefault();
+                openMenu();
+                window.setTimeout(function () {
+                    var choices = visiblePhoneOptions();
+                    var selected = choices.find(function (option) { return option.getAttribute('aria-selected') === 'true'; });
+                    if (selected || choices.length) (selected || choices[event.key === 'ArrowUp' ? choices.length - 1 : 0]).focus();
+                }, 0);
+            });
+            root.addEventListener('keydown', function (event) {
+                if (menu.hidden || event.defaultPrevented) return;
+                if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); return; }
+                var option = event.target.closest('[data-country]');
+                if (!option || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(event.key) === -1) return;
+                var choices = visiblePhoneOptions();
+                var index = choices.indexOf(option);
+                if (!choices.length) return;
+                event.preventDefault();
+                var next = event.key === 'Home' ? 0 : (event.key === 'End' ? choices.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length);
+                choices[next].focus();
+            });
+            root.addEventListener('focusout', function (event) {
+                if (!menu.hidden && !root.contains(event.relatedTarget)) closeMenu(false);
+            });
+            window.addEventListener('resize', function () { if (!menu.hidden) positionContactMenu(); });
+            window.addEventListener('scroll', function () { if (!menu.hidden) positionContactMenu(); }, true);
+            if (form) form.addEventListener('reset', function () {
+                window.setTimeout(function () {
+                    var option = Array.prototype.find.call(optionsWrap.querySelectorAll('[data-country]'), function (item) { return item.getAttribute('data-country') === contactNative.value; });
+                    choose(option, false);
+                }, 0);
+            });
+            contactNative.hidden = true;
+            trigger.hidden = false;
+        }
         syncFull();
     }
 

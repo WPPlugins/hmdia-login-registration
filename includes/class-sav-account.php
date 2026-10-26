@@ -267,6 +267,22 @@ class HMDIA_Registration_Account {
             $style .= self::css_var( 'button-border-style', $design['button_border_style'] );
             $style .= self::css_var( 'button-border-color', $design['button_border_color'] );
             $style .= self::css_var( 'button-radius', absint( $design['button_radius_top_left'] ) . 'px' );
+            if ( ! empty( $design['button_hover_border_color'] ) ) {
+                $style .= '--ui-submit-hover-border:' . $design['button_hover_border_color'] . ';';
+            }
+            $alignment = isset( $design['button_alignment'] ) ? $design['button_alignment'] : 'legacy';
+            if ( in_array( $alignment, array( 'left', 'center', 'right', 'full' ), true ) ) {
+                $style .= '--ui-submit-align:' . ( 'full' === $alignment ? 'stretch' : $alignment ) . ';';
+                $style .= '--ui-submit-width:' . ( 'full' === $alignment ? '100%' : 'auto' ) . ';';
+            }
+            // Shared presentation values style Account messages and their design examples.
+            $style .= self::css_var( 'message-border-width', '1px' );
+            foreach ( array( 'message_font_size' => 'message-size', 'message_font_weight' => 'message-weight', 'message_radius' => 'message-radius' ) as $key => $variable ) {
+                $style .= self::css_var( $variable, absint( $design[ $key ] ) . ( 'message_font_weight' === $key ? '' : 'px' ) );
+            }
+            foreach ( array( 'success_background' => 'success-bg', 'success_text' => 'success-text', 'success_border' => 'success-border', 'error_background' => 'error-bg', 'error_text' => 'error-text', 'error_border' => 'error-border' ) as $key => $variable ) {
+                $style .= self::css_var( $variable, $design[ $key ] );
+            }
             foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
                 $style .= self::css_var( 'field-label-margin-' . $side, absint( $design[ 'label_margin_' . $side ] ) . 'px' );
                 $style .= self::css_var( 'field-border-width-' . $side, absint( $design[ 'field_border_width_' . $side ] ) . 'px' );

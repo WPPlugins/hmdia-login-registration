@@ -97,7 +97,7 @@ final class HMDIA_Registration_Contact_Form {
         return array(
             array( 'key' => 'name', 'type' => 'text', 'label' => __( 'Name', 'hmdia-login-registration' ), 'placeholder' => __( 'Your name', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
             array( 'key' => 'email', 'type' => 'email', 'label' => __( 'Email address', 'hmdia-login-registration' ), 'placeholder' => __( 'you@example.com', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
-            array( 'key' => 'phone', 'type' => 'tel', 'label' => __( 'Phone number', 'hmdia-login-registration' ), 'placeholder' => __( 'Optional', 'hmdia-login-registration' ), 'required' => 0, 'options' => array() ),
+            array( 'key' => 'phone', 'type' => 'tel', 'label' => __( 'Phone number', 'hmdia-login-registration' ), 'placeholder' => __( 'Optional', 'hmdia-login-registration' ), 'required' => 0, 'options' => array(), 'default_country' => self::phone_default_country() ),
             array( 'key' => 'subject', 'type' => 'text', 'label' => __( 'Subject', 'hmdia-login-registration' ), 'placeholder' => __( 'How can we help?', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
             array( 'key' => 'message', 'type' => 'textarea', 'label' => __( 'Message', 'hmdia-login-registration' ), 'placeholder' => __( 'Write your message…', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
         );
@@ -502,6 +502,18 @@ final class HMDIA_Registration_Contact_Form {
         );
     }
 
+    /** Reuse the registration phone country list without changing its settings. */
+    private static function phone_default_country( $value = '' ) {
+        $countries = HMDIA_Registration_Registration_Fields::countries();
+        $iso = is_string( $value ) ? strtoupper( trim( $value ) ) : '';
+        if ( isset( $countries[ $iso ] ) ) {
+            return $iso;
+        }
+        $registration_country = HMDIA_Registration_Settings::get( 'reg_phone_default_country' );
+        $registration_country = is_string( $registration_country ) ? strtoupper( trim( $registration_country ) ) : '';
+        return isset( $countries[ $registration_country ] ) ? $registration_country : HMDIA_Registration_Registration_Fields::default_country();
+    }
+
     private static function sanitize_fields( $raw_fields ) {
         $repaired = false;
         $raw_fields = self::repair_invalid_field_keys( is_array( $raw_fields ) ? $raw_fields : array(), $repaired );
@@ -567,7 +579,7 @@ final class HMDIA_Registration_Contact_Form {
                 $layout = '';
                 $column = 0;
             }
-            $fields[] = array(
+            $field = array(
                 'key'         => $key,
                 'type'        => $type,
                 'label'       => substr( $label, 0, 80 ),
@@ -577,6 +589,10 @@ final class HMDIA_Registration_Contact_Form {
                 'layout'      => $layout,
                 'column'      => $column,
             );
+            if ( 'tel' === $type ) {
+                $field['default_country'] = self::phone_default_country( isset( $raw['default_country'] ) ? $raw['default_country'] : '' );
+            }
+            $fields[] = $field;
         }
 
         $present = wp_list_pluck( $fields, 'key' );
@@ -884,6 +900,15 @@ final class HMDIA_Registration_Contact_Form {
             '--ui-contact-error-border'          => $design['error_border'],
         );
 
+        if ( ! empty( $design['button_hover_border_color'] ) ) {
+            $variables['--ui-submit-hover-border'] = $design['button_hover_border_color'];
+        }
+        $alignment = isset( $design['button_alignment'] ) ? $design['button_alignment'] : 'legacy';
+        if ( in_array( $alignment, array( 'left', 'center', 'right', 'full' ), true ) ) {
+            $variables['--ui-submit-align'] = 'full' === $alignment ? 'stretch' : $alignment;
+            $variables['--ui-submit-width'] = 'full' === $alignment ? '100%' : 'auto';
+        }
+
         $style = '';
         foreach ( $variables as $name => $value ) {
             $style .= $name . ':' . $value . ';';
@@ -891,11 +916,50 @@ final class HMDIA_Registration_Contact_Form {
         return $style;
     }
 
+    private static function render_phone_field( $field, $preview ) {
+        $countries = HMDIA_Registration_Registration_Fields::countries();
+        $default = self::phone_default_country( isset( $field['default_country'] ) ? $field['default_country'] : '' );
+        $country = $countries[ $default ];
+        $key = sanitize_key( $field['key'] );
+        $required = ! empty( $field['required'] );
+        $label_id = wp_unique_id( 'hmdia-contact-phone-label-' );
+        $list_id = wp_unique_id( 'hmdia-contact-phone-countries-' );
+        /* translators: 1: country name, 2: calling code. */
+        $country_label_format = __( 'Choose country calling code: %1$s (%2$s)', 'hmdia-login-registration' );
+        ?>
+        <div class="ui-contact-field ui-contact-field-tel ui-phone-field" data-contact-preview-field="<?php echo esc_attr( $key ); ?>" data-ui-contact-phone<?php if ( ! $preview ) : ?> data-ui-phone-field<?php endif; ?>>
+            <span id="<?php echo esc_attr( $label_id ); ?>"><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i aria-hidden="true">*</i><?php endif; ?></span>
+            <div class="ui-phone-control">
+                <select name="<?php echo esc_attr( $preview ? '' : 'contact_phone_country[' . $key . ']' ); ?>" data-ui-phone-country-value data-contact-phone-country-native aria-label="<?php esc_attr_e( 'Choose country calling code', 'hmdia-login-registration' ); ?>"<?php if ( $preview ) : ?> hidden disabled<?php endif; ?>>
+                    <?php foreach ( $countries as $iso => $item ) : ?><option value="<?php echo esc_attr( $iso ); ?>" <?php selected( $default, $iso ); ?>><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) . ' ' . $item['name'] . ' (' . $item['dial'] . ')' ); ?></option><?php endforeach; ?>
+                </select>
+                <button type="button" class="ui-phone-country" data-ui-phone-country aria-haspopup="listbox" aria-expanded="false" aria-controls="<?php echo esc_attr( $list_id ); ?>" data-contact-phone-label="<?php echo esc_attr( $country_label_format ); ?>" aria-label="<?php echo esc_attr( sprintf( $country_label_format, $country['name'], $country['dial'] ) ); ?>"<?php echo $preview ? ' disabled' : ' hidden'; ?>>
+                    <b data-ui-phone-flag aria-hidden="true"><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $default ) ); ?></b><span data-ui-phone-dial><?php echo esc_html( $country['dial'] ); ?></span><i aria-hidden="true"></i>
+                </button>
+                <input type="tel" name="<?php echo esc_attr( $preview ? '' : 'contact_phone_local[' . $key . ']' ); ?>" data-ui-phone-local aria-labelledby="<?php echo esc_attr( $label_id ); ?>" placeholder="<?php echo esc_attr( $field['placeholder'] ); ?>" autocomplete="tel-national" inputmode="tel" maxlength="30"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>>
+                <input type="hidden" name="<?php echo esc_attr( $preview ? '' : 'contact_fields[' . $key . ']' ); ?>" value="" data-ui-phone-full<?php disabled( $preview ); ?>>
+                <div class="ui-phone-menu" data-ui-phone-menu hidden>
+                    <div class="ui-phone-search-wrap"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="ui-phone-search" data-ui-phone-search placeholder="<?php esc_attr_e( 'Search country or code', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Search country or code', 'hmdia-login-registration' ); ?>" autocomplete="off"></div>
+                    <div class="ui-phone-options" id="<?php echo esc_attr( $list_id ); ?>" role="listbox" aria-label="<?php esc_attr_e( 'Country calling codes', 'hmdia-login-registration' ); ?>" data-ui-phone-options>
+                        <?php foreach ( $countries as $iso => $item ) : ?>
+                            <button type="button" class="ui-phone-option<?php echo $iso === $default ? ' is-selected' : ''; ?>" role="option" aria-selected="<?php echo $iso === $default ? 'true' : 'false'; ?>" data-country="<?php echo esc_attr( $iso ); ?>" data-dial="<?php echo esc_attr( $item['dial'] ); ?>" data-flag="<?php echo esc_attr( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?>" data-country-name="<?php echo esc_attr( $item['name'] ); ?>" data-search="<?php echo esc_attr( strtolower( $item['name'] . ' ' . $iso . ' ' . $item['dial'] ) ); ?>"><span class="ui-phone-option-flag" aria-hidden="true"><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?></span><span class="ui-phone-option-name"><?php echo esc_html( $item['name'] ); ?></span><span class="ui-phone-option-dial"><?php echo esc_html( $item['dial'] ); ?></span></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
     private static function render_field( $field, $preview = false ) {
         $key = sanitize_key( $field['key'] );
         $type = sanitize_key( $field['type'] );
         $required = ! empty( $field['required'] );
         $name = $preview ? '' : 'contact_fields[' . $key . ']';
+        if ( 'tel' === $type ) {
+            self::render_phone_field( $field, $preview );
+            return;
+        }
         ?>
         <label class="ui-contact-field ui-contact-field-<?php echo esc_attr( $type ); ?>" data-contact-preview-field="<?php echo esc_attr( $key ); ?>">
             <span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i aria-hidden="true">*</i><?php endif; ?></span>
@@ -1011,7 +1075,7 @@ final class HMDIA_Registration_Contact_Form {
         return '';
     }
 
-    private static function posted_value( $field, $posted ) {
+    private static function posted_value( $field, $posted, $phone_local = array(), $phone_countries = array() ) {
         $key = $field['key'];
         $raw = isset( $posted[ $key ] ) ? $posted[ $key ] : '';
         if ( is_array( $raw ) ) {
@@ -1019,6 +1083,22 @@ final class HMDIA_Registration_Contact_Form {
         }
         $raw = is_scalar( $raw ) ? wp_unslash( (string) $raw ) : '';
         switch ( $field['type'] ) {
+            case 'tel':
+                // Older cached forms submit only the original contact_fields value.
+                if ( ! array_key_exists( $key, $phone_local ) ) {
+                    return substr( sanitize_text_field( $raw ), 0, 500 );
+                }
+                $countries = HMDIA_Registration_Registration_Fields::countries();
+                $country = isset( $phone_countries[ $key ] ) ? strtoupper( trim( wp_unslash( (string) $phone_countries[ $key ] ) ) ) : self::phone_default_country( isset( $field['default_country'] ) ? $field['default_country'] : '' );
+                if ( ! isset( $countries[ $country ] ) ) {
+                    return new WP_Error( 'hmdia_contact_phone_country', __( 'Choose a valid country calling code.', 'hmdia-login-registration' ) );
+                }
+                $local = trim( wp_unslash( (string) $phone_local[ $key ] ) );
+                if ( '' === $local ) {
+                    return '';
+                }
+                $phone = strlen( $local ) <= 120 ? HMDIA_Registration_SMS::normalize_phone( '+' === substr( $local, 0, 1 ) ? $local : $countries[ $country ]['dial'] . $local ) : '';
+                return '' !== $phone ? $phone : new WP_Error( 'hmdia_contact_phone', sprintf( /* translators: %s: contact field label. */ __( 'Enter a valid phone number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
             case 'email':
                 return sanitize_email( $raw );
             case 'url':
@@ -1086,7 +1166,7 @@ final class HMDIA_Registration_Contact_Form {
             wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( 'nonce', 'sav_hp_company_website', 'g-recaptcha-response', 'cf-turnstile-response' ), array( 'contact_fields' ) );
+        HMDIA_Registration_Security::require_post_shape( array( 'nonce', 'sav_hp_company_website', 'g-recaptcha-response', 'cf-turnstile-response' ), array( 'contact_fields', 'contact_phone_local', 'contact_phone_country' ) );
         if ( ! self::available() || ! self::active() ) {
             wp_send_json_error( array( 'message' => __( 'This contact form is not available.', 'hmdia-login-registration' ) ), 404 );
         }
@@ -1102,9 +1182,25 @@ final class HMDIA_Registration_Contact_Form {
         $settings = self::settings();
         $posted = isset( $_POST['contact_fields'] ) && is_array( $_POST['contact_fields'] ) ? $_POST['contact_fields'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- posted_value() unslashes and sanitizes each field once according to type; unslashing the container here would double-unslash user text.
         HMDIA_Registration_Security::require_input_shape( $posted, array_column( $settings['fields'], 'key' ) );
+        $phone_keys = array();
+        foreach ( $settings['fields'] as $field ) {
+            if ( 'tel' === $field['type'] ) { $phone_keys[] = $field['key']; }
+        }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validate the contact-only keys and scalar shape below; posted_value() then unslashes each value and validates country/number before saving or delivery.
+        $phone_local = isset( $_POST['contact_phone_local'] ) ? $_POST['contact_phone_local'] : array();
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- The nonce and container shape are checked above; per-phone ISO allowlisting occurs in posted_value().
+        $phone_countries = isset( $_POST['contact_phone_country'] ) ? $_POST['contact_phone_country'] : array();
+        HMDIA_Registration_Security::require_input_shape( $phone_local, $phone_keys );
+        HMDIA_Registration_Security::require_input_shape( $phone_countries, $phone_keys );
+        if ( array_diff( array_keys( $phone_local ), $phone_keys ) || array_diff( array_keys( $phone_countries ), $phone_keys ) ) {
+            wp_send_json_error( array( 'message' => __( 'The phone field request is invalid. Refresh the page and try again.', 'hmdia-login-registration' ) ), 400 );
+        }
         $values = array();
         foreach ( $settings['fields'] as $field ) {
-            $value = self::posted_value( $field, $posted );
+            $value = self::posted_value( $field, $posted, $phone_local, $phone_countries );
+            if ( is_wp_error( $value ) ) {
+                wp_send_json_error( array( 'message' => $value->get_error_message() ), 400 );
+            }
             if ( ! empty( $field['required'] ) && '' === trim( $value ) ) {
                 wp_send_json_error( array( 'message' => sprintf( /* translators: 1: field label. */ __( '%s is required.', 'hmdia-login-registration' ), $field['label'] ) ) );
             }
@@ -1331,6 +1427,7 @@ final class HMDIA_Registration_Contact_Form {
 
     private static function render_admin_field_row( $field, $index ) {
         $types = self::field_types();
+        $default_country = self::phone_default_country( isset( $field['default_country'] ) ? $field['default_country'] : '' );
         $options = implode( "\n", isset( $field['options'] ) ? (array) $field['options'] : array() );
         $layout = isset( $field['layout'] ) ? sanitize_key( (string) $field['layout'] ) : '';
         $column = isset( $field['column'] ) ? absint( $field['column'] ) : 0;
@@ -1354,6 +1451,7 @@ final class HMDIA_Registration_Contact_Form {
                     <label class="sav-field"><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="140"></label>
                     <label class="sav-toggle-row sav-contact-required-toggle"><span><strong><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></strong></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-sav-contact-field-required><i aria-hidden="true"></i></span></label>
                 </div>
+                <label class="sav-field sav-field-full" data-sav-contact-country-default <?php echo 'tel' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][default_country]" data-sav-contact-field-country><?php foreach ( HMDIA_Registration_Registration_Fields::countries() as $iso => $country ) : ?><option value="<?php echo esc_attr( $iso ); ?>" data-country-flag="<?php echo esc_attr( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?>" data-country-dial="<?php echo esc_attr( $country['dial'] ); ?>" <?php selected( $default_country, $iso ); ?>><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) . ' ' . $country['name'] . ' (' . $country['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
                 <label class="sav-field sav-field-full sav-contact-options" data-sav-contact-options <?php echo 'select' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][options]" rows="4" placeholder="<?php esc_attr_e( 'One option per line', 'hmdia-login-registration' ); ?>"><?php echo esc_textarea( $options ); ?></textarea></label>
             </div>
         </article>
@@ -1423,10 +1521,6 @@ final class HMDIA_Registration_Contact_Form {
                             <button type="button" class="active" data-sav-contact-settings-tab="general" aria-selected="true"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span><span><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></span></button>
                             <button type="button" data-sav-contact-settings-tab="fields" aria-selected="false" <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>><span class="dashicons dashicons-list-view" aria-hidden="true"></span><span><?php esc_html_e( 'Form fields', 'hmdia-login-registration' ); ?></span></button>
                         </div>
-                        <div class="sav-form-settings-group" role="presentation" data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>
-                            <span class="sav-form-settings-group-label"><?php esc_html_e( 'Design', 'hmdia-login-registration' ); ?></span>
-                            <button type="button" data-sav-contact-settings-tab="design" aria-selected="false"><span class="dashicons dashicons-art" aria-hidden="true"></span><span><?php esc_html_e( 'Design template', 'hmdia-login-registration' ); ?></span></button>
-                        </div>
                     </nav>
                 </aside>
 
@@ -1475,12 +1569,7 @@ final class HMDIA_Registration_Contact_Form {
                         </div>
                     </section>
 
-                    <section class="sav-contact-settings-panel" data-sav-contact-settings-panel="design" hidden>
-                        <?php if ( class_exists( 'HMDIA_Registration_Form_Design_Templates' ) ) : ?>
-                            <?php HMDIA_Registration_Form_Design_Templates::render_assignment( 'contact' ); ?>
-                        <?php else : ?>
-                            <div class="sav-inline-notice is-warning"><span class="dashicons dashicons-warning" aria-hidden="true"></span><p><?php esc_html_e( 'Design templates are temporarily unavailable. The saved Contact appearance remains active.', 'hmdia-login-registration' ); ?></p></div>
-                        <?php endif; ?>
+                    <section class="sav-contact-settings-panel" data-sav-contact-legacy-design hidden aria-hidden="true">
                         <div class="sav-contact-appearance-groups" data-sav-contact-legacy-appearance hidden aria-hidden="true">
                             <section class="sav-contact-appearance-group">
                                 <h3><?php esc_html_e( 'Main section', 'hmdia-login-registration' ); ?></h3>

@@ -12800,3 +12800,90 @@ html.sav-design-confirm-open{overflow:hidden!important}
   .sav-admin-wrap .sav-tools-settings-panel[data-tools-settings-panel="diagnostics"]>.sav-diagnostics-section{padding:18px!important}
   .sav-admin-wrap .sav-private-document-row{align-items:flex-start;flex-direction:column}
 }
+
+/* Central form-design workbench and checkbox assignment popup. */
+.sav-admin-wrap [data-sav-design-templates] [hidden]{display:none!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:220px minmax(300px,1fr) minmax(320px,1fr)!important;gap:16px!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{grid-template-columns:minmax(0,1fr) auto!important;gap:12px!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header>.sav-field>span{font-size:13px!important;line-height:1.3!important;font-weight:600!important;color:#374151!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header input{height:36px!important;min-height:36px!important;font-size:13px!important;font-weight:500!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-field{display:grid!important;gap:4px!important;min-width:0!important;margin:0 0 16px!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-field>select:not([hidden]){width:100%;min-height:150px;font-size:13px}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-control{position:relative;min-width:0;width:100%}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger{appearance:none!important;display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;min-height:36px!important;padding:5px 10px!important;border:1px solid #cfd6e1!important;border-radius:8px!important;background:#fff!important;color:#263244!important;font-family:inherit!important;font-size:13px!important;font-weight:500!important;line-height:1.3!important;text-align:start!important;box-shadow:none!important;cursor:pointer!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger>.is-placeholder{color:#94a3b8!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger:hover,.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger[aria-expanded="true"]{border-color:#4f46e5!important;box-shadow:0 0 0 1px rgba(79,70,229,.14)!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-trigger:focus-visible{outline:2px solid #818cf8!important;outline-offset:2px!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-apply-chevron{width:7px;height:7px;flex:0 0 7px;margin-inline-start:auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7}
+.sav-design-apply-menu{position:fixed;z-index:100001;display:grid;gap:2px;box-sizing:border-box;max-width:calc(100vw - 24px);overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid #dce2eb;border-radius:10px;background:#fff;color:#263244;box-shadow:0 16px 38px rgba(15,23,42,.20);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;line-height:1.4}
+.sav-design-apply-menu[hidden]{display:none!important}
+.sav-design-apply-menu .sav-design-apply-option{display:flex;align-items:center;gap:9px;min-height:34px;margin:0;padding:7px 10px;border-radius:7px;color:#263244;font-size:13px;font-weight:500;line-height:1.3;cursor:pointer}
+.sav-design-apply-menu .sav-design-apply-option:hover,.sav-design-apply-menu .sav-design-apply-option:focus-within{background:#4f46e5;color:#fff}
+.sav-design-apply-menu .sav-design-apply-option:has(input:checked){background:#eef2ff;color:#4338ca;font-weight:700}
+.sav-design-apply-menu .sav-design-apply-option:has(input:checked):hover,.sav-design-apply-menu .sav-design-apply-option:has(input:checked):focus-within{background:#4f46e5;color:#fff}
+.sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]{appearance:auto;width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:0;padding:0;accent-color:#4f46e5;cursor:pointer}
+.sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]:focus-visible{outline:2px solid #818cf8;outline-offset:2px}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-preview-empty{display:grid;align-content:center;justify-items:center;gap:8px;min-height:320px;padding:30px 24px;border:1px dashed #dbe4ff;border-radius:12px;background:#f8faff;text-align:center;box-sizing:border-box}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-preview-empty strong{font-size:14px;font-weight:650;line-height:1.4;color:#111827}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-preview-empty p{max-width:36ch;margin:0;font-size:13px;line-height:1.5;color:#64748b}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variants]{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;padding:0 14px 10px}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant]{appearance:none;min-height:32px;padding:5px 10px;border:1px solid #dbe4ff;border-radius:7px;background:#fff;color:#475569;font:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant].active{background:#eef2ff;border-color:#c7d2fe;color:#4338ca}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant]:focus-visible{outline:2px solid #818cf8;outline-offset:2px}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant]:disabled{opacity:.45;cursor:default}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{min-height:0!important;padding-bottom:0!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly .sav-design-template-usage{margin:0!important}
+@media(max-width:1250px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:200px minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar{grid-column:1;grid-row:1/3}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview{grid-column:2;position:static!important;max-height:none!important}}
+@media(max-width:900px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview{grid-column:1;grid-row:auto;position:static!important;max-height:none!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-list{max-height:240px;overflow:auto}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{position:static!important}}
+@media(max-width:600px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions{display:flex;flex-wrap:wrap;gap:8px}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{flex:1 1 auto}.sav-admin-wrap .sav-design-templates-panel .sav-form-preview-meta{width:100%;flex-wrap:wrap!important;gap:8px!important}.sav-admin-wrap .sav-design-templates-panel [data-sav-design-preview-type]{flex:0 0 auto!important}}
+
+/* Keep workbench headings ahead of their content at every viewport width. */
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar{display:flex!important;flex-direction:column!important;align-items:stretch!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar-head{order:0!important;grid-row:auto!important;flex:0 0 auto!important;width:100%!important;box-sizing:border-box!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-list{order:1!important;grid-row:auto!important;position:static!important;flex:0 1 auto!important;min-height:0!important}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-template-tab="hmdia-default"] [data-sav-design-list-name]{overflow:visible!important;white-space:normal!important;text-overflow:clip!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-toolbar{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:10px!important;padding:14px!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-toolbar-title{position:static!important;order:0!important;display:block!important;align-self:flex-start!important;width:100%!important;margin:0!important;font-size:14px!important;line-height:1.3!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta{order:1!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:8px!important;width:100%!important;min-width:0!important;margin:0!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>.sav-popup-preview-type-toggle{order:0!important;display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;gap:4px!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;box-sizing:border-box!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>.sav-preview-device-toggle{order:1!important;align-self:flex-end!important;flex:0 0 auto!important;margin-inline-start:auto!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>[data-sav-design-popup-variants][hidden]{display:none!important}
+.sav-design-apply-menu .sav-design-apply-option{box-sizing:border-box}
+.sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]::before,.sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]::after{content:none!important;display:none!important}
+
+/* Template usage and compact editor controls. */
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{padding:18px!important;box-sizing:border-box!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage{align-items:flex-start!important;padding:14px 16px!important;border:1px solid #dbe4ff!important;border-radius:10px!important;background:#f8faff!important;box-shadow:none!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage>.dashicons{flex:0 0 18px!important;width:18px!important;height:18px!important;margin-top:1px!important;font-size:18px!important;line-height:1!important;color:#4f46e5!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage>div{flex:1;min-width:0}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-usage-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-usage-badges[hidden]{display:none!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-usage-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;max-width:100%;min-height:24px;padding:3px 10px;border:1px solid #bbf7d0;border-radius:999px;background:#f0fdf4;color:#15803d!important;font-size:11px!important;font-weight:600!important;line-height:1.35!important;white-space:normal;box-sizing:border-box;overflow-wrap:anywhere}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-delete][aria-disabled="true"]:not(:disabled),
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-delete][aria-disabled="true"]:not(:disabled):hover,
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-delete][aria-disabled="true"]:not(:disabled):focus{background:#f8fafc!important;color:#94a3b8!important;border-color:#e2e8f0!important;opacity:1!important;cursor:not-allowed!important;pointer-events:auto!important;box-shadow:none!important}
+.sav-admin-wrap .sav-design-templates-panel [data-sav-design-delete][aria-disabled="true"]:not(:disabled):focus-visible{outline:2px solid #4f46e5!important;outline-offset:2px!important}
+.sav-design-in-use .sav-design-confirm-dialog{width:min(100%,480px);max-height:calc(100dvh - 40px);overflow:auto;border-color:#dbe4ff;text-align:start}
+.sav-design-in-use .sav-design-confirm-dialog>.dashicons{background:#eef2ff;color:#4f46e5}
+.sav-design-in-use .sav-design-confirm-dialog h2{padding-inline-end:26px}
+.sav-design-in-use .sav-design-confirm-dialog p,
+.sav-design-in-use .sav-design-confirm-dialog li{color:#475569!important;font-size:13px!important;line-height:1.6!important;font-weight:400!important}
+.sav-design-in-use #sav-design-in-use-intro{margin-top:16px!important;font-weight:650!important}
+.sav-design-in-use #sav-design-in-use-steps{margin:8px 0 0;padding:0;padding-inline-start:20px;list-style:decimal}
+.sav-design-in-use #sav-design-in-use-steps li{margin:0 0 8px;padding-inline-start:3px}
+.sav-design-in-use #sav-design-in-use-steps li:last-child{margin-bottom:0}
+.sav-design-in-use-close{position:absolute;top:14px;inset-inline-end:14px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:transparent;color:#64748b;cursor:pointer}
+.sav-design-in-use-close:hover{background:#f1f5f9;color:#111827}
+.sav-design-in-use-close .dashicons{width:20px;height:20px;font-size:20px;line-height:20px}
+.sav-design-in-use .sav-design-confirm-actions .button-primary{border:1px solid #4f46e5!important;background:#4f46e5!important;color:#fff!important;box-shadow:none!important;font-family:inherit}
+.sav-design-in-use .sav-design-confirm-actions .button-primary:hover{border-color:#4338ca!important;background:#4338ca!important}
+.sav-design-in-use-close:focus-visible,
+.sav-design-in-use .sav-design-confirm-actions .button:focus-visible{outline:2px solid #4f46e5!important;outline-offset:2px!important;box-shadow:none!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-vertical-spacing>.sav-box-values-control{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{align-items:end!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header>.sav-field{display:grid!important;grid-template-rows:auto 36px!important;gap:4px!important;align-self:end!important;margin:0!important;padding:0!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header input[data-sav-design-template-name]{height:36px!important;min-height:36px!important;box-sizing:border-box!important;align-self:end!important;margin:0!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions{display:flex!important;align-items:stretch!important;align-self:end!important;gap:8px!important;margin:0!important;padding:0!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;height:36px!important;min-height:36px!important;box-sizing:border-box!important;margin:0!important;padding:0 12px!important;line-height:1.3!important;vertical-align:middle!important}
+@media(max-width:600px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{padding:12px!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{flex:1 1 auto!important}}

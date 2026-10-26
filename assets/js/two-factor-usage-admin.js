@@ -171,12 +171,14 @@
         var notice = row.querySelector('[data-sav-2fa-lock]');
         var count = Math.max(0, Number(entry.count) || 0);
         var dependencies = Math.max(0, Number(entry.dependent_count) || 0);
+        var primaryBlocked = key === 'passkey' && row.getAttribute('data-sav-passkey-primary-blocked') === '1';
+        if (primaryBlocked) input.checked = false;
         var locked = !!(master && master.checked && input.checked && entry.locked);
         row.querySelector('[data-sav-2fa-count]').textContent = numberText(count, strings.user, strings.users);
         row.querySelector('[data-sav-2fa-view]').hidden = count < 1;
-        input.disabled = pending || locked;
+        input.disabled = primaryBlocked || pending || locked;
         input.setAttribute('aria-disabled', input.disabled ? 'true' : 'false');
-        retained.disabled = !(input.disabled && input.checked);
+        retained.disabled = primaryBlocked || !(input.disabled && input.checked);
         notice.hidden = !locked;
         notice.textContent = numberText(dependencies, strings.lockedOne, strings.lockedMany);
         row.classList.toggle('is-locked', locked);
@@ -211,7 +213,7 @@
         rows.forEach(function (row) {
           var key = row.getAttribute('data-sav-2fa-method');
           var input = row.querySelector('[data-sav-2fa-toggle]');
-          if (master && master.checked && accepted[key] && !input.checked && methods[key].locked) {
+          if (row.getAttribute('data-sav-passkey-primary-blocked') !== '1' && master && master.checked && accepted[key] && !input.checked && methods[key].locked) {
             input.checked = true;
             restored = true;
           }
@@ -240,6 +242,7 @@
       row.querySelector('[data-sav-2fa-view]').addEventListener('click', function (event) { openDrawer(row.getAttribute('data-sav-2fa-method'), event.currentTarget); });
     });
     if (master) master.addEventListener('change', checkUsage);
+    document.addEventListener('sav:passkey-primary-policy-updated', checkUsage);
     if (form) form.addEventListener('submit', function (event) {
       if (!pending) return;
       event.preventDefault();

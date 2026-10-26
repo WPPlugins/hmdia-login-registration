@@ -520,3 +520,18 @@ html.ui-woo-popup-open{overflow:hidden}
   }
   .ui-wrap:not(.ui-contact) .ui-head h2{font-size:min(var(--ui-title-size),25px)!important}
 }
+
+/* Optional submit layout is activated only by an explicitly saved design value. */
+.ui-wrap[style*="--ui-submit-align:"] .ui-submit-spacing{
+  display:flex!important;
+  justify-content:var(--ui-submit-align)!important;
+}
+.ui-wrap[style*="--ui-submit-align:"] .ui-submit-spacing>.ui-submit{
+  width:var(--ui-submit-width)!important;
+  max-width:100%!important;
+}
+.ui-wrap[style*="--ui-submit-hover-border:"] .ui-submit-spacing>.ui-submit:not(:disabled):not(.is-loading):hover,
+.ui-wrap[style*="--ui-submit-hover-border:"] .ui-submit-spacing>.ui-submit:not(:disabled):not(.is-loading):focus-visible{
+  border-color:var(--ui-submit-hover-border)!important;
+}
+.ui-wrap [data-hmdia-design-examples]{display:grid;gap:8px;margin-top:8px}

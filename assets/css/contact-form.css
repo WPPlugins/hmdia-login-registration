@@ -213,3 +213,31 @@
     padding:min(var(--ui-contact-padding-top,36px),24px) min(var(--ui-contact-padding-right,36px),18px) min(var(--ui-contact-padding-bottom,36px),24px) min(var(--ui-contact-padding-left,36px),18px)!important;
   }
 }
+/* Contact phones share the registration country controls and form design values. */
+.ui-contact .ui-phone-field{position:relative;min-width:0}
+.ui-contact .ui-phone-control{position:relative;display:flex;align-items:stretch;min-width:0;width:100%}
+.ui-contact .ui-phone-country{appearance:none;display:flex;align-items:center;gap:7px;flex:0 0 auto;min-width:104px;max-width:132px;padding:0 11px!important;border-style:var(--ui-field-border-style,solid)!important;border-color:var(--ui-field-border)!important;border-width:var(--ui-field-border-top) 0 var(--ui-field-border-bottom) var(--ui-field-border-left)!important;border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important;background:var(--ui-field-bg)!important;color:var(--ui-field-text)!important;font-family:inherit!important;font-size:var(--ui-field-size)!important;font-weight:650!important;line-height:1!important;box-shadow:none!important;cursor:pointer}
+.ui-contact .ui-phone-country b{font-size:21px!important;line-height:1!important;font-weight:400!important}
+.ui-contact .ui-phone-country>span{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.ui-contact .ui-phone-country i{width:7px;height:7px;flex:0 0 7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-inline-start:auto;opacity:.65}
+.ui-contact .ui-phone-control>[data-ui-phone-local]{flex:1 1 0;width:0;min-width:0;direction:ltr;text-align:start;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-contact .ui-phone-control>[data-contact-phone-country-native]{flex:0 1 46%;width:46%;min-width:92px;max-width:46%;border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
+.ui-contact .ui-phone-control>[data-contact-phone-country-native][hidden],.ui-contact .ui-phone-control>[data-ui-phone-country][hidden]{display:none!important}
+.ui-contact .ui-phone-country:focus-visible,.ui-contact .ui-phone-option:focus-visible{outline:2px solid var(--ui-primary,#4f46e5)!important;outline-offset:-2px}
+.ui-contact .ui-phone-country:disabled{cursor:default}
+.ui-contact .ui-phone-menu{position:absolute;z-index:80;top:calc(100% + 7px);left:auto;inset-inline-start:0;width:min(390px,100%);max-height:min(320px,65vh);overflow:hidden;border:1px solid var(--ui-contact-border,#dbe4ff);border-radius:12px;background:var(--ui-field-bg,#fff);color:var(--ui-field-text,#111827);box-shadow:0 18px 45px rgba(15,23,42,.16)}
+.ui-contact .ui-phone-menu[hidden]{display:none!important}
+.ui-contact .ui-phone-search-wrap{display:flex;align-items:center;gap:8px;padding:9px;border-bottom:1px solid var(--ui-contact-border,#dbe4ff)}
+.ui-contact .ui-phone-search-wrap .dashicons{width:18px;height:18px;flex:0 0 18px;font-size:18px;line-height:1;color:var(--ui-contact-muted,#64748b)}
+.ui-contact .ui-phone-menu [data-ui-phone-search]{min-height:38px!important;height:38px!important;padding:7px 9px!important;border:1px solid var(--ui-field-border,#d1d5db)!important;border-radius:8px!important;font-size:14px!important}
+.ui-contact .ui-phone-options{max-height:min(264px,45vh);overflow:auto;padding:5px;overscroll-behavior:contain}
+.ui-contact .ui-phone-option{appearance:none;width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 10px;border:0!important;border-radius:8px;background:var(--ui-field-bg,#fff)!important;color:var(--ui-field-text,#111827)!important;text-align:start;font-family:inherit!important;font-size:14px!important;font-weight:400!important;line-height:1.25!important;cursor:pointer;box-shadow:none!important}
+.ui-contact .ui-phone-option:hover,.ui-contact .ui-phone-option:focus-visible{background:color-mix(in srgb,var(--ui-primary,#4f46e5) 8%,var(--ui-field-bg,#fff))!important}
+.ui-contact .ui-phone-option.is-selected{background:color-mix(in srgb,var(--ui-primary,#4f46e5) 12%,var(--ui-field-bg,#fff))!important;color:var(--ui-primary,#4f46e5)!important;font-weight:650!important}
+.ui-contact .ui-phone-option-flag{font-size:20px;line-height:1}
+.ui-contact .ui-phone-option-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ui-contact .ui-phone-option-dial{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.ui-contact:dir(rtl) .ui-phone-country,.ui-contact:dir(rtl) .ui-phone-control>[data-contact-phone-country-native]{border-width:var(--ui-field-border-top) var(--ui-field-border-right) var(--ui-field-border-bottom) 0!important;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-contact:dir(rtl) .ui-phone-control>[data-ui-phone-local]{border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
+@media(max-width:420px){.ui-contact .ui-phone-country{min-width:88px;padding:0 8px!important}.ui-contact .ui-phone-country b{font-size:19px!important}}
+
