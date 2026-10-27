@@ -1,3 +1,15 @@
+# 2.1.5 - 2026-10-26
+
+- Keep two-column contact layouts visible in desktop previews.
+- Separate Account templates and preserve existing Account appearance.
+- Move Account appearance and navigation styling into Design.
+- Keep add actions below the template list and distinguish custom and default templates with badges.
+- Simplify Account template application and add preview scale controls.
+- Remove inapplicable design controls while retaining saved values, and apply choice styles to custom registration fields.
+- Start Account previews at 75% and refine template assignment indicators and selection checkboxes.
+- Restore the Account-only Apply to selector, simplify design controls, and widen the template sidebar to 250px.
+- Add an editable Account subtitle and move the navigation layout control to General.
+
 # 2.1.7 - 2026-10-24
 
 - Add Editor as an option for the user role assigned after registration.

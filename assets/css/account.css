@@ -666,3 +666,52 @@
   color:var(--ui-account-error-text,#b91c1c)!important;
   border-color:var(--ui-account-error-border,transparent)!important;
 }
+
+/* Account template choices apply to ordinary fields, independently of security switches. */
+.ui-account-shell .ui-account-choice{
+  display:flex;align-items:center;gap:8px;
+  margin:var(--ui-account-choice-margin-top,0) var(--ui-account-choice-margin-right,0) var(--ui-account-choice-margin-bottom,0) var(--ui-account-choice-margin-left,0);
+  color:var(--ui-account-choice-text,#111827);font-size:var(--ui-account-choice-font-size,14px);
+}
+.ui-account-shell .ui-account-choice>span,
+.ui-account-shell .ui-account-form label>input:is([type=checkbox],[type=radio])+span{
+  color:var(--ui-account-choice-text,#111827);font-size:var(--ui-account-choice-font-size,14px);
+}
+.ui-account-shell .ui-account-choice input:is([type=checkbox],[type=radio]),
+.ui-account-shell .ui-account-form input:is([type=checkbox],[type=radio]):not(.ui-switch input):not(.ui-security-method-switch input):not([role=switch]){
+  appearance:none;display:inline-grid;place-content:center;flex:0 0 auto;
+  width:var(--ui-account-choice-size,15px);height:var(--ui-account-choice-size,15px);min-width:0;min-height:0;margin:0;padding:0;
+  border:var(--ui-account-choice-border-width,1px) solid var(--ui-account-choice-border,#b7bfc9);
+  border-radius:var(--ui-account-choice-radius,3px);background:var(--ui-account-choice-background,#fff);box-shadow:none;
+  color:var(--ui-account-choice-check,#fff);cursor:pointer;
+}
+.ui-account-shell .ui-account-choice input[type=checkbox]:checked,
+.ui-account-shell .ui-account-form input[type=checkbox]:checked:not(.ui-switch input):not(.ui-security-method-switch input):not([role=switch]){
+  background:var(--ui-account-choice-checked-background,#4f46e5);
+}
+.ui-account-shell .ui-account-choice input[type=checkbox]:checked::before,
+.ui-account-shell .ui-account-form input[type=checkbox]:checked:not(.ui-switch input):not(.ui-security-method-switch input):not([role=switch])::before{
+  content:"";display:block;width:.65em;height:.4em;margin:0 0 .18em;border:solid var(--ui-account-choice-check,#fff);border-width:0 0 2px 2px;transform:rotate(-45deg);
+}
+.ui-account-shell .ui-account-choice input[type=radio],
+.ui-account-shell .ui-account-form input[type=radio]:not([role=switch]){border-radius:50%}
+.ui-account-shell .ui-account-choice input[type=radio]:checked,
+.ui-account-shell .ui-account-form input[type=radio]:checked:not([role=switch]){
+  background:radial-gradient(circle,var(--ui-account-choice-check,#fff) 0 27%,var(--ui-account-choice-checked-background,#4f46e5) 30%);
+}
+.ui-account-shell .ui-account-choice input:focus-visible,
+.ui-account-shell .ui-account-form input:is([type=checkbox],[type=radio]):focus-visible:not(.ui-switch input):not(.ui-security-method-switch input):not([role=switch]){
+  outline:2px solid var(--ui-account-primary,#4f46e5);outline-offset:2px;
+}
+.ui-account-shell .ui-account-choice input:disabled,
+.ui-account-shell .ui-account-form input:is([type=checkbox],[type=radio]):disabled:not(.ui-switch input):not(.ui-security-method-switch input):not([role=switch]){opacity:.6;cursor:not-allowed}
+.ui-account-shell .ui-account-link-row{
+  color:var(--ui-account-link-text,#111827);font-size:var(--ui-account-link-text-size,14px);font-weight:var(--ui-account-link-text-weight,400);
+}
+.ui-account-shell .ui-account-link-row a,
+.ui-account-shell .ui-account-form a:not(.ui-account-button),
+.ui-account-shell .ui-account-custom-content a:not(.ui-account-button){
+  color:var(--ui-account-link-anchor,#4f46e5);font-size:var(--ui-account-link-anchor-size,14px);font-weight:var(--ui-account-link-anchor-weight,650);
+}
+.ui-account-shell .ui-account-choice a{color:var(--ui-account-choice-link,#4f46e5)}
+.ui-account-shell .ui-account-form :is(.required,.ui-required-marker){color:var(--ui-account-required-color,#fd0000)}

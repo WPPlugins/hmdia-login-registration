@@ -7273,6 +7273,18 @@
       }) || null;
     }
 
+    function savDesignTemplateType(panel) {
+      return panel && panel.getAttribute('data-sav-design-template-type') === 'account' ? 'account' : 'forms';
+    }
+
+    function savDesignDefaultId(surface) {
+      return surface === 'account' ? 'hmdia-default-account' : 'hmdia-default';
+    }
+
+    function savDesignCapacity() {
+      return parseInt(savDesignManagerRoot && savDesignManagerRoot.getAttribute('data-sav-design-max-templates'), 10) || 33;
+    }
+
     function savDesignPanelValues(panel) {
       if (!panel) return {};
       var id = panel.getAttribute('data-sav-design-template-panel');
@@ -7331,7 +7343,7 @@
       if (savDesignDraftTargets && Object.prototype.hasOwnProperty.call(savDesignDraftTargets, id)) return savDesignDraftTargets[id].slice();
       var initial = savDesignInitialState && savDesignInitialState.templates ? savDesignInitialState.templates[id] : null;
       if (initial && Array.isArray(initial.apply_to)) return savDesignNormalizeTargets(initial.apply_to);
-      if (id === 'hmdia-default') return [];
+      if (id === 'hmdia-default' || id === 'hmdia-default-account') return [];
       var assigned = [];
       Object.keys(savDesignInitialState && savDesignInitialState.assignments || {}).forEach(function (surface) {
         var assignment = savDesignInitialState.assignments[surface] || {};
@@ -7361,7 +7373,7 @@
         if (owners[surface]) assignments[surface] = { mode: 'template', template_id: owners[surface] };
         else if (surface === 'popup' && initial.mode === 'inherit') assignments[surface] = { mode: 'inherit', template_id: '' };
         else if (surface === 'popup' && initial.mode === 'template' && initial.template_id !== 'hmdia-default' && !initial.fallback) assignments[surface] = { mode: 'inherit', template_id: '' };
-        else assignments[surface] = { mode: 'template', template_id: globalId || 'hmdia-default', fallback: globalId ? 1 : 0 };
+        else assignments[surface] = { mode: 'template', template_id: surface === 'account' ? 'hmdia-default-account' : (globalId || 'hmdia-default'), fallback: surface !== 'account' && globalId ? 1 : 0 };
       });
       return assignments;
     }
@@ -7373,7 +7385,7 @@
         var inherited = variant === 'reg' || variant === 'registration' ? 'registration' : (variant === 'login' ? 'login' : savDesignPopupVariant());
         assignment = assignments[inherited] || {};
       }
-      return assignment.template_id || 'hmdia-default';
+      return assignment.template_id || savDesignDefaultId(surface);
     }
 
     function savDesignValuesForSurface(surface, variant) {
@@ -7426,6 +7438,8 @@
         '--ui-field-margin-top:' + n('field_margin_top', 0) + 'px;--ui-field-margin-right:' + n('field_margin_right', 0) + 'px;--ui-field-margin-bottom:' + n('field_margin_bottom', 0) + 'px;--ui-field-margin-left:' + n('field_margin_left', 0) + 'px;',
         '--ui-button-bg:' + c('button_background', '#4f46e5') + ';--ui-button-hover-bg:' + c('button_hover_background', '#4338ca') + ';--ui-button-text:' + c('button_text', '#ffffff') + ';--ui-button-hover-text:' + c('button_hover_text', '#ffffff') + ';--ui-button-size:' + n('button_font_size', 15) + 'px;--ui-button-weight:' + n('button_font_weight', 600) + ';',
         '--ui-link-text-size:' + n('link_text_font_size', 14) + 'px;--ui-link-text-weight:' + n('link_text_font_weight', 400) + ';--ui-link-text-color:' + c('link_text_color', '#000000') + ';--ui-link-anchor-size:' + n('link_anchor_font_size', 14) + 'px;--ui-link-anchor-weight:' + n('link_anchor_font_weight', 650) + ';--ui-link-anchor-color:' + c('link_anchor_color', '#4f46e5') + ';',
+        '--ui-choice-text-size:' + n('choice_text_font_size', 14) + 'px;--ui-choice-text-color:' + c('choice_text_color', '#000000') + ';--ui-choice-link-color:' + c('choice_link_color', '#4f46e5') + ';--ui-choice-box-size:' + n('choice_box_size', 15) + 'px;--ui-choice-box-bg:' + c('choice_box_background', '#ffffff') + ';--ui-choice-box-border-width:' + n('choice_box_border_width', 1) + 'px;--ui-choice-box-border:' + c('choice_box_border_color', '#b7bfc9') + ';--ui-choice-box-radius:' + n('choice_box_radius', 3) + 'px;--ui-choice-box-checked:' + c('choice_checked_background', '#4f46e5') + ';--ui-choice-check:' + c('choice_check_color', '#ffffff') + ';',
+        '--ui-choice-margin-top:' + n('choice_margin_top', 0) + 'px;--ui-choice-margin-right:' + n('choice_margin_right', 0) + 'px;--ui-choice-margin-bottom:' + n('choice_margin_bottom', 0) + 'px;--ui-choice-margin-left:' + n('choice_margin_left', 0) + 'px;',
         '--ui-terms-text-size:' + n('choice_text_font_size', 14) + 'px;--ui-terms-text-color:' + c('choice_text_color', '#000000') + ';--ui-terms-link-color:' + c('choice_link_color', '#4f46e5') + ';--ui-terms-box-size:' + n('choice_box_size', 15) + 'px;--ui-terms-box-bg:' + c('choice_box_background', '#ffffff') + ';--ui-terms-box-border-width:' + n('choice_box_border_width', 1) + 'px;--ui-terms-box-border:' + c('choice_box_border_color', '#b7bfc9') + ';--ui-terms-box-radius:' + n('choice_box_radius', 3) + 'px;--ui-terms-box-checked:' + c('choice_checked_background', '#4f46e5') + ';--ui-terms-check:' + c('choice_check_color', '#ffffff') + ';',
         '--ui-remember-text-size:' + n('choice_text_font_size', 14) + 'px;--ui-remember-text-color:' + c('choice_text_color', '#000000') + ';--ui-remember-box-size:' + n('choice_box_size', 15) + 'px;--ui-remember-box-bg:' + c('choice_box_background', '#ffffff') + ';--ui-remember-box-border-width:' + n('choice_box_border_width', 1) + 'px;--ui-remember-box-border:' + c('choice_box_border_color', '#b7bfc9') + ';--ui-remember-box-radius:' + n('choice_box_radius', 3) + 'px;--ui-remember-box-checked:' + c('choice_checked_background', '#4f46e5') + ';--ui-remember-check:' + c('choice_check_color', '#ffffff') + '}',
         '.ui-wrap>.ui-card{background:' + c('main_background', '#ffffff') + '!important;color:' + c('main_text', '#111827') + '!important;border:' + n('main_border_width', 1) + 'px ' + borderStyle + ' ' + c('main_border_color', '#dbe4ff') + '!important;border-radius:' + radius('main_radius') + '!important;padding:' + box('main_padding', 34, 34) + '!important;box-shadow:' + shadow + '!important}',
@@ -7595,12 +7609,23 @@
       var frame = savDesignManagerRoot.querySelector('[data-sav-design-live-preview-frame]');
       if (!stage || !shell || !frame) return;
       var mobile = stage.classList.contains('is-mobile');
-      shell.style.width = mobile ? 'min(100%, 360px)' : '100%';
-      shell.style.maxWidth = mobile ? '360px' : '100%';
-      shell.style.marginLeft = 'auto';
-      shell.style.marginRight = 'auto';
-      frame.style.width = '100%';
-      frame.style.height = Math.max(320, Math.min(3200, savDesignManagerPreviewHeight || 640)) + 'px';
+      var scale = savDesignManagerPreviewScale / 100;
+      var height = Math.max(320, Math.min(3200, savDesignManagerPreviewHeight || 640));
+      // Keep the iframe's layout at its unscaled size. Its containing shell
+      // reserves only the visible height, so zooming out reveals more content.
+      shell.style.setProperty('width', mobile ? 'min(100%, ' + (360 * scale) + 'px)' : '100%', 'important');
+      shell.style.setProperty('max-width', mobile ? (360 * scale) + 'px' : '100%', 'important');
+      shell.style.setProperty('min-height', '0', 'important');
+      shell.style.setProperty('height', (height * scale) + 'px', 'important');
+      frame.style.setProperty('position', 'absolute', 'important');
+      frame.style.setProperty('top', '0', 'important');
+      frame.style.setProperty('left', '0', 'important');
+      frame.style.setProperty('margin', '0', 'important');
+      frame.style.setProperty('width', (100 / scale) + '%', 'important');
+      frame.style.setProperty('max-width', 'none', 'important');
+      frame.style.setProperty('height', height + 'px', 'important');
+      frame.style.setProperty('transform-origin', 'top left', 'important');
+      frame.style.setProperty('transform', 'scale(' + scale + ')', 'important');
     }
 
     function savDesignLoadManagerPreview(requestVersion) {
@@ -7700,6 +7725,8 @@
     var savDesignManagerPreviewCommittedVersion = 0;
     var savDesignManagerPreviewLoadedVersion = 0;
     var savDesignManagerPreviewHeight = 640;
+    var savDesignManagerPreviewScale = 100;
+    var savDesignManagerPreviewScales = { account: 75, forms: 100 };
     var savDesignInitiallyProtected = {};
 
     var savDesignDraftTargets = {};
@@ -7745,7 +7772,8 @@
     function savDesignChangeTargets(panel, requested) {
       var id = panel.getAttribute('data-sav-design-template-panel');
       var previous = savDesignTargetsForId(id);
-      var targets = savDesignNormalizeTargets(requested);
+      var accountTemplate = savDesignTemplateType(panel) === 'account';
+      var targets = savDesignNormalizeTargets(requested).filter(function (target) { return accountTemplate ? target === 'account' : target !== 'account'; });
       if (targets.indexOf('global') !== -1 && targets.length > 1) {
         targets = previous.indexOf('global') === -1 ? ['global'] : targets.filter(function (target) { return target !== 'global'; });
       }
@@ -7768,7 +7796,7 @@
       var select = panel.querySelector('select[multiple][data-sav-design-apply-to]');
       if (!select || select.getAttribute('data-sav-design-enhanced') === '1') return;
       var id = panel.getAttribute('data-sav-design-template-panel');
-      if (id === 'hmdia-default') return;
+      if (panel.getAttribute('data-sav-design-template-builtin') === '1') return;
       var targets = savDesignTargetsForId(id);
       savDesignDraftTargets[id] = targets;
       select.setAttribute('data-sav-design-enhanced', '1');
@@ -7830,7 +7858,7 @@
       var panel = savDesignPanel(savDesignActiveTemplate);
       if (!panel) return [];
       var id = panel.getAttribute('data-sav-design-template-panel');
-      var order = ['registration', 'login', 'account', 'popup', 'contact'];
+      var order = savDesignTemplateType(panel) === 'account' ? ['account'] : ['registration', 'login', 'popup', 'contact'];
       if (id === 'hmdia-default' || panel.getAttribute('data-sav-design-template-builtin') === '1') {
         return order.filter(function (surface) { return surface === 'popup' ? (savDesignResolveTemplateId('popup', 'login') === id || savDesignResolveTemplateId('popup', 'registration') === id) : savDesignResolveTemplateId(surface, surface) === id; });
       }
@@ -7842,11 +7870,17 @@
       if (!savDesignManagerRoot) return;
       var targets = savDesignPreviewTargets();
       if (targets.indexOf(savDesignPreviewType) === -1) savDesignPreviewType = targets[0] || '';
+      var scaleType = savDesignTemplateType(savDesignPanel(savDesignActiveTemplate));
+      savDesignManagerPreviewScale = savDesignManagerPreviewScales[scaleType];
+      savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-scale]').forEach(function (button) {
+        var active = parseInt(button.getAttribute('data-sav-design-preview-scale'), 10) === savDesignManagerPreviewScale;
+        button.classList.toggle('active', active); button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
       savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-type]').forEach(function (button) {
         var surface = button.getAttribute('data-sav-design-preview-type'); var active = surface === savDesignPreviewType;
         button.hidden = targets.indexOf(surface) === -1; button.disabled = button.hidden; button.classList.toggle('active', active); button.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-device]').forEach(function (button) { button.disabled = !targets.length; });
+      savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-device],[data-sav-design-preview-scale]').forEach(function (button) { button.disabled = !targets.length; });
       var builtinActive = savDesignActiveTemplate === 'hmdia-default';
       var variants = ['login', 'registration'].filter(function (variant) { return !builtinActive || savDesignResolveTemplateId('popup', variant) === 'hmdia-default'; });
       if (variants.indexOf(savDesignManagerPopupVariant) === -1) savDesignManagerPopupVariant = variants[0] || 'login';
@@ -7868,9 +7902,11 @@
       if (shell) shell.hidden = !targets.length;
       if (empty) {
         empty.hidden = !!targets.length;
-        var builtin = savDesignActiveTemplate === 'hmdia-default';
-        empty.querySelector('strong').textContent = savDesignText(builtin ? 'defaultEmptyTitle' : 'noPreviewTitle', builtin ? 'Default Form is not in use' : 'Choose where to apply this template');
-        empty.querySelector('p').textContent = savDesignText(builtin ? 'defaultEmpty' : 'noPreview', builtin ? 'Every form has a custom design. Select a template to review or change its assignments.' : 'Select one or more forms in Apply to to preview this design.');
+        var builtin = savDesignActiveTemplate === 'hmdia-default' || savDesignActiveTemplate === 'hmdia-default-account';
+        var accountDefault = savDesignActiveTemplate === 'hmdia-default-account';
+        var accountTemplate = savDesignTemplateType(savDesignPanel(savDesignActiveTemplate)) === 'account';
+        empty.querySelector('strong').textContent = savDesignText(builtin ? (accountDefault ? 'accountDefaultEmptyTitle' : 'defaultEmptyTitle') : (accountTemplate ? 'accountNoPreviewTitle' : 'noPreviewTitle'), builtin ? (accountDefault ? 'Default Account template is not in use' : 'Default Forms template is not in use') : (accountTemplate ? 'Select Account in Apply to' : 'Choose where to apply this template'));
+        empty.querySelector('p').textContent = savDesignText(accountDefault ? 'accountDefaultEmpty' : (builtin ? 'defaultEmpty' : (accountTemplate ? 'accountNoPreview' : 'noPreview')), accountDefault ? 'A custom Account template is in use. Clear Account in its Apply to field to restore the default appearance, then save settings.' : (builtin ? 'Every form has a custom design. Select a template to review or change its assignments.' : (accountTemplate ? 'Select Account in Apply to to preview this design, then save settings to keep the assignment.' : 'Select one or more forms in Apply to to preview this design.')));
       }
       return targets;
     }
@@ -7919,7 +7955,7 @@
       var templates = {};
       var initialTemplates = savDesignInitialState && savDesignInitialState.templates ? savDesignInitialState.templates : {};
       var globalId = '';
-      savDesignTemplatePanels().slice(0, 31).forEach(function (panel) {
+      savDesignTemplatePanels().slice(0, savDesignCapacity()).forEach(function (panel) {
         var id = String(panel.getAttribute('data-sav-design-template-panel') || '');
         if (!id) return;
         var existing = initialTemplates[id] || {};
@@ -7929,6 +7965,7 @@
         templates[id] = Object.assign({}, existing, {
           id: id,
           name: savDesignTemplateName(id).slice(0, 80),
+          type: savDesignTemplateType(panel),
           values: savDesignPanelValues(panel),
           builtin: builtin ? 1 : 0,
           revision: Math.max(1, parseInt(existing.revision, 10) || 1),
@@ -7940,7 +7977,7 @@
       var assignments = savDesignInitialState && savDesignInitialState.assignments ? JSON.parse(JSON.stringify(savDesignInitialState.assignments)) : {};
       savDesignPayloadField.value = JSON.stringify({
         schema: 1,
-        manager_version: 1,
+        manager_version: savDesignInitialState && savDesignInitialState.manager_version || 2,
         global_template_id: globalId,
         base_hash: savDesignInitialState && savDesignInitialState.base_hash || '',
         revision: Math.max(1, parseInt(savDesignInitialState && savDesignInitialState.revision, 10) || 1),
@@ -7977,13 +8014,14 @@
 
     function savDesignUpdateCapacity() {
       if (!savDesignManagerRoot) return;
-      var full = savDesignTemplatePanels().length >= 30;
-      var add = savDesignManagerRoot.querySelector('[data-sav-design-add]');
-      if (add) { add.disabled = full; add.title = full ? 'You can create up to 30 design templates.' : ''; }
+      var full = savDesignTemplatePanels().length >= savDesignCapacity();
+      savDesignManagerRoot.querySelectorAll('[data-sav-design-add],[data-sav-design-add-account]').forEach(function (add) {
+        add.disabled = full; add.title = full ? savDesignText('capacityLimit', 'The design template limit has been reached.') : '';
+      });
       document.querySelectorAll('[data-sav-design-duplicate],[data-sav-design-duplicate-assigned]').forEach(function (button) {
         button.disabled = full;
-        if (full) button.title = 'You can create up to 30 design templates.';
-        else if (button.title === 'You can create up to 30 design templates.') button.title = '';
+        if (full) button.title = savDesignText('capacityLimit', 'The design template limit has been reached.');
+        else if (button.title === savDesignText('capacityLimit', 'The design template limit has been reached.')) button.title = '';
       });
     }
 
@@ -8006,11 +8044,10 @@
         }
         var notice = panel.querySelector('[data-sav-design-usage]');
         if (notice) {
-          var title = notice.querySelector('strong'); var copy = notice.querySelector('[data-sav-design-usage-copy]') || notice.querySelector('p');
+          var copy = notice.querySelector('[data-sav-design-usage-copy]') || notice.querySelector('p');
           var badges = notice.querySelector('[data-sav-design-usage-badges]');
           if (!badges) { badges = document.createElement('div'); badges.className = 'sav-design-usage-badges'; badges.setAttribute('data-sav-design-usage-badges', ''); notice.appendChild(badges); }
           notice.classList.remove('is-warning'); notice.classList.add('is-info');
-          if (title) title.textContent = builtin ? savDesignText('defaultName', 'Default Form') : savDesignTemplateName(id);
           if (copy) copy.textContent = used.length ? savDesignText('appliedToLabel', 'Applied to:') : savDesignText('notApplied', 'Not applied to any forms.');
           badges.textContent = '';
           used.forEach(function (label) {
@@ -8018,6 +8055,7 @@
           });
           badges.hidden = !used.length;
         }
+        savDesignUpdateControlVisibility(panel);
         var remove = panel.querySelector('[data-sav-design-delete]');
         if (remove) {
           var locked = builtin || assigned || saveFirst;
@@ -8027,6 +8065,17 @@
         }
       });
       savDesignUpdateCapacity();
+    }
+
+    function savDesignUpdateControlVisibility(panel) {
+      if (!panel || savDesignTemplateType(panel) === 'account') return;
+      var targets = savDesignTargetsForId(panel.getAttribute('data-sav-design-template-panel'));
+      var contactOnly = targets.length === 1 && targets[0] === 'contact';
+      var signInText = !targets.length || targets.some(function (target) { return ['global', 'login', 'popup'].indexOf(target) !== -1; });
+      var registrationLinks = !targets.length || targets.some(function (target) { return ['global', 'registration', 'popup'].indexOf(target) !== -1; });
+      panel.querySelectorAll('[data-sav-design-links-group],[data-sav-design-contact-muted]').forEach(function (control) { control.hidden = contactOnly; });
+      panel.querySelectorAll('[data-sav-design-forms-main-text]').forEach(function (control) { control.hidden = !signInText; });
+      panel.querySelectorAll('[data-sav-design-choice-link]').forEach(function (control) { control.hidden = !registrationLinks; });
     }
 
     function savDesignActivateTemplate(id, focusName) {
@@ -8069,25 +8118,29 @@
       var button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('data-sav-design-template-tab', id);
-      var icon = document.createElement('span'); icon.className = 'dashicons dashicons-art'; icon.setAttribute('aria-hidden', 'true');
       var copy = document.createElement('span'); copy.className = 'sav-design-template-list-copy';
       var strong = document.createElement('strong'); strong.setAttribute('data-sav-design-list-name', ''); strong.textContent = name; strong.title = name;
       var small = document.createElement('small'); small.textContent = savDesignText('notAssigned', 'Not assigned');
       var count = document.createElement('em'); count.textContent = '0';
-      copy.appendChild(strong); copy.appendChild(small); button.appendChild(icon); button.appendChild(copy); button.appendChild(count);
+      var badge = document.createElement('span'); badge.className = 'sav-design-template-badge is-custom'; badge.textContent = savDesignText('customBadge', 'CUSTOM');
+      copy.appendChild(strong); copy.appendChild(small); button.appendChild(copy); button.appendChild(count); button.appendChild(badge);
       return button;
     }
 
     function savDesignAddOptions(id, name) {
+      var type = savDesignTemplateType(savDesignPanel(id));
       document.querySelectorAll('[data-sav-design-assignment-select]').forEach(function (select) {
+        var card = select.closest('[data-sav-design-assignment]');
+        if (card && (card.getAttribute('data-sav-design-assignment') === 'account') !== (type === 'account')) return;
         if (Array.prototype.some.call(select.options, function (option) { return option.value === id; })) return;
         var option = document.createElement('option'); option.value = id; option.textContent = name; select.appendChild(option);
       });
     }
 
-    function savDesignCreateTemplate(sourcePanel, assignSurface) {
-      if (!savDesignManagerRoot || savDesignTemplatePanels().length >= 30) return null;
-      var blueprint = savDesignManagerRoot.querySelector('[data-sav-design-template-blueprint]');
+    function savDesignCreateTemplate(sourcePanel, assignSurface, requestedType) {
+      if (!savDesignManagerRoot || savDesignTemplatePanels().length >= savDesignCapacity()) return null;
+      var type = sourcePanel ? savDesignTemplateType(sourcePanel) : (requestedType === 'account' || assignSurface === 'account' ? 'account' : 'forms');
+      var blueprint = savDesignManagerRoot.querySelector(type === 'account' ? '[data-sav-design-account-template-blueprint]' : '[data-sav-design-template-blueprint]');
       var editors = savDesignManagerRoot.querySelector('[data-sav-design-template-editors]');
       var list = savDesignManagerRoot.querySelector('[data-sav-design-template-list]');
       if (!blueprint || !editors || !list) return null;
@@ -8099,12 +8152,13 @@
       panel.classList.remove('is-blueprint');
       panel.setAttribute('data-sav-design-template-panel', id);
       panel.setAttribute('data-sav-design-template-builtin', '0');
+      panel.setAttribute('data-sav-design-template-type', type);
       panel.hidden = true;
       var sourceName = sourcePanel ? savDesignTemplateName(sourcePanel.getAttribute('data-sav-design-template-panel')) : '';
-      var name = (sourcePanel ? savDesignText('copyOf', 'Copy of %s').replace('%s', sourceName) : savDesignText('newTemplate', 'New template')).slice(0, 80);
+      var name = (sourcePanel ? savDesignText('copyOf', 'Copy of %s').replace('%s', sourceName) : (type === 'account' ? savDesignText('newAccountTemplate', 'New Account template') : savDesignText('newTemplate', 'New template'))).slice(0, 80);
       var nameInput = panel.querySelector('[data-sav-design-template-name]');
       if (nameInput) { nameInput.value = name; nameInput.readOnly = false; }
-      var valuesSource = sourcePanel || savDesignPanel('hmdia-default');
+      var valuesSource = sourcePanel || savDesignPanel(type === 'account' ? 'hmdia-default-account' : 'hmdia-default');
       if (valuesSource) savDesignSetPanelValues(panel, savDesignPanelValues(valuesSource));
       editors.insertBefore(panel, blueprint);
       list.appendChild(savDesignCreateListButton(id, name));
@@ -8114,6 +8168,7 @@
       savDesignSetBuiltinLock(panel);
       savDesignDraftTargets[id] = [];
       savDesignInitializeApplyControl(panel);
+      if (assignSurface && ((assignSurface === 'account') === (type === 'account'))) savDesignChangeTargets(panel, [assignSurface]);
       savDesignSetWidthConstraints(panel, true);
       savDesignActivateTemplate(id, true);
       savDesignUpdateUsage();
@@ -8156,6 +8211,13 @@
         document.body.appendChild(savDesignInUseModal);
       }
       if (!savDesignInUseModal.hidden) return;
+      var accountTemplate = savDesignTemplateType(trigger && trigger.closest('[data-sav-design-template-panel]')) === 'account';
+      savDesignInUseModal.querySelector('#sav-design-in-use-copy').textContent = accountTemplate
+        ? savDesignText('deleteAccountInUseCopy', 'You cannot delete this template while it is applied to Account.')
+        : savDesignText('deleteInUseCopy', 'You cannot delete this template while it is assigned to forms.');
+      savDesignInUseModal.querySelector('#sav-design-in-use-steps li').textContent = accountTemplate
+        ? savDesignText('deleteAccountStep1', 'Open Apply to and clear Account.')
+        : savDesignText('deleteInUseStep1', 'Open Apply to and clear all selected options.');
       savDesignCloseApplyMenus(false);
       var previousFocus = trigger || document.activeElement;
       var background = Array.prototype.filter.call(document.body.children, function (element) { return element !== savDesignInUseModal; }).map(function (element) {
@@ -8255,7 +8317,7 @@
         document.querySelectorAll('[data-sav-design-assignment-select]').forEach(function (select) {
           Array.prototype.slice.call(select.options).forEach(function (option) { if (option.value === id) option.remove(); });
         });
-        savDesignActivateTemplate('hmdia-default', false);
+        savDesignActivateTemplate(savDesignTemplateType(panel) === 'account' ? 'hmdia-default-account' : 'hmdia-default', false);
         savDesignUpdateUsage();
         savDesignMarkDirty();
         savDesignRefreshAllPreviews();
@@ -8337,7 +8399,8 @@
       savDesignManagerRoot.addEventListener('click', function (event) {
         var tab = event.target.closest('[data-sav-design-template-tab]');
         if (tab) { savDesignActivateTemplate(tab.getAttribute('data-sav-design-template-tab'), false); return; }
-        if (event.target.closest('[data-sav-design-add]')) { savDesignCreateTemplate(null, ''); return; }
+        if (event.target.closest('[data-sav-design-add]')) { savDesignCreateTemplate(null, '', 'forms'); return; }
+        if (event.target.closest('[data-sav-design-add-account]')) { savDesignCreateTemplate(null, 'account', 'account'); return; }
         var panel = event.target.closest('[data-sav-design-template-panel]');
         if (event.target.closest('[data-sav-design-duplicate]') && panel) { savDesignCreateTemplate(panel, ''); return; }
         if (event.target.closest('[data-sav-design-delete]') && panel) { savDesignDeleteTemplate(panel.getAttribute('data-sav-design-template-panel')); return; }
@@ -8349,6 +8412,19 @@
         }
         var type = event.target.closest('[data-sav-design-preview-type]');
         if (type) { savDesignUpdatePreviewCopy(type.getAttribute('data-sav-design-preview-type')); return; }
+        var scale = event.target.closest('[data-sav-design-preview-scale]');
+        if (scale) {
+          var percent = parseInt(scale.getAttribute('data-sav-design-preview-scale'), 10);
+          if (scale.disabled || [50, 75, 100].indexOf(percent) === -1) return;
+          savDesignManagerPreviewScale = percent;
+          savDesignManagerPreviewScales[savDesignTemplateType(savDesignPanel(savDesignActiveTemplate))] = percent;
+          savDesignManagerRoot.querySelectorAll('[data-sav-design-preview-scale]').forEach(function (button) {
+            var active = parseInt(button.getAttribute('data-sav-design-preview-scale'), 10) === percent;
+            button.classList.toggle('active', active); button.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          savDesignApplyManagerPreviewLayout();
+          return;
+        }
         var device = event.target.closest('[data-sav-design-preview-device]');
         if (device) {
           var mode = device.getAttribute('data-sav-design-preview-device') === 'mobile' ? 'mobile' : 'desktop';

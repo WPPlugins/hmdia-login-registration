@@ -2,13 +2,21 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.4
+**Current version:** 2.1.5
 
 ## Form design templates
 
-Manage reusable form styles in **Forms → Design**. The built-in **Default Form** is read-only and lists the forms using it. **Add template** starts with editable Default Form styles. Choose **Global** as the fallback across forms, or select individual Registration, Login, Account, Popup and Contact forms. A specific form assignment takes priority over Global. Preview tabs follow the selected forms; Global offers all five previews.
+Manage reusable styles in **Forms → Design**. The read-only **Default Forms template** and **Default Account template** are separate. **Add form template** starts with editable form defaults; choose **Global** as the fallback across Registration, Login, Popup and Contact, or select individual forms. Account templates offer only **Account** in **Apply to**. **Add Account template** selects Account by default. Selecting Account on another template moves the assignment; clearing Account restores the Default Account template. Save settings to keep changes.
+
+The template list uses green **CUSTOM** and indigo **DEFAULT** badges. Both add buttons stay below the scrolling list. The sidebar is **250px** wide on desktop and tablet and stacks at full width on small screens. Preview tabs follow the applied forms, and the **50%**, **75%** and **100%** controls change the preview scale without changing the saved design. Account starts at **75%**; other forms start at **100%**, with separate scale choices during editing.
+
+Design controls follow the template's selected forms. Account omits checkbox, required-marker and link controls. Contact-only templates omit link controls and secondary text settings without matching elements. Accent controls are omitted from both editors, while saved accent colors remain intact. Custom registration checkbox and radio styling uses the assigned template's choice controls. Hidden and omitted settings retain their saved values.
 
 Existing custom templates, values and assignments remain in place. Popup inheritance keeps using each Login or Registration design until an explicit popup design is selected. The first central template save retains a recovery copy of the original design state and legacy presentation values. Template saves reject stale revisions and report storage failures. Selecting Delete for an assigned template explains how to clear Apply to, save the assignments, and then delete it. Save settings to apply changes. Applied form names appear as badges. The Heading group controls titles and subtitles. Margin controls for labels, fields, choices and submit buttons expose Top and Bottom; existing horizontal margins remain preserved. Submit buttons also support hover border color and Left, Center, Right or Full width alignment. Unchanged templates keep their existing button layout; an empty hover border color inherits the regular border color. Success and error examples appear only in Design previews. Actual Account message colors, typography and borders follow the same design controls.
+
+## Account page content
+
+In **Forms → Account → General**, edit **Account title** and **Subtitle** side by side. The subtitle supports **{display_name}** for the signed-in user's name; leave it empty to hide that line. **Layout** is in General, while Navigation manages the navigation items. Existing navigation widths are retained when settings are saved.
 
 ## Registration role
 

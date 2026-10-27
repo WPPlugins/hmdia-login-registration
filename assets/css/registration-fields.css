@@ -190,3 +190,53 @@
 .ui-custom-radio-options input[type="radio"]:checked{
   background:radial-gradient(circle,var(--ui-primary) 0 4px,var(--ui-field-bg) 4.5px)!important;
 }
+
+/* Custom registration choices share the assigned template's choice controls. */
+.ui-wrap:not(.ui-contact) .ui-custom-checkbox-field,
+.ui-wrap:not(.ui-contact) .ui-custom-radio-field{
+  margin:var(--ui-choice-margin-top,0px) var(--ui-choice-margin-right,0px) var(--ui-choice-margin-bottom,0px) var(--ui-choice-margin-left,0px)!important;
+}
+.ui-wrap:not(.ui-contact) .ui-custom-checkbox-field,
+.ui-wrap:not(.ui-contact) .ui-custom-checkbox-field>span:not(.ui-custom-choice-box),
+.ui-wrap:not(.ui-contact) .ui-custom-radio-options label,
+.ui-wrap:not(.ui-contact) .ui-custom-radio-options label>span{
+  color:var(--ui-choice-text-color,#000000)!important;
+  font-size:var(--ui-choice-text-size,14px)!important;
+}
+.ui-wrap:not(.ui-contact) .ui-custom-choice-box{
+  flex-basis:var(--ui-choice-box-size,15px)!important;
+  width:var(--ui-choice-box-size,15px)!important;
+  height:var(--ui-choice-box-size,15px)!important;
+  min-width:var(--ui-choice-box-size,15px)!important;
+  min-height:var(--ui-choice-box-size,15px)!important;
+  border-width:var(--ui-choice-box-border-width,1px)!important;
+  border-color:var(--ui-choice-box-border,#b7bfc9)!important;
+  border-radius:var(--ui-choice-box-radius,3px)!important;
+  background:var(--ui-choice-box-bg,#ffffff)!important;
+  font-size:calc(var(--ui-choice-box-size,15px) * .75)!important;
+  color:transparent!important;
+}
+.ui-wrap:not(.ui-contact) .ui-custom-checkbox-field input:checked+.ui-custom-choice-box{
+  border-color:var(--ui-choice-box-checked,var(--ui-primary,#4f46e5))!important;
+  background:var(--ui-choice-box-checked,var(--ui-primary,#4f46e5))!important;
+  color:var(--ui-choice-check,#ffffff)!important;
+}
+.ui-wrap:not(.ui-contact) .ui-custom-radio-options input[type="radio"]{
+  width:var(--ui-choice-box-size,15px)!important;
+  height:var(--ui-choice-box-size,15px)!important;
+  min-width:var(--ui-choice-box-size,15px)!important;
+  min-height:var(--ui-choice-box-size,15px)!important;
+  flex-basis:var(--ui-choice-box-size,15px)!important;
+  border-width:var(--ui-choice-box-border-width,1px)!important;
+  border-color:var(--ui-choice-box-border,#b7bfc9)!important;
+  background:var(--ui-choice-box-bg,#ffffff)!important;
+}
+.ui-wrap:not(.ui-contact) .ui-custom-radio-options input[type="radio"]::before{
+  width:calc(var(--ui-choice-box-size,15px) * .45);
+  height:calc(var(--ui-choice-box-size,15px) * .45);
+  background:var(--ui-choice-check,#ffffff);
+}
+.ui-wrap:not(.ui-contact) .ui-custom-radio-options input[type="radio"]:checked{
+  border-color:var(--ui-choice-box-checked,var(--ui-primary,#4f46e5))!important;
+  background:radial-gradient(circle,var(--ui-choice-check,#ffffff) 0 calc(var(--ui-choice-box-size,15px) * .22),var(--ui-choice-box-checked,var(--ui-primary,#4f46e5)) calc(var(--ui-choice-box-size,15px) * .22 + .5px))!important;
+}

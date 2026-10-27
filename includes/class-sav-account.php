@@ -161,7 +161,8 @@ class HMDIA_Registration_Account {
         hmdia_registration_enqueue_browser_compat();
         wp_enqueue_style( 'dashicons' );
         wp_enqueue_style( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array(), HMDIA_REGISTRATION_VERSION );
-        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), HMDIA_REGISTRATION_VERSION );
+        $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
         wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
         wp_localize_script(
             'hmdia-registration-account',
@@ -245,6 +246,30 @@ class HMDIA_Registration_Account {
         $style .= self::css_var( 'danger', sanitize_hex_color( $s['account_danger'] ) ?: '#dc2626' );
 
         if ( $design ) {
+            // Account-only template values override legacy appearance settings;
+            // older libraries keep their existing settings until captured.
+            $account_colors = array(
+                'account_background' => 'background', 'account_card_background' => 'card',
+                'account_text' => 'text', 'account_muted' => 'muted', 'account_border' => 'border',
+                'account_title_color' => 'title-color', 'account_nav_background' => 'nav-background',
+                'account_nav_text' => 'nav-text', 'account_nav_active_background' => 'nav-active-background',
+                'account_nav_active_text' => 'nav-active-text',
+            );
+            foreach ( $account_colors as $key => $variable ) {
+                if ( array_key_exists( $key, $design ) ) {
+                    $color = sanitize_hex_color( $design[ $key ] );
+                    if ( $color ) { $style .= self::css_var( $variable, $color ); }
+                }
+            }
+            foreach ( array(
+                'account_radius' => 'radius', 'account_padding' => 'padding', 'account_gap' => 'gap',
+                'account_title_font_size' => 'title-font-size', 'account_heading_font_size' => 'heading-font-size',
+                'account_nav_font_size' => 'nav-font-size', 'account_nav_font_weight' => 'nav-font-weight',
+            ) as $key => $variable ) {
+                if ( array_key_exists( $key, $design ) ) {
+                    $style .= self::css_var( $variable, absint( $design[ $key ] ) . ( 'account_nav_font_weight' === $key ? '' : 'px' ) );
+                }
+            }
             $style .= self::css_var( 'field-label-font-size', absint( $design['label_font_size'] ) . 'px' );
             $style .= self::css_var( 'field-label-font-weight', absint( $design['label_font_weight'] ) );
             $style .= self::css_var( 'field-label-color', $design['label_color'] );
@@ -275,6 +300,24 @@ class HMDIA_Registration_Account {
                 $style .= '--ui-submit-align:' . ( 'full' === $alignment ? 'stretch' : $alignment ) . ';';
                 $style .= '--ui-submit-width:' . ( 'full' === $alignment ? '100%' : 'auto' ) . ';';
             }
+            // Ordinary form choices and text links have their own design
+            // values. Security switches and Account navigation stay separate.
+            foreach ( array(
+                'choice_text_color' => 'choice-text', 'choice_link_color' => 'choice-link',
+                'choice_box_background' => 'choice-background', 'choice_box_border_color' => 'choice-border',
+                'choice_checked_background' => 'choice-checked-background', 'choice_check_color' => 'choice-check',
+                'link_text_color' => 'link-text', 'link_anchor_color' => 'link-anchor', 'required_color' => 'required-color',
+            ) as $key => $variable ) {
+                $style .= self::css_var( $variable, $design[ $key ] );
+            }
+            foreach ( array(
+                'choice_text_font_size' => 'choice-font-size', 'choice_box_size' => 'choice-size',
+                'choice_box_border_width' => 'choice-border-width', 'choice_box_radius' => 'choice-radius',
+                'link_text_font_size' => 'link-text-size', 'link_text_font_weight' => 'link-text-weight',
+                'link_anchor_font_size' => 'link-anchor-size', 'link_anchor_font_weight' => 'link-anchor-weight',
+            ) as $key => $variable ) {
+                $style .= self::css_var( $variable, absint( $design[ $key ] ) . ( in_array( $key, array( 'link_text_font_weight', 'link_anchor_font_weight' ), true ) ? '' : 'px' ) );
+            }
             // Shared presentation values style Account messages and their design examples.
             $style .= self::css_var( 'message-border-width', '1px' );
             foreach ( array( 'message_font_size' => 'message-size', 'message_font_weight' => 'message-weight', 'message_radius' => 'message-radius' ) as $key => $variable ) {
@@ -284,6 +327,7 @@ class HMDIA_Registration_Account {
                 $style .= self::css_var( $variable, $design[ $key ] );
             }
             foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+                $style .= self::css_var( 'choice-margin-' . $side, absint( $design[ 'choice_margin_' . $side ] ) . 'px' );
                 $style .= self::css_var( 'field-label-margin-' . $side, absint( $design[ 'label_margin_' . $side ] ) . 'px' );
                 $style .= self::css_var( 'field-border-width-' . $side, absint( $design[ 'field_border_width_' . $side ] ) . 'px' );
                 $style .= self::css_var( 'field-padding-' . $side, absint( $design[ 'field_padding_' . $side ] ) . 'px' );
@@ -483,6 +527,13 @@ class HMDIA_Registration_Account {
         return $structure;
     }
 
+    private function account_subtitle( $settings, $display_name ) {
+        $template = isset( $settings['account_subtitle'] ) && is_scalar( $settings['account_subtitle'] )
+            ? (string) $settings['account_subtitle']
+            : sprintf( /* translators: %s: literal {display_name} placeholder, replaced with the signed-in user's name. */ __( 'Signed in as %s', 'hmdia-login-registration' ), '{display_name}' );
+        return strtr( $template, array( '{display_name}' => (string) $display_name ) );
+    }
+
     /**
      * Render a safe sample Account page for the admin designer iframe.
      * It reads the same effective settings and CSS variables as the front end,
@@ -499,12 +550,13 @@ class HMDIA_Registration_Account {
             array_unshift( $nav_items, array( 'type' => 'section', 'key' => 'profile', 'label' => (string) $settings['account_profile_label'], 'icon' => $profile_icon ) );
         }
         $layout = 'horizontal' === $settings['account_navigation_layout'] ? 'horizontal' : 'vertical';
+        $subtitle = $this->account_subtitle( $settings, 'Alex Morgan' );
         ob_start();
         ?>
         <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout ); ?> ui-account-admin-preview-shell" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account-preview>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
-                <p><?php esc_html_e( 'Signed in as Alex Morgan', 'hmdia-login-registration' ); ?></p>
+                <?php if ( '' !== trim( $subtitle ) ) : ?><p><?php echo esc_html( $subtitle ); ?></p><?php endif; ?>
             </div>
             <div class="ui-account-workspace">
                 <nav class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
@@ -579,12 +631,13 @@ class HMDIA_Registration_Account {
         }
 
         $layout = 'horizontal' === $settings['account_navigation_layout'] ? 'horizontal' : 'vertical';
+        $subtitle = $this->account_subtitle( $settings, $user->display_name ? $user->display_name : $user->user_login );
         ob_start();
         ?>
         <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
-                <p><?php echo esc_html( sprintf( /* translators: 1: user display name. */ __( 'Signed in as %s', 'hmdia-login-registration' ), $user->display_name ? $user->display_name : $user->user_login ) ); ?></p>
+                <?php if ( '' !== trim( $subtitle ) ) : ?><p><?php echo esc_html( $subtitle ); ?></p><?php endif; ?>
             </div>
             <?php if ( $mandatory_enrollment ) : ?><div class="ui-account-enrollment-notice" role="alert"><strong><?php esc_html_e( 'Two-factor setup is required.', 'hmdia-login-registration' ); ?></strong> <?php esc_html_e( 'Your grace period has ended. Set up an authenticator app or passkey to restore normal account access.', 'hmdia-login-registration' ); ?></div><?php endif; ?>
             <div class="ui-account-workspace">

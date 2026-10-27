@@ -27,6 +27,8 @@
 .sav-admin-wrap .sav-contact-live-preview{margin:0!important;padding:0!important;border:1px solid #dbe4ff!important;border-radius:12px!important;background:#fff!important;overflow:auto!important}
 .sav-admin-wrap .sav-contact-preview-stage{padding:22px;background:#f6f8fc;box-sizing:border-box}
 .sav-admin-wrap .sav-contact-preview-stage .ui-contact{pointer-events:none}
+/* A narrow desktop editor pane still previews the selected two-column layout. */
+@media(min-width:601px){.sav-admin-wrap .sav-contact-preview-stage .ui-contact-layout-two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sav-admin-wrap .sav-contact-preview-stage .ui-contact .ui-submit:disabled{opacity:1!important}
 .sav-admin-wrap .sav-contact-preview-stage .ui-contact input:disabled,.sav-admin-wrap .sav-contact-preview-stage .ui-contact textarea:disabled,.sav-admin-wrap .sav-contact-preview-stage .ui-contact select:disabled{opacity:1!important;-webkit-text-fill-color:var(--ui-contact-field-text,#111827)!important}
 .sav-admin-wrap .sav-contact-builder{display:grid;gap:12px}

@@ -175,7 +175,8 @@ class HMDIA_Registration_Frontend {
         }
         self::$assets_loaded = true;
         wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), HMDIA_REGISTRATION_VERSION );
-        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), HMDIA_REGISTRATION_VERSION );
+        $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
         wp_enqueue_style( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-front' ), HMDIA_REGISTRATION_VERSION );
         $this->captcha_assets();
         hmdia_registration_enqueue_browser_compat();

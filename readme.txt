@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.4
+Stable tag: 2.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,7 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
 * Contact phone fields with country flags, dialing codes and a configurable default country.
+[Explore all the features](https://hmdia.com/wp-login-registration/).
 
 = Pro features =
 
@@ -48,11 +49,10 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 
 = Optional add-ons =
 
-* HMDIA Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
-* HMDIA Post Submission: frontend content-submission forms.
-* HMDIA WooCommerce Verification: checkout verification using email codes, SMS codes, or both.
+* Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
+* User Post Submission: frontend content-submission forms.
+* WooCommerce Verification: customize checkout fields and verify customers using email codes, SMS codes, or both.
 
-These are separate plugins. The free plugin works without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
 
 == External services ==
 
@@ -68,8 +68,6 @@ CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Secu
 2. Use the optional Setup Wizard or configure pages and forms in the plugin settings.
 3. If purchased, install and activate the separate Pro add-on after Core.
 [Documentation](https://hmdia.com/docs/getting-started/).
-[Watch the Setup Wizard tutorial on YouTube](https://www.youtube.com/channel/UCKZPg75DH70wjs5fT0CFTsg/).
-
 
 == Frequently Asked Questions ==
 
@@ -107,6 +105,11 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.5 =
+* Add dedicated Account design templates with styling managed in the Design tab.
+* Fix two-column contact form layouts in desktop previews.
+* Simplify design settings and improve checkbox and radio styling for custom registration fields.
 
 = 2.1.4 =
 * Add Passkey as an optional default sign-in method (Pro).

@@ -1461,6 +1461,8 @@ class HMDIA_Registration_Settings {
             'account_show_sessions'              => 0,
             'account_show_logout'                => 1,
             'account_title'                      => 'My Account',
+            /* translators: %s: literal {display_name} placeholder, replaced with the signed-in user's name. */
+            'account_subtitle'                   => sprintf( __( 'Signed in as %s', 'hmdia-login-registration' ), '{display_name}' ),
             'account_title_font_size'            => 27,
             'account_title_color'                => '#111827',
             'account_show_headings'              => 1,
@@ -2307,7 +2309,9 @@ SVG;
         if ( 'toplevel_page_hmdia-registration-settings' !== $hook ) {
             return;
         }
-        wp_enqueue_style( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/css/admin.css', array(), HMDIA_REGISTRATION_VERSION );
+        $admin_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/admin.css' ), 0, 12 );
+        $admin_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/admin.js' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/css/admin.css', array(), $admin_css_version );
         wp_enqueue_style( 'hmdia-registration-registration-fields-admin', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields-admin.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
         // Reuse the real front-end Account stylesheet in the designer preview so
         // the preview and live Account page share the same component classes.
@@ -2332,7 +2336,7 @@ SVG;
         wp_enqueue_script( 'hmdia-registration-settings-save-bar', HMDIA_REGISTRATION_URL . 'assets/js/settings-save-bar.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
         $sav_admin_dependencies[] = 'hmdia-registration-settings-save-bar';
         $sav_admin_dependencies[] = 'hmdia-registration-settings-view';
-        wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, HMDIA_REGISTRATION_VERSION, true );
+        wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, $admin_js_version, true );
         wp_enqueue_script( 'hmdia-registration-registration-fields-admin', apply_filters( 'hmdia_registration_builder_script', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields-admin.js' ), array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION, true );
         $two_factor_usage = $this->two_factor_method_usage();
         if ( $two_factor_usage ) {
@@ -5558,36 +5562,19 @@ SVG;
 
                                     <section class="sav-account-settings-panel sav-account-general-panel active" data-account-settings-panel="general">
                                         <h2><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></h2>
-                                        <div class="sav-grid four compact sav-control-grid"><?php
+                                        <div class="sav-grid two compact sav-control-grid sav-account-heading-fields"><?php
                                             $this->field( 'account_title', 'Account title' );
+                                            $this->field( 'account_subtitle', __( 'Subtitle', 'hmdia-login-registration' ), 'text', __( 'Use {display_name} to show the signed-in user’s display name. Leave this field empty to hide the subtitle.', 'hmdia-login-registration' ) );
+                                        ?></div>
+                                        <div class="sav-grid two compact sav-control-grid sav-account-layout-fields"><?php
                                             $this->account_width_field();
-                                            $this->field( 'account_title_font_size', 'Title size', 'number', 'Pixels', array( 'min' => '12', 'max' => '64' ) );
-                                            $this->field( 'account_title_color', 'Title color', 'color' );
-                                            $this->field( 'account_heading_font_size', 'Heading font size', 'number', 'Pixels', array( 'min' => '12', 'max' => '48' ) );
-                                            $this->field( 'account_background', 'Page background', 'color' );
-                                            $this->field( 'account_card_background', 'Content background', 'color' );
-                                            $this->field( 'account_text', 'Text color', 'color' );
-                                            $this->field( 'account_muted', 'Muted text', 'color' );
-                                            $this->field( 'account_border', 'Border color', 'color' );
-                                            $this->field( 'account_radius', 'Border radius (px)', 'number', '', array( 'min' => '0', 'max' => '60' ) );
-                                            $this->field( 'account_padding', 'Padding (px)', 'number', '', array( 'min' => '0', 'max' => '80' ) );
-                                            $this->field( 'account_gap', 'Section gap (px)', 'number', '', array( 'min' => '0', 'max' => '60' ) );
+                                            $this->select_field( 'account_navigation_layout', 'Layout', array( 'vertical' => 'Vertical', 'horizontal' => 'Horizontal' ) );
                                         ?></div>
                                         <?php $this->checkbox( 'account_show_headings', 'Show section headings', 'Show or hide headings such as Profile, Password, Security, Sessions, and add-on section headings.', '', false, false, false, false ); ?>
                                     </section>
 
                                     <section class="sav-account-settings-panel" data-account-settings-panel="navigation" hidden>
                                         <h2><?php esc_html_e( 'Navigation', 'hmdia-login-registration' ); ?></h2>
-                                        <div class="sav-grid four compact sav-control-grid"><?php
-                                            $this->select_field( 'account_navigation_layout', 'Layout', array( 'vertical' => 'Vertical', 'horizontal' => 'Horizontal' ) );
-                                            $this->field( 'account_nav_width', 'Vertical width', 'number', 'Pixels', array( 'min' => '160', 'max' => '360' ) );
-                                            $this->field( 'account_nav_font_size', 'Font size', 'number', 'Pixels', array( 'min' => '10', 'max' => '28' ) );
-                                            $this->field( 'account_nav_font_weight', 'Font weight', 'number', '100–900', array( 'min' => '100', 'max' => '900', 'step' => '50' ) );
-                                            $this->field( 'account_nav_background', 'Background', 'color' );
-                                            $this->field( 'account_nav_text', 'Text color', 'color' );
-                                            $this->field( 'account_nav_active_background', 'Active background', 'color' );
-                                            $this->field( 'account_nav_active_text', 'Active text', 'color' );
-                                        ?></div>
                                         <?php $this->account_navigation_builder_field(); ?>
                                     </section>
 
@@ -7363,6 +7350,7 @@ SVG;
             // desktop screen. Keep this request-local override after the public
             // mobile rules so the selected preview device remains authoritative.
             $preview_css .= 'body.sav-contact-preview-device-desktop .ui-contact .ui-contact-card{padding:var(--ui-contact-padding-top,36px) var(--ui-contact-padding-right,36px) var(--ui-contact-padding-bottom,36px) var(--ui-contact-padding-left,36px)!important}';
+            $preview_css .= 'body.sav-contact-preview-device-desktop .ui-contact-layout-two{grid-template-columns:repeat(2,minmax(0,1fr))!important}';
         }
         $preview_css .= '[data-ui-contact-root] a,[data-ui-contact-root] button,[data-ui-contact-root] input,[data-ui-contact-root] select,[data-ui-contact-root] textarea{pointer-events:none!important}';
         $html .= self::preview_asset_markup( 'style', $preview_css );
@@ -8843,10 +8831,14 @@ SVG;
             'reg_placeholder_username','reg_placeholder_first_name','reg_placeholder_last_name','reg_placeholder_phone','reg_placeholder_email','reg_placeholder_password','reg_placeholder_password_confirm',
             'login_title','login_subtitle','login_button','login_passwordless_button','login_register_prompt_text','login_register_prompt_link_text','login_lost_password_text','woo_popup_button_label','license_key',
             'login_placeholder_email','login_placeholder_username','login_placeholder_username_email','login_placeholder_phone','login_placeholder_password',
-            'account_title','account_profile_label','account_password_label','account_security_label','account_sessions_label','account_logout_label','account_update_profile_label','account_change_password_label','account_add_passkey_label',
+            'account_title','account_subtitle','account_profile_label','account_password_label','account_security_label','account_sessions_label','account_logout_label','account_update_profile_label','account_change_password_label','account_add_passkey_label',
             'otp_subject','registration_otp_subject','login_link_subject','registration_link_subject','registration_subject','login_subject','reset_subject','email_change_confirm_subject','email_change_requested_subject','email_change_completed_subject','password_changed_subject','approval_pending_user_subject','approval_user_subject','approval_rejected_user_subject','account_deleted_user_subject','admin_registration_subject','approval_admin_subject','account_deleted_admin_subject','admin_login_subject','security_alert_subject','temporary_access_subject',
         );
         foreach ( $text_keys as $key ) {
+            if ( 'account_subtitle' === $key && ! array_key_exists( $key, $in ) ) {
+                $out[ $key ] = isset( $current[ $key ] ) ? sanitize_text_field( $current[ $key ] ) : $d[ $key ];
+                continue;
+            }
             if ( 'license_key' === $key && ! array_key_exists( $key, $in ) ) {
                 $out[ $key ] = isset( $current[ $key ] ) ? (string) $current[ $key ] : $d[ $key ];
                 continue;
@@ -8862,6 +8854,8 @@ SVG;
         // whenever another setting is saved.
         foreach ( array(
             'account_update_profile_label', 'account_change_password_label', 'account_add_passkey_label',
+            'account_nav_width',
+            'account_title_font_size', 'account_title_color', 'account_heading_font_size', 'account_background', 'account_card_background', 'account_text', 'account_muted', 'account_border', 'account_radius', 'account_padding', 'account_gap', 'account_nav_font_size', 'account_nav_font_weight', 'account_nav_background', 'account_nav_text', 'account_nav_active_background', 'account_nav_active_text',
             'account_field_label_font_size', 'account_field_label_font_weight', 'account_field_label_color',
             'account_field_font_size', 'account_field_font_weight', 'account_field_background', 'account_field_text',
             'account_field_border_width', 'account_field_border', 'account_field_radius',
