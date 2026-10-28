@@ -28,7 +28,7 @@
 
 
 /* v1.9.336 — Password & Code Settings uses three independent Subgroups.
-   Password Requirements, Email code settings, and SMS message are peer bordered
+   Password Requirements, Email OTP settings, and SMS message are peer bordered
    cards with the same padding/radius, while the delivery wrapper is layout-only. */
 .sav-admin-wrap .sav-password-code-settings-card>.sav-registration-password-policy.sav-password-code-subgroup,
 .sav-admin-wrap .sav-password-code-settings-card .sav-code-delivery-settings-group>.sav-password-code-subgroup{

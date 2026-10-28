@@ -1427,6 +1427,12 @@
     });
 
     function savEmailSettingIsActive(settingName) {
+      if (settingName === 'email_otp_active') {
+        var emailSignin = document.querySelector('[name="sav[login_verification]"]');
+        var twoFactorMaster = document.querySelector('[name="sav[two_factor_enabled]"]');
+        var twoFactorEmail = document.querySelector('[name="sav[two_factor_email_enabled]"]');
+        return !!((emailSignin && emailSignin.checked && !savToggleIsProLocked(emailSignin)) || (twoFactorMaster && twoFactorMaster.checked && twoFactorEmail && twoFactorEmail.checked && !savToggleIsProLocked(twoFactorEmail)));
+      }
       if (settingName === 'registration_access_mode') {
         var approvalMode = document.querySelector('select[name="sav[registration_access_mode]"]');
         return !!(approvalMode && approvalMode.value === 'admin_approval');
@@ -1499,6 +1505,10 @@
       var controlName = savVerificationEmailReverseMap[settingName] || settingName;
       var control = document.querySelector('[name="sav[' + controlName + ']"]');
       if (control) control.addEventListener('change', function () { savUpdateEmailStatusBadge(settingName); });
+    });
+    ['two_factor_enabled', 'two_factor_email_enabled'].forEach(function (settingName) {
+      var control = document.querySelector('[name="sav[' + settingName + ']"]');
+      if (control) control.addEventListener('change', function () { savUpdateEmailStatusBadge('email_otp_active'); });
     });
 
     Object.keys(savVerificationEmailMap).forEach(function (settingName) {
@@ -2100,9 +2110,9 @@
       if (customMessage) {
         toast.textContent = customMessage;
       } else if (prefix === 'login') {
-        toast.textContent = 'To hide the password field, first enable “Email code” or “Magic Link” in General → Authentication.';
+        toast.textContent = 'To hide the password field, first enable “Email OTP” or “Magic Link” in General → Authentication.';
       } else {
-        toast.textContent = 'To hide the password field, first enable “Email code” or “Magic Link” in General → Authentication.';
+        toast.textContent = 'To hide the password field, first enable “Email OTP” or “Magic Link” in General → Authentication.';
       }
 
       backdrop.classList.add('is-visible');
@@ -2167,7 +2177,7 @@
       if (registrationVerificationWrap) {
         registrationVerificationWrap.hidden = false;
         registrationVerificationWrap.classList.toggle('is-auth-locked', phoneRegistration);
-        if (phoneRegistration) registrationVerificationWrap.setAttribute('data-sav-auth-lock-reason', 'Phone number registration is verified with SMS code.');
+        if (phoneRegistration) registrationVerificationWrap.setAttribute('data-sav-auth-lock-reason', 'Phone number registration is verified with SMS OTP.');
         else registrationVerificationWrap.removeAttribute('data-sav-auth-lock-reason');
       }
       if (registrationVerificationMethod) {
@@ -2723,11 +2733,11 @@
     }
     function savShowSmsConfigurationMessage(context) {
       var message = context === 'registration_method'
-        ? 'Configure and save SMS settings in General → SMS before selecting SMS code as the Registration method.'
+        ? 'Configure and save SMS settings in General → SMS before selecting SMS OTP as the Registration method.'
         : (context === 'registration_verification'
-          ? 'Configure and save SMS settings in General → SMS before selecting SMS code for Registration verification.'
+          ? 'Configure and save SMS settings in General → SMS before selecting SMS OTP for Registration verification.'
           : (context === 'signin_sms'
-            ? 'Connect Twilio in General → SMS before enabling SMS code as a sign-in method.'
+            ? 'Connect Twilio in General → SMS before enabling SMS OTP as a sign-in method.'
             : 'Connect Twilio in General → SMS before enabling SMS as a two-factor method.'));
       savShowPasswordRuleMessage('', message);
       var toast = document.querySelector('[data-sav-password-rule-toast]');
@@ -3422,10 +3432,10 @@
               ? 'No password needed. We’ll send a Magic Link to verify your email and create your account.'
               : 'No password needed. We’ll send a Magic Link to finish signing in.';
           } else {
-            previewButtonText = customPasswordlessButton || 'Send email code';
+            previewButtonText = customPasswordlessButton || 'Send Email OTP';
             passwordlessNote = prefix === 'reg'
-              ? 'No password needed. We’ll send an email code to verify your email and create your account.'
-              : 'No password needed. We’ll send an email code to finish signing in.';
+              ? 'No password needed. We’ll send an Email OTP to verify your email and create your account.'
+              : 'No password needed. We’ll send an Email OTP to finish signing in.';
           }
         }
         setPreviewText('[data-preview-button]', previewButtonText);

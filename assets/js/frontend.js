@@ -358,11 +358,11 @@
     if (resend) resend.hidden = false;
     if (token) token.value = data.token || '';
     if (email) email.textContent = data.email || '';
-    if (title) title.textContent = isSms ? 'Enter SMS OTP' : 'Enter email code';
-    if (copy) copy.textContent = isSms ? 'Enter the SMS OTP sent to' : 'Enter the email code sent to';
-    if (label) label.textContent = isSms ? 'SMS OTP' : 'Email code';
+    if (title) title.textContent = isSms ? 'Enter SMS OTP' : 'Enter Email OTP';
+    if (copy) copy.textContent = isSms ? 'Enter the SMS OTP sent to' : 'Enter the Email OTP sent to';
+    if (label) label.textContent = isSms ? 'SMS OTP' : 'Email OTP';
     if (resend) {
-      var resendLabel = resend.getAttribute(isSms ? 'data-ui-sms-label' : 'data-ui-email-label') || (isSms ? 'Resend SMS OTP' : 'Resend email code');
+      var resendLabel = resend.getAttribute(isSms ? 'data-ui-sms-label' : 'data-ui-email-label') || (isSms ? 'Resend SMS OTP' : 'Resend Email OTP');
       resend.setAttribute('data-ui-resend-base', resendLabel);
       resend.textContent = resendLabel;
     }
@@ -411,7 +411,7 @@
     if (chooser) {
       chooser.hidden = false;
       chooser.innerHTML = '';
-      var labels = { totp: 'Authenticator app', passkey: 'Passkey', sms: 'SMS code', email: 'Email code', recovery: 'Recovery code' };
+      var labels = { totp: 'Authenticator app', passkey: 'Passkey', sms: 'SMS OTP', email: 'Email OTP', recovery: 'Recovery code' };
       methods.forEach(function (method) {
         if (!labels[method]) return;
         var button = document.createElement('button');
@@ -452,7 +452,7 @@
       }
       if (passkeyWrap) passkeyWrap.hidden = true;
       if (codeWrap) codeWrap.hidden = false;
-      if (codeLabel) codeLabel.textContent = method === 'totp' ? 'Authenticator code' : (method === 'sms' ? 'SMS code' : (method === 'email' ? 'Email code' : 'Recovery code'));
+      if (codeLabel) codeLabel.textContent = method === 'totp' ? 'Authenticator code' : (method === 'sms' ? 'SMS OTP' : (method === 'email' ? 'Email OTP' : 'Recovery code'));
       if (codeInput) {
         codeInput.required = true;
         codeInput.value = '';

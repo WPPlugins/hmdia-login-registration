@@ -11,13 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * add-on class or commercial license implementation.
  */
 final class HMDIA_Registration_Features {
+    const EMAIL_TWO_FACTOR_API_VERSION = 1;
     private static $modules = array();
     private static $features = array();
 
     /** Resolve the installed provider without defining deprecated class aliases. */
     public static function pro_class( $module ) {
         $providers = array(
-            'strong-auth'      => array( 'HMDIA_Login_Pro_Strong_Auth', 'SAV_Strong_Auth' ),
+            'strong-auth'      => array( 'HMDIA_Login_Pro_Strong_Auth', 'SAV_Strong_Auth', 'HMDIA_Registration_Email_Two_Factor' ),
             'activity'         => array( 'HMDIA_Login_Pro_Activity', 'SAV_Activity' ),
             'temporary-access'=> array( 'HMDIA_Login_Pro_Temporary_Access', 'SAV_Temporary_Access' ),
         );
@@ -55,6 +56,7 @@ final class HMDIA_Registration_Features {
             'hmdia_feature_catalog',
             array(
                 'strong-auth'                  => array( 'label' => 'Advanced authentication', 'tier' => 'pro' ),
+                'email-two-factor'             => array( 'label' => 'Email OTP two-factor authentication', 'tier' => 'free' ),
                 'activity'                     => array( 'label' => 'Authentication Activity', 'tier' => 'pro' ),
                 'temporary-access'             => array( 'label' => 'Temporary Access', 'tier' => 'pro' ),
                 'advanced-registration-fields' => array( 'label' => 'Advanced Registration Fields', 'tier' => 'pro' ),
@@ -90,7 +92,8 @@ final class HMDIA_Registration_Features {
         if ( ! is_array( $settings ) ) {
             return;
         }
-        $had_pro = ! empty( $settings['license_key'] ) || ! empty( $settings['two_factor_enabled'] ) || ! empty( $settings['passkey_login_enabled'] ) || ! empty( $settings['temporary_access_enabled'] ) || ! empty( $settings['activity_enabled'] );
+        $paid_two_factor = ! empty( $settings['two_factor_enabled'] ) && ( ! empty( $settings['two_factor_totp_enabled'] ) || ! empty( $settings['two_factor_passkey_enabled'] ) || ! empty( $settings['two_factor_sms_enabled'] ) );
+        $had_pro = ! empty( $settings['license_key'] ) || $paid_two_factor || ! empty( $settings['passkey_login_enabled'] ) || ! empty( $settings['temporary_access_enabled'] ) || ! empty( $settings['activity_enabled'] );
         if ( ! $had_pro ) {
             return;
         }
@@ -193,6 +196,16 @@ final class HMDIA_Registration_Features {
         return $snapshot;
     }
 
+    /** Recognize the selected runtime during sequential Core/Pro upgrades. */
+    public static function email_two_factor_provider_ready() {
+        $provider = self::pro_class( 'strong-auth' );
+        if ( ! $provider || ! class_exists( $provider ) ) { return false; }
+        if ( 'HMDIA_Registration_Email_Two_Factor' === $provider ) {
+            return defined( $provider . '::API_VERSION' ) && constant( $provider . '::API_VERSION' ) >= 1;
+        }
+        return defined( $provider . '::EMAIL_TWO_FACTOR_API_VERSION' ) && constant( $provider . '::EMAIL_TWO_FACTOR_API_VERSION' ) >= 1;
+    }
+
     public static function available( $id ) {
         $id = sanitize_key( (string) $id );
         if ( ! $id ) {
@@ -201,6 +214,7 @@ final class HMDIA_Registration_Features {
         // Free catalog features are available directly from Core. Premium and
         // add-on features remain provider-driven and must register a module.
         $default = ( isset( self::$features[ $id ]['tier'] ) && 'free' === self::$features[ $id ]['tier'] ) || ! empty( self::$features[ $id ]['registered'] );
+        if ( 'email-two-factor' === $id && ! self::email_two_factor_provider_ready() ) { $default = false; }
         return (bool) apply_filters( 'hmdia_feature_available', $default, $id, self::$features );
     }
 

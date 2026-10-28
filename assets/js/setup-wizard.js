@@ -237,7 +237,7 @@
     setSummaryValue(role, selectedText('wizard[registration_role]', 'Subscriber'), false);
     if (verification) {
       var v = selectedValue('wizard[registration_verification_method]', 'none');
-      setSummaryValue(verification, v === 'email_otp' ? 'Email code' : (v === 'magic_link' ? 'Magic link' : 'None'), v === 'none');
+      setSummaryValue(verification, v === 'email_otp' ? 'Email OTP' : (v === 'magic_link' ? 'Magic link' : 'None'), v === 'none');
     }
     if (captcha) {
       var c = selectedValue('wizard[captcha_provider]', 'none');

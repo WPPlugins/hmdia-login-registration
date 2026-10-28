@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.1.5
+ * Version: 2.1.6
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.1.5' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.1.6' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -119,6 +119,8 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-password-policy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-diagnostics.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-login-security.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-two-factor-policy.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-email-two-factor.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-frontend.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-woocommerce.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-plugin.php';
@@ -139,6 +141,11 @@ function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Form_Design_Templates::bootstrap();
 }
 add_action( 'plugins_loaded', 'hmdia_login_registration_services_boot', 5 );
+
+// Pro registers its full provider at priority 15. Core supplies only the free
+// email provider when no Pro implementation was loaded for this request.
+add_action( 'plugins_loaded', array( 'HMDIA_Registration_Two_Factor_Policy', 'bootstrap' ), 16 );
+add_action( 'plugins_loaded', array( 'HMDIA_Registration_Email_Two_Factor', 'bootstrap' ), 16 );
 
 /**
  * Activate Core and seed the template library only for a genuine fresh site.

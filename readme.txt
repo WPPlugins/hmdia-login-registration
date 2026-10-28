@@ -4,17 +4,17 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.5
+Stable tag: 2.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Build custom login, registration and account forms. Verify registrations by email code or magic link. Pro adds passkeys and 2FA.
+Build custom login, registration and account forms with free Email OTP 2FA. Pro adds passkeys, authenticator apps and SMS OTP 2FA.
 
 == Description ==
 
-HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an email code or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
+HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
-The free plugin works on its own. Optional Pro adds advanced login and registration fields, two-factor authentication, passkeys and session tools. Separate add-ons extend traffic security, content submission and support.
+The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
 = Free features =
 
@@ -22,6 +22,7 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 * Centralized form design templates with form selection and live previews.
 * Customizable email templates, branding, previews and test emails.
 * Registration email verification using one-time codes or magic links.
+* Email OTP two-factor authentication with recovery codes, required roles and an enrollment grace period.
 * Administrator approval for new registrations.
 * Configurable password requirements.
 * Terms & Conditions acceptance on registration forms.
@@ -33,12 +34,11 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
 * Contact phone fields with country flags, dialing codes and a configurable default country.
-[Explore all the features](https://hmdia.com/wp-login-registration/).
 
 = Pro features =
 
-* Passwordless passkey login, passkey two-factor verification and recovery codes.
-* Two-factor authentication using an authenticator app, email, or SMS.
+* Passwordless passkey login and passkey two-factor verification.
+* Additional two-factor methods using an authenticator app or SMS OTP.
 * Google Sign-In for login and registration.
 * Temporary Login Access.
 * Advanced session management for Admin & Users.
@@ -49,10 +49,11 @@ The free plugin works on its own. Optional Pro adds advanced login and registrat
 
 = Optional add-ons =
 
-* Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
-* User Post Submission: frontend content-submission forms.
-* WooCommerce Verification: customize checkout fields and verify customers using email codes, SMS codes, or both.
+* HMDIA Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
+* HMDIA Post Submission: frontend content-submission forms.
+* HMDIA WooCommerce Verification: checkout verification using Email OTPs, SMS OTPs, or both.
 
+These are separate plugins. The free plugin works without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
 
 == External services ==
 
@@ -81,7 +82,7 @@ Yes. You can customize form fields, labels, buttons, colors, spacing and authent
 
 = Do I need Pro to use the plugin? =
 
-No. The free plugin works independently and includes custom forms, registration verification, email customization, spam protection and contact forms. Pro adds features such as passkeys, two-factor authentication, Google Sign-In and advanced session management.
+No. The free plugin works independently and includes custom forms, registration verification, Email OTP two-factor authentication, recovery codes, email customization, spam protection and contact forms. Pro adds passkeys, authenticator app and SMS OTP two-factor methods, Google Sign-In and advanced session management.
 
 = Can existing WordPress users sign in? =
 
@@ -97,7 +98,7 @@ Email delivery depends on your website’s mail configuration. Check the spam or
 
 = Can I verify email addresses and phone numbers at WooCommerce checkout? =
 
-Yes. The separate HMDIA WooCommerce Verification add-on supports email codes, SMS codes, or both at checkout. It requires WooCommerce, a compatible Core version and an active HMDIA Pro entitlement. Customers must complete each enabled verification method before checkout can proceed.
+Yes. The separate HMDIA WooCommerce Verification add-on supports Email OTPs, SMS OTPs, or both at checkout. It requires WooCommerce, a compatible Core version and an active HMDIA Pro entitlement. Customers must complete each enabled verification method before checkout can proceed.
 
 = Does uninstall delete my users or data? =
 
@@ -105,6 +106,9 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 
 
 == Changelog ==
+
+= 2.1.6 =
+* General improvements and bug fixes.
 
 = 2.1.5 =
 * Add dedicated Account design templates with styling managed in the Design tab.

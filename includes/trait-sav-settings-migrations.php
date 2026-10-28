@@ -551,7 +551,7 @@ trait HMDIA_Registration_Settings_Migrations {
     }
 
     /**
-     * v1.9.322 makes Email optional only for SMS-code Registration and updates
+     * v1.9.322 makes Email optional only for SMS OTP Registration and updates
      * the untouched Registration field order to the new visual default.
      */
     private static function maybe_upgrade_19322() {

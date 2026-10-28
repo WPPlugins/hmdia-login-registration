@@ -38,8 +38,8 @@ final class HMDIA_Registration_Addons_Admin {
                 'settings'    => admin_url( 'admin.php?page=hmdia-frontend-content' ),
             ),
             array(
-                'name'               => __( 'WooCommerce Checkout Verification', 'hmdia-login-registration' ),
-                'description'        => __( 'Require customers to verify their checkout email address, phone number, or both using one-time codes before placing an order.', 'hmdia-login-registration' ),
+                'name'               => __( 'WooCommerce Checkout Fields & Verification', 'hmdia-login-registration' ),
+                'description'        => __( 'Customize checkout fields and require customers to verify their email address, phone number, or both using one-time codes before placing an order.', 'hmdia-login-registration' ),
                 'icon'               => 'dashicons-cart',
                 'file'               => 'hmdia-woocommerce-verification/hmdia-woocommerce-verification.php',
                 'active'             => is_callable( array( 'HMDIA\\WooCommerceVerification\\Plugin', 'active' ) ) && \HMDIA\WooCommerceVerification\Plugin::active(),
@@ -119,6 +119,21 @@ final class HMDIA_Registration_Addons_Admin {
                         </div>
                     </article>
                 <?php endforeach; ?>
+                <?php if ( ! class_exists( 'HMDIA_Registration_Features' ) || ! HMDIA_Registration_Features::pro_enabled() ) : ?>
+                    <article class="sav-addon-promo" aria-labelledby="sav-addon-promo-heading">
+                        <div class="sav-addon-promo-copy">
+                            <h3 id="sav-addon-promo-heading"><?php esc_html_e( 'Get 15% Off HMDIA Pro', 'hmdia-login-registration' ); ?></h3>
+                            <p><?php esc_html_e( 'Unlock advanced features and powerful add-ons. Save 15% on any annual or lifetime Pro plan.', 'hmdia-login-registration' ); ?></p>
+                        </div>
+                        <div class="sav-addon-promo-footer">
+                            <p class="sav-addon-promo-coupon"><?php
+                                /* translators: %s: the promotional coupon code, SAVE15. */
+                                echo wp_kses( sprintf( __( 'Use code %s at checkout.', 'hmdia-login-registration' ), '<strong>SAVE15</strong>' ), array( 'strong' => array() ) );
+                            ?></p>
+                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( $purchase_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Pro Plans', 'hmdia-login-registration' ); ?></a>
+                        </div>
+                    </article>
+                <?php endif; ?>
             </div>
         </div>
         <?php

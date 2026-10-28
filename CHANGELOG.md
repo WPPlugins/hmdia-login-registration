@@ -1,3 +1,11 @@
+# 2.1.6 - 2026-10-28
+
+- Include Email OTP two-factor authentication in free Core with enrollment, role requirements, grace periods and recovery codes.
+- Preserve existing enrollment and paid-method settings across Core and Pro updates and free-tier saves.
+- Enforce configured Email OTP expiry, one-use verification and resend limits across method selections.
+- Update the WooCommerce checkout fields and verification card and add the Pro discount banner with a plain-text coupon.
+- Standardize Email OTP and SMS OTP terminology.
+
 # 2.1.5 - 2026-10-26
 
 - Keep two-column contact layouts visible in desktop previews.
@@ -9,12 +17,12 @@
 - Start Account previews at 75% and refine template assignment indicators and selection checkboxes.
 - Restore the Account-only Apply to selector, simplify design controls, and widen the template sidebar to 250px.
 - Add an editable Account subtitle and move the navigation layout control to General.
-
-# 2.1.7 - 2026-10-24
+- Add a Pro discount banner and update the WooCommerce add-on description to include checkout field customization.
+- Use Email OTP and SMS OTP consistently while preserving custom button labels and saved settings.
 
 - Add Editor as an option for the user role assigned after registration.
 
-# 2.1.6 - 2026-10-23
+# 2.1.4 - 2026-10-23
 
 - Add Passkey as an optional default sign-in method with compatible Pro.
 - Keep Passkey sign-in and Passkey two-factor authentication mutually exclusive.
@@ -70,7 +78,7 @@
 
 # 2.0.94
 - Add matching decorative icons to built-in sign-in choices.
-- Show password first among enabled alternatives, followed by available passkey and provider controls, email code, Magic Link and SMS code.
+- Show password first among enabled alternatives, followed by available passkey and provider controls, Email OTP, Magic Link and SMS OTP.
 - Keep the selected method in the main form and preserve the configured default method.
 
 # 2.0.93
@@ -83,7 +91,7 @@
 - Preserve ordinary login, registration, verification and settings behavior.
 
 # 2.0.91
-- Add provider display hooks after the email-code login option and on the registration form.
+- Add provider display hooks after the Email OTP login option and on the registration form.
 - Document the display contract for optional Pro providers without changing Core authentication or email handlers.
 
 # 2.0.90
@@ -132,7 +140,7 @@
 
 # 2.0.80
 
-- Add an explanation popup for Email code settings and where the shared limits apply.
+- Add an explanation popup for Email OTP settings and where the shared limits apply.
 
 # 2.0.79
 
@@ -332,7 +340,7 @@
 ## 2.0.37
 
 - Matched the WordPress login destination control width to the redirect destination fields.
-- Added clear explanations for Email code and Magic link sign-in methods.
+- Added clear explanations for Email OTP and Magic link sign-in methods.
 - Required valid Terms, Login and Registration page URLs whenever their matching form links are enabled, with browser and server-side save protection.
 - Reorganized Design Template groups into accessible accordions while preserving every saved value and live preview.
 - Fixed Contact Form main padding so desktop template values are applied exactly while retaining responsive mobile limits.
@@ -548,7 +556,7 @@
 ## 2.0.6
 
 - Removed the native Terms-checkbox `required` attribute that themes/builders were converting into a misplaced red asterisk, while retaining immediate HMDIA validation and authoritative server validation.
-- Made the Login identity field method-aware: SMS uses Phone number, email code/Magic Link use Email address, and password uses the configured identity.
+- Made the Login identity field method-aware: SMS uses Phone number, Email OTP/Magic Link use Email address, and password uses the configured identity.
 - Disabled inactive identity groups so switching methods cannot submit a hidden duplicate login value.
 
 ## 2.0.5
@@ -658,7 +666,7 @@
 
 ## 1.9.399
 - Changed native WordPress `wp-login.php` two-factor authentication to a true two-step flow: users first submit username/email and password, then see only their enrolled 2FA methods after the primary credentials are verified.
-- Added a dedicated native 2FA challenge screen with Authenticator app, SMS code, Email code, Passkey, and Recovery code choices, plus resend and method-switch controls where applicable.
+- Added a dedicated native 2FA challenge screen with Authenticator app, SMS OTP, Email OTP, Passkey, and Recovery code choices, plus resend and method-switch controls where applicable.
 - Preserved Remember Me and the requested redirect destination across the second-factor step, while preventing WordPress from creating an authentication cookie until 2FA succeeds.
 - Kept expired Administrator grace-period enrollment behavior unchanged: unenrolled Administrators can be restricted and redirected to their WordPress profile security setup.
 
@@ -685,7 +693,7 @@
 ## 1.9.394
 - Simplified Two-factor Authentication copy and renamed the Methods heading to clarify that administrators choose which second-factor methods are offered to users.
 - Removed Registration-method coupling from Sign-in Methods and Email OTP 2FA availability; sign-in methods are now configured independently.
-- Added an independent SMS code sign-in toggle while preserving existing phone-registration installations.
+- Added an independent SMS OTP sign-in toggle while preserving existing phone-registration installations.
 - Administrators whose required 2FA grace period expires are sent directly to their WordPress Profile security section for enrollment.
 
 ## 1.9.393
@@ -910,7 +918,7 @@
 - Removed the info/help icon from the **Enable two-factor authentication** row while leaving info icons on the individual 2FA methods unchanged.
 
 ## 1.9.348
-- Removed the **Password & Code Settings** title from General → Authentication while keeping its Password Requirements, Email code settings, and SMS message subgroups unchanged.
+- Removed the **Password & Code Settings** title from General → Authentication while keeping its Password Requirements, Email OTP settings, and SMS message subgroups unchanged.
 
 ## 1.9.347
 - Fixed Authentication field-height consistency: New user approval now uses the same 42px rendered dropdown height as Registration method and Verification.
@@ -947,33 +955,33 @@
 ## 1.9.340
 - Login **Phone number** now uses the same country-flag/calling-code picker as Registration, including the configured default country and full international number normalization.
 - **Email & Password** still selects **Password** when the Registration method is chosen, but the **Default method** selector is no longer locked; administrators can choose any other enabled email sign-in method afterward.
-- Added **None** as the first Registration Verification choice for **Email & Password**. New Email & Password setups default to no extra verification, while existing saved Email code/Magic link choices remain intact until changed.
-- Passwordless Registration continues to require **Email code** or **Magic link**, and Phone number Registration remains locked to **SMS code**.
+- Added **None** as the first Registration Verification choice for **Email & Password**. New Email & Password setups default to no extra verification, while existing saved Email OTP/Magic link choices remain intact until changed.
+- Passwordless Registration continues to require **Email OTP** or **Magic link**, and Phone number Registration remains locked to **SMS OTP**.
 
 ## 1.9.339
 - Rebuilt **Registration method** into three clearer account models: **Email & Password**, **Passwordless**, and **Phone number**.
-- **Email & Password** and **Passwordless** now use an explicit **Verification** choice of **Email code** or **Magic link**; **Phone number** is always verified with **SMS code**.
+- **Email & Password** and **Passwordless** now use an explicit **Verification** choice of **Email OTP** or **Magic link**; **Phone number** is always verified with **SMS OTP**.
 - Switching to **Email & Password** now sets **Password** as the default login method and resets the built-in Registration/Login fields to Email + Password only.
-- Switching to **Passwordless** removes Password as a primary login method and resets the built-in Registration/Login fields to Email only; Email code and Magic link remain available as non-password sign-in methods.
-- Switching to **Phone number** now sets **SMS code** as the only primary login method and resets both forms to a phone-first flow; the Login form renders only a Phone number field and sends an SMS OTP.
+- Switching to **Passwordless** removes Password as a primary login method and resets the built-in Registration/Login fields to Email only; Email OTP and Magic link remain available as non-password sign-in methods.
+- Switching to **Phone number** now sets **SMS OTP** as the only primary login method and resets both forms to a phone-first flow; the Login form renders only a Phone number field and sends an SMS OTP.
 - Added primary SMS sign-in for phone-number accounts, including phone lookup, OTP resend/verification, and protection against reusing SMS as the second factor when SMS was already the primary factor.
-- Added a compatibility migration so existing Password, Email-code, Magic-link, and SMS registrations move into the new three-model behavior without discarding their existing verification choice.
+- Added a compatibility migration so existing Password, Email OTP, Magic-link, and SMS registrations move into the new three-model behavior without discarding their existing verification choice.
 
 ## 1.9.338
-- Fixed phone-only **SMS Code** registration so an empty email no longer invalidates the OTP session; SMS flows now validate the pending phone number instead of requiring an email address.
+- Fixed phone-only **SMS OTP** registration so an empty email no longer invalidates the OTP session; SMS flows now validate the pending phone number instead of requiring an email address.
 - Prevented one phone number from being assigned to multiple accounts. Registration checks before sending the OTP and checks again under a phone-specific database lock when the account is created.
 - SMS two-factor enrollment now also refuses a phone number already linked to another user, preserving phone uniqueness after registration.
-- Registration submit copy and its Forms setting are now method-aware: untouched stock labels automatically show **Send SMS code** for SMS Code and **Send Magic Link** for Magic Link instead of leaking the old **Send Email OTP** default.
+- Registration submit copy and its Forms setting are now method-aware: untouched stock labels automatically show **Send SMS OTP** for SMS OTP and **Send Magic Link** for Magic Link instead of leaking the old **Send Email OTP** default.
 
 ## 1.9.337
 - Increased every visible font in the **SMS message** subgroup by 1px, including the title, helper text, Registration badge, field label, textarea, variables line, and variable chips.
 - **Password Requirements** now appears only when Registration method is **Password**, and updates immediately when the Registration method changes.
-- **SMS message** now appears only when Registration method is **SMS Code** or the **SMS** method is enabled under Two-factor Authentication, and updates immediately when either setting changes.
+- **SMS message** now appears only when Registration method is **SMS OTP** or the **SMS** method is enabled under Two-factor Authentication, and updates immediately when either setting changes.
 - Repaired the malformed escaped-newline CSS block from 1.9.336 so the three Password & Code subgroup styles are parsed normally by browsers.
 
 ## 1.9.336
-- Split **Password & Code Settings** into three true peer Subgroups: **Password Requirements**, **Email code settings**, and **SMS message**.
-- Each subgroup now has its own border, 20px padding, 12px radius, and 20px separation; SMS message is no longer visually contained inside Email code settings.
+- Split **Password & Code Settings** into three true peer Subgroups: **Password Requirements**, **Email OTP settings**, and **SMS message**.
+- Each subgroup now has its own border, 20px padding, 12px radius, and 20px separation; SMS message is no longer visually contained inside Email OTP settings.
 
 ## 1.9.335
 - Fixed the actual General → Authentication DOM nesting: Password & Code Settings now closes before Two-factor Authentication begins.
@@ -1009,7 +1017,7 @@
 
 ## 1.9.328
 - Corrected Authentication layout so Password & Code Settings is a standalone group between Sign-in Methods and Two-factor Authentication.
-- Password Requirements, Email code settings, and SMS message are always visible inside that standalone group and no longer disappear based on the currently selected Registration method.
+- Password Requirements, Email OTP settings, and SMS message are always visible inside that standalone group and no longer disappear based on the currently selected Registration method.
 
 ## 1.9.327
 - Moved Password Requirements and code-delivery settings out of Registration into a dedicated Password & Code Settings group between Sign-in Methods and Two-factor Authentication.
@@ -1037,7 +1045,7 @@
 - Sessions now defaults off, while a reorderable red-outline Log out action with a logout icon defaults on.
 
 ## 1.9.322
-- Registration field default order now places Email before Phone. Email is optional only for SMS Code registration.
+- Registration field default order now places Email before Phone. Email is optional only for SMS OTP registration.
 - Registration field actions moved below the sortable list; custom-field cards use drag-only reordering.
 - Account navigation rows now reorder by drag and drop with arrow controls removed, and add-action buttons are balanced.
 
@@ -1093,10 +1101,10 @@
 - Forms: Registration now opens by default; the currently open Registration or Login submenu gets a 1px main-color left border for clearer hierarchy.
 
 ## 1.9.311
-- Authentication: new installations now enable Password, Email code, and Magic link in Sign-in Methods by default, with Password still selected as the default method.
-- Authentication UI: choosing Email code, Magic link, or SMS code for Registration now completely hides Password from Sign-in Methods and from the Default method selector instead of leaving a disabled option visible.
-- Two-factor Authentication: choosing Email code or Magic link for Registration now completely hides and disables Email OTP. Password/SMS registration can still offer Email OTP as a second factor.
-- Security: email-based sign-in still cannot reuse Email OTP as its second factor; the runtime 2FA flow removes Email OTP after Email code or Magic link authentication even when Email OTP is otherwise enabled.
+- Authentication: new installations now enable Password, Email OTP, and Magic link in Sign-in Methods by default, with Password still selected as the default method.
+- Authentication UI: choosing Email OTP, Magic link, or SMS OTP for Registration now completely hides Password from Sign-in Methods and from the Default method selector instead of leaving a disabled option visible.
+- Two-factor Authentication: choosing Email OTP or Magic link for Registration now completely hides and disables Email OTP. Password/SMS registration can still offer Email OTP as a second factor.
+- Security: email-based sign-in still cannot reuse Email OTP as its second factor; the runtime 2FA flow removes Email OTP after Email OTP or Magic link authentication even when Email OTP is otherwise enabled.
 
 ## 1.9.310
 - Compatibility: added a shared browser compatibility layer before every HMDIA admin/front-end script, including fallbacks for URLSearchParams, fetch, Promise.finally, NodeList/HTMLCollection forEach, Element closest/remove/append, CustomEvent, requestAnimationFrame, Object.assign, and older classList.toggle(force) behavior.
@@ -1113,7 +1121,7 @@
 - Security: User Details and Force Logout now enforce target-user permissions, current-site membership, and Multisite Super Admin boundaries.
 - Authentication: removed Passkey as a primary Sign-in Method while retaining Passkey as a Two-factor Authentication method.
 - Authentication: non-Password Registration automatically disables Password sign-in and prevents Password from being the default sign-in method.
-- Authentication: Email OTP 2FA is automatically disabled when Email code or Magic link is enabled as a primary sign-in method; other independent 2FA methods remain available.
+- Authentication: Email OTP 2FA is automatically disabled when Email OTP or Magic link is enabled as a primary sign-in method; other independent 2FA methods remain available.
 - Temporary Access: Administrator remains a real WordPress Administrator role and now shows an explicit full-control/persistence warning before access is created.
 
 ## 1.9.308
@@ -1132,7 +1140,7 @@
 ## 1.9.305
 - Reduced the vertical gap between Password Requirements and Strength preset.
 - Moved Basic, Balanced, and Strong preset explanations to the right of Strength preset in an equal two-column layout with the standard 50px desktop gap.
-- Changed new-install Sign-in Method defaults to Password + Passkey on, with Email code + Magic link off and Password still the default method.
+- Changed new-install Sign-in Method defaults to Password + Passkey on, with Email OTP + Magic link off and Password still the default method.
 
 ## 1.9.304
 - Matched the Sign-in Methods group to the Two-factor Authentication layout with equal 50% left/right columns and the same 50px desktop column gap.
@@ -1140,7 +1148,7 @@
 
 ## 1.9.303
 - Hide Username and Confirm password by default on new Registration forms; administrators can enable either field from Forms → Registration.
-- Enable Password and Email code as the two default Sign-in Methods on new installations; Magic link and Passkey remain off by default, with Password shown first.
+- Enable Password and Email OTP as the two default Sign-in Methods on new installations; Magic link and Passkey remain off by default, with Password shown first.
 - Stack Sign-in Methods vertically in a compact column and shorten the Registration and Sign-in information popovers.
 - Remove the Enforce password requirements toggle. Password Requirements now always uses one Strength preset, defaults to Basic, and reveals granular controls only for Custom.
 - Migrate previously disabled password policies to Basic so upgrades preserve the historical 8-character behavior instead of becoming stricter.
@@ -1149,32 +1157,32 @@
 - Moved the passwordless Login guidance into the form directly above the sign-in action so it matches Registration placement.
 - Put Registration method, Verification, and New user approval on one desktop row.
 - Moved Password Requirements from Setup into Authentication → Registration and show it only for Password registration.
-- Combined Email code settings and the Registration SMS message into one clean bordered group with no separator lines above either section.
+- Combined Email OTP settings and the Registration SMS message into one clean bordered group with no separator lines above either section.
 - Compacted Sign-in Methods into a two-column enabled-method layout while preserving the 50px desktop gap to Default method.
 
 ## 1.9.301
-- Registration Verification now stays visible for every Registration method: Password keeps it editable, while Email code, Magic link, and SMS code lock it to the matching built-in verification flow.
-- SMS code Registration still forces Phone on and required; switching to Password, Email code, or Magic link turns Phone off by default while Forms → Registration can enable it again.
-- Moved Email code settings directly under New user approval and placed the Registration SMS message section immediately beneath those code settings.
-- Added the green passwordless guidance message to Login when Email code or Magic link is the active/default sign-in method, including live method switching.
+- Registration Verification now stays visible for every Registration method: Password keeps it editable, while Email OTP, Magic link, and SMS OTP lock it to the matching built-in verification flow.
+- SMS OTP Registration still forces Phone on and required; switching to Password, Email OTP, or Magic link turns Phone off by default while Forms → Registration can enable it again.
+- Moved Email OTP settings directly under New user approval and placed the Registration SMS message section immediately beneath those code settings.
+- Added the green passwordless guidance message to Login when Email OTP or Magic link is the active/default sign-in method, including live method switching.
 - Moved Two-factor Authentication into its own Authentication settings group and restored the 50px desktop column gap in Sign-in Methods.
-- Renamed Registration/Sign-in Email OTP template labels to Email code in the Emails tab.
+- Standardized Registration and Sign-in Email OTP template labels in the Emails tab.
 
 ## 1.9.300
-- Added SMS code as a passwordless Registration method. It automatically hides password fields and requires the phone field.
+- Added SMS OTP as a passwordless Registration method. It automatically hides password fields and requires the phone field.
 - Reordered Authentication so Registration appears before Sign-in Methods.
 - Added detailed information popovers for the Registration and Sign-in Methods groups.
 - Added Registration and Sign-in Preview buttons with real-form modal previews.
 
 ## 1.9.299
-- Added a dedicated **Registration method** selector with Password, Email code, and Magic link as mutually exclusive account-creation flows.
-- Registration **Verification** now appears only when Password is the selected Registration method; Email code and Magic link verify ownership as part of registration and do not show a redundant second verification field.
+- Added a dedicated **Registration method** selector with Password, Email OTP, and Magic link as mutually exclusive account-creation flows.
+- Registration **Verification** now appears only when Password is the selected Registration method; Email OTP and Magic link verify ownership as part of registration and do not show a redundant second verification field.
 - Decoupled Registration method from enabled Sign-in methods, so administrators can configure account creation and future sign-in choices independently.
-- Password fields now follow Registration method only. Accounts created with Email code or Magic link receive a secure internal password and can set their own password later from the Account page when Password sign-in is available.
+- Password fields now follow Registration method only. Accounts created with Email OTP or Magic link receive a secure internal password and can set their own password later from the Account page when Password sign-in is available.
 - Preserved v1.9.298 behavior automatically during upgrade by migrating the previous registration flow into the new Registration method setting.
 
 ## 1.9.298
-- Reworked Authentication into a familiar multi-method model: Password, Email code, Magic link, and Passkey can be enabled together, with one default sign-in method.
+- Reworked Authentication into a familiar multi-method model: Password, Email OTP, Magic link, and Passkey can be enabled together, with one default sign-in method.
 - Added a frontend “Use another sign-in method” chooser so visitors can switch between the enabled methods without leaving the login form.
 - Simplified Registration settings, renamed approval/code terminology, and hides the separate Verification control automatically when Password sign-in is disabled and registration is already verified by the passwordless method.
 - Preserved existing authentication settings as compatibility values so upgrades keep their current behavior while gaining the new multi-method controls.
@@ -2147,7 +2155,7 @@
 - Added an upgrade-safe stock email-copy migration that updates untouched default OTP/Magic Link templates without overwriting customized email content.
 
 ## 1.9.92
-- Added passwordless-aware Login and Registration submit labels: email-code mode uses Send login/verification code, while email-link mode uses Send magic/verification link.
+- Added passwordless-aware Login and Registration submit labels: Email OTP mode uses Send login/verification code, while email-link mode uses Send magic/verification link.
 - Added a compact green passwordless explanation inside the front-end Login and Registration forms and mirrored it in the Forms live preview.
 - Marked accounts created through HMDIA Passwordless registration and automatically hide the Account → Password navigation for those users.
 - Replaced the Login form Username option toggle with an explicit Email, Username, or Username or email selector and enforced the selected identity mode server-side.
@@ -2346,7 +2354,7 @@
 - Added clear connected, warning, and error states for invalid keys, unauthorized hostnames, expired tokens, provider outages, and blocked provider scripts.
 
 ## 1.9.54
-- Security hardening release: pending registrations that require email verification no longer create a WordPress user until the email code/link is successfully verified.
+- Security hardening release: pending registrations that require email verification no longer create a WordPress user until the Email OTP/link is successfully verified.
 - Added separate IP and identity rate limits with escalating temporary lockouts for registration, login, verification, resend, and password-reset endpoints.
 - Registration First name, Last name, and Phone number settings now enforce server-side and browser-side required validation whenever their visible required marker option is enabled.
 - Hardened reCAPTCHA v3 and Cloudflare Turnstile validation with expected form action and site hostname checks.

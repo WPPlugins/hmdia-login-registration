@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.5
+**Current version:** 2.1.6
 
 ## Form design templates
 
@@ -45,7 +45,7 @@ The header includes a **Documentation** link immediately before the version. **P
 - WordPress 6.4+
 - PHP 7.4+
 - HTTPS for production passkey/WebAuthn use
-- Working WordPress email delivery for email codes, magic links, password reset, and notifications
+- Working WordPress email delivery for Email OTPs, magic links, password reset, and notifications
 - Twilio credentials only when SMS registration, SMS login, or SMS 2FA is used
 
 ## Free/Core + Pro architecture
@@ -66,12 +66,12 @@ Core 2.0.36 keeps Contact Form appearance controlled exclusively through its ass
 
 ### Registration methods
 
-**General → Authentication** provides the Free **Email & Password** registration model with verification set to **None**, **Email code**, or **Magic link**.
+**General → Authentication** provides the Free **Email & Password** registration model with verification set to **None**, **Email OTP**, or **Magic link**.
 
 When HMDIA Pro is active, the same panel also enables advanced account-creation models:
 
-- **Passwordless** — registers with email only and verifies with Email code or Magic link.
-- **Phone number** — registers with an international phone-number field and verifies ownership with an SMS code.
+- **Passwordless** — registers with email only and verifies with Email OTP or Magic link.
+- **Phone number** — registers with an international phone-number field and verifies ownership with an SMS OTP.
 
 The UI remains unified: Core owns the form/settings platform and the Pro add-on supplies the premium runtime.
 
@@ -79,9 +79,9 @@ The UI remains unified: Core owns the form/settings platform and the Pro add-on 
 
 Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same login form/settings with:
 
-- Email code
+- Email OTP
 - Magic link
-- SMS code for phone-number accounts
+- SMS OTP for phone-number accounts
 - Optional Google Sign-In for login and registration
 - Optional primary passkey sign-in for existing users
 
@@ -98,19 +98,22 @@ The Login and Registration settings include compact previews rendered from the r
 Authentication includes standalone subgroups for:
 
 - **Password Requirements** — Basic, Balanced, Strong, or Custom password policy
-- **Email code settings** — code length, expiry, attempts, and resend behavior
+- **Email OTP settings** — code length, expiry, attempts, and resend behavior
 - **SMS message** — editable SMS template used by SMS authentication flows
 
 ## Two-factor authentication
 
-Pro sites can enable additional verification methods under **General → Authentication → Two-factor Authentication**:
+**Email OTP 2FA is free in Core 2.1.6.** Enable it under **General → Authentication → Two-factor Authentication**. Users manage their enrollment and hashed, single-use recovery codes in **Account → Security** or their WordPress profile. Native WordPress login and HMDIA login forms require the second factor before creating a signed-in session.
+
+Pro adds these additional verification methods:
 
 - Authenticator app (TOTP)
 - Passkey / WebAuthn
-- SMS
-- Email OTP
+- SMS OTP
 
-Users enroll and manage available 2FA methods from **Account → Security**. Administrators can optionally require 2FA for selected roles and choose an enrollment grace period. If no role is selected, role-based enforcement is not mandatory.
+Users enroll and manage available 2FA methods from **Account → Security**. Administrators choose the required roles and enrollment grace period. Existing settings, enrolled methods, and unused recovery codes survive the update. Removing Pro keeps Email OTP available and preserves other enrolled credentials. Accounts relying only on an unavailable paid method must use a valid existing recovery code or restore that provider; they do not silently fall back to password-only login.
+
+Use matching Core and Pro 2.1.6 builds when Pro is installed. During a sequential upgrade, an older Pro runtime that cannot provide free Email OTP shows an update explanation. Email codes follow the configured code expiry, with bounded retries and resend timing. A primary Email OTP or Magic Link sign-in cannot serve as its own second factor.
 
 Authenticator secrets and supported sensitive values are protected at rest where encryption is available. OTPs, raw recovery secrets, and temporary-access bearer tokens are not stored in plaintext.
 
@@ -332,7 +335,7 @@ Core 2.0.73 supports Registration Pro 2.0.23 during the upgrade to Pro 2.0.24. F
 **2.0.6**
 
 - Removed the native Terms-checkbox `required` attribute that themes/builders were converting into a misplaced red asterisk, while retaining immediate HMDIA validation and authoritative server validation.
-- Made the Login identity field follow the chosen sign-in method: SMS uses Phone number, email code/Magic Link use Email address, and password uses the configured identity.
+- Made the Login identity field follow the chosen sign-in method: SMS uses Phone number, Email OTP/Magic Link use Email address, and password uses the configured identity.
 - Disabled inactive identity groups so switching methods cannot submit a hidden duplicate login value.
 
 **2.0.5**

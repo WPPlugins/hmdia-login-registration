@@ -131,7 +131,7 @@ add_filter( 'hmdia_registration_signin_provider_controls', function ( $providers
 }, 10, 2 );
 ```
 
-The context is server-generated and contains `surface` (`login`), the sanitized existing `auth_context`, and a boolean `popup`. Core counts valid contributions when deciding whether to display “Use another sign-in method.” Provider callbacks run once inside its method menu, immediately after “Send an email code”; if that method is disabled, they run after the remaining Core controls. Contributions retain their array order. An absent or inactive provider leaves the existing menu unchanged.
+The context is server-generated and contains `surface` (`login`), the sanitized existing `auth_context`, and a boolean `popup`. Core counts valid contributions when deciding whether to display “Use another sign-in method.” Provider callbacks run once inside its method menu, immediately after “Send an Email OTP”; if that method is disabled, they run after the remaining Core controls. Contributions retain their array order. An absent or inactive provider leaves the existing menu unchanged.
 
 `hmdia_registration_registration_provider_controls( $context )` is an action after the normal registration form and before its account prompt. Its context has the same fields, with `surface` set to `registration`. Providers render their optional registration control through this action. The existing form and its normal submission handler continue to own all required fields, password rules, Terms, CAPTCHA, configured verification, role restrictions, and approval.
 

@@ -189,7 +189,8 @@ class HMDIA_Registration_Frontend {
         }
         wp_enqueue_script( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
         $script_dependencies[] = 'hmdia-registration-registration-fields';
-        wp_enqueue_script( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/js/frontend.js', $script_dependencies, HMDIA_REGISTRATION_VERSION, true );
+        $frontend_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/frontend.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/js/frontend.js', $script_dependencies, $frontend_js_version, true );
         $captcha_provider = sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) );
         $external_captcha_provider = $this->captcha_is_configured( $captcha_provider ) ? $captcha_provider : 'none';
         wp_localize_script(
@@ -1189,7 +1190,7 @@ class HMDIA_Registration_Frontend {
         $is_registration = 'registration' === $form_type;
         $button_key = $is_registration ? 'reg_passwordless_button' : 'login_passwordless_button';
         $custom_button = trim( (string) HMDIA_Registration_Settings::get( $button_key ) );
-        if ( $is_registration && in_array( $custom_button, array( 'Send Email OTP', 'Send email code', 'Send SMS code', 'Send Magic Link' ), true ) ) {
+        if ( $is_registration && in_array( $custom_button, array( 'Send Email OTP', 'Send SMS OTP', 'Send email code', 'Send SMS code', 'Send Magic Link' ), true ) ) {
             // These are HMDIA's automatic method labels, not a site-specific override.
             // Recalculate them whenever Registration method changes so SMS can never
             // display the stale "Send Email OTP" label from an older saved setting.
@@ -1197,8 +1198,8 @@ class HMDIA_Registration_Frontend {
         }
         if ( 'sms' === $method ) {
             return array(
-                'button' => '' !== $custom_button ? $custom_button : __( 'Send SMS code', 'hmdia-login-registration' ),
-                'note'   => __( 'No password needed. We’ll send an SMS code to verify your phone and create your account.', 'hmdia-login-registration' ),
+                'button' => '' !== $custom_button ? $custom_button : __( 'Send SMS OTP', 'hmdia-login-registration' ),
+                'note'   => __( 'No password needed. We’ll send an SMS OTP to verify your phone and create your account.', 'hmdia-login-registration' ),
             );
         }
         if ( 'link' === $method ) {
@@ -1211,10 +1212,10 @@ class HMDIA_Registration_Frontend {
         }
 
         return array(
-            'button' => '' !== $custom_button ? $custom_button : __( 'Send email code', 'hmdia-login-registration' ),
+            'button' => '' !== $custom_button ? $custom_button : __( 'Send Email OTP', 'hmdia-login-registration' ),
             'note'   => $is_registration
-                ? __( 'No password needed. We’ll send an email code to verify your email and create your account.', 'hmdia-login-registration' )
-                : __( 'No password needed. We’ll send an email code to finish signing in.', 'hmdia-login-registration' ),
+                ? __( 'No password needed. We’ll send an Email OTP to verify your email and create your account.', 'hmdia-login-registration' )
+                : __( 'No password needed. We’ll send an Email OTP to finish signing in.', 'hmdia-login-registration' ),
         );
     }
 
@@ -1280,13 +1281,13 @@ class HMDIA_Registration_Frontend {
             : '';
 
         if ( 'email_code' === $method ) {
-            return '' !== $legacy_passwordless_label ? $legacy_passwordless_label : __( 'Send email code', 'hmdia-login-registration' );
+            return '' !== $legacy_passwordless_label ? $legacy_passwordless_label : __( 'Send Email OTP', 'hmdia-login-registration' );
         }
         if ( 'magic_link' === $method ) {
             return '' !== $legacy_passwordless_label ? $legacy_passwordless_label : __( 'Send Magic Link', 'hmdia-login-registration' );
         }
         if ( 'sms_code' === $method ) {
-            return __( 'Send SMS code', 'hmdia-login-registration' );
+            return __( 'Send SMS OTP', 'hmdia-login-registration' );
         }
         if ( 'passkey' === $method ) {
             return __( 'Sign in with a passkey', 'hmdia-login-registration' );
@@ -1296,13 +1297,13 @@ class HMDIA_Registration_Frontend {
 
     private function signin_method_note( $method ) {
         if ( 'email_code' === $method ) {
-            return __( 'No password needed. We’ll send an email code to finish signing in.', 'hmdia-login-registration' );
+            return __( 'No password needed. We’ll send an Email OTP to finish signing in.', 'hmdia-login-registration' );
         }
         if ( 'magic_link' === $method ) {
             return __( 'No password needed. We’ll send a Magic Link to finish signing in.', 'hmdia-login-registration' );
         }
         if ( 'sms_code' === $method ) {
-            return __( 'No password needed. We’ll send an SMS code to your phone.', 'hmdia-login-registration' );
+            return __( 'No password needed. We’ll send an SMS OTP to your phone.', 'hmdia-login-registration' );
         }
         if ( 'passkey' === $method ) {
             return __( 'Enter your account email, then use your passkey to sign in.', 'hmdia-login-registration' );
@@ -1477,9 +1478,9 @@ class HMDIA_Registration_Frontend {
         $passkey_note         = $this->signin_method_note( 'passkey' );
         $method_labels = array(
             'password'   => __( 'Use password', 'hmdia-login-registration' ),
-            'email_code' => __( 'Send an email code', 'hmdia-login-registration' ),
+            'email_code' => __( 'Send an Email OTP', 'hmdia-login-registration' ),
             'magic_link' => __( 'Send a Magic Link', 'hmdia-login-registration' ),
-            'sms_code'   => __( 'Send an SMS code', 'hmdia-login-registration' ),
+            'sms_code'   => __( 'Send an SMS OTP', 'hmdia-login-registration' ),
             'passkey'    => __( 'Sign in with a passkey', 'hmdia-login-registration' ),
         );
         $provider_context = array( 'surface' => 'login', 'auth_context' => $auth_context, 'popup' => (bool) $popup );
@@ -1871,13 +1872,13 @@ class HMDIA_Registration_Frontend {
     private function verification_view() {
         ob_start(); ?>
         <div class="ui-view" data-view="verify">
-            <div class="ui-head"><div class="ui-icon">✉</div><h2 data-ui-verification-title><?php esc_html_e( 'Enter email code', 'hmdia-login-registration' ); ?></h2><p><span data-ui-verification-copy><?php esc_html_e( 'Enter the email code sent to', 'hmdia-login-registration' ); ?></span> <strong data-ui-email></strong>.</p></div>
+            <div class="ui-head"><div class="ui-icon">✉</div><h2 data-ui-verification-title><?php esc_html_e( 'Enter Email OTP', 'hmdia-login-registration' ); ?></h2><p><span data-ui-verification-copy><?php esc_html_e( 'Enter the Email OTP sent to', 'hmdia-login-registration' ); ?></span> <strong data-ui-email></strong>.</p></div>
             <form class="ui-form" data-ui-form="verify" novalidate>
                 <input type="hidden" name="flow_token" value="">
-                <label class="ui-field-front"><span data-ui-verification-label><?php esc_html_e( 'Email code', 'hmdia-login-registration' ); ?></span><input class="ui-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" name="code" required></label>
+                <label class="ui-field-front"><span data-ui-verification-label><?php esc_html_e( 'Email OTP', 'hmdia-login-registration' ); ?></span><input class="ui-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" name="code" required></label>
                 <div class="ui-status" role="status" aria-live="polite"></div>
                 <button class="ui-submit" type="submit"><span><?php esc_html_e( 'Verify and continue', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
-                <div class="ui-center"><button type="button" class="ui-link" data-ui-resend data-ui-email-label="<?php esc_attr_e( 'Resend email code', 'hmdia-login-registration' ); ?>" data-ui-sms-label="<?php esc_attr_e( 'Resend SMS OTP', 'hmdia-login-registration' ); ?>"><?php esc_html_e( 'Resend email code', 'hmdia-login-registration' ); ?></button></div>
+                <div class="ui-center"><button type="button" class="ui-link" data-ui-resend data-ui-email-label="<?php esc_attr_e( 'Resend Email OTP', 'hmdia-login-registration' ); ?>" data-ui-sms-label="<?php esc_attr_e( 'Resend SMS OTP', 'hmdia-login-registration' ); ?>"><?php esc_html_e( 'Resend Email OTP', 'hmdia-login-registration' ); ?></button></div>
                 <div class="ui-center" data-ui-verification-restart-wrap hidden><button type="button" class="ui-link" data-ui-verification-restart><?php esc_html_e( 'Start again', 'hmdia-login-registration' ); ?></button></div>
                 <div class="ui-center"><button type="button" class="ui-link" data-ui-verification-back data-ui-login-label="<?php esc_attr_e( '← Back to login', 'hmdia-login-registration' ); ?>" data-ui-registration-label="<?php esc_attr_e( '← Back to registration', 'hmdia-login-registration' ); ?>"><?php esc_html_e( '← Back to login', 'hmdia-login-registration' ); ?></button></div>
             </form>
@@ -2252,7 +2253,7 @@ class HMDIA_Registration_Frontend {
                     'token'        => $token,
                     'email'        => $registration_sms && class_exists( 'HMDIA_Registration_SMS' ) ? HMDIA_Registration_SMS::mask_phone( $phone ) : HMDIA_Registration_OTP::mask_email( $email ),
                     'channel'      => $registration_sms ? 'sms' : 'email',
-                    'message'      => $registration_sms ? __( 'We sent an SMS OTP to your phone. Your account will be created after verification.', 'hmdia-login-registration' ) : __( 'We sent an email code. Your account will be created after verification.', 'hmdia-login-registration' ),
+                    'message'      => $registration_sms ? __( 'We sent an SMS OTP to your phone. Your account will be created after verification.', 'hmdia-login-registration' ) : __( 'We sent an Email OTP. Your account will be created after verification.', 'hmdia-login-registration' ),
                     'restart_view' => 'register',
                 )
             );
@@ -2548,7 +2549,7 @@ class HMDIA_Registration_Frontend {
         }
 
         // Each passwordless method has a fixed destination type. SMS always
-        // accepts a phone number; email code and Magic Link always accept email.
+        // accepts a phone number; Email OTP and Magic Link always accept email.
         // Password sign-in continues to use the administrator's identity choice.
         if ( $native_woo ) {
             $identity_mode = 'username_email';
@@ -2656,7 +2657,7 @@ class HMDIA_Registration_Frontend {
                     'verification' => true,
                     'token'        => $token,
                     'email'        => HMDIA_Registration_OTP::mask_email( $candidate->user_email ),
-                    'message'      => __( 'Your account still needs email verification. We sent you a new email code.', 'hmdia-login-registration' ),
+                    'message'      => __( 'Your account still needs email verification. We sent you a new Email OTP.', 'hmdia-login-registration' ),
                     'restart_view' => 'login',
                 )
             );
@@ -3092,7 +3093,7 @@ class HMDIA_Registration_Frontend {
             wp_send_json_error( array( 'message' => $sent->get_error_message() ) );
         }
         $sms_flow = is_array( $flow ) && isset( $flow['purpose'] ) && in_array( $flow['purpose'], array( 'registration_pending_sms', 'login_sms' ), true );
-        wp_send_json_success( array( 'message' => $sms_flow ? __( 'A new SMS OTP was sent.', 'hmdia-login-registration' ) : __( 'A new email code was sent.', 'hmdia-login-registration' ) ) );
+        wp_send_json_success( array( 'message' => $sms_flow ? __( 'A new SMS OTP was sent.', 'hmdia-login-registration' ) : __( 'A new Email OTP was sent.', 'hmdia-login-registration' ) ) );
     }
 
     public function ajax_reset_request() {

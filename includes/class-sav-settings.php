@@ -912,7 +912,7 @@ class HMDIA_Registration_Settings {
             'registration_method'           => 'password',
             'registration_verification_method' => 'none',
 
-            // Strong authentication (Pro). Every method is opt-in. When the
+            // Email OTP is included in Core; other methods require Pro. When the
             // master switch is enabled, at least one method and role are required.
             'two_factor_enabled'           => 0,
             'two_factor_totp_enabled'      => 0,
@@ -921,7 +921,7 @@ class HMDIA_Registration_Settings {
             'two_factor_email_enabled'     => 0,
             'two_factor_required_roles'    => array(),
             'two_factor_grace_enabled'     => 1,
-            'two_factor_grace_days'        => 7,
+            'two_factor_grace_days'        => 30,
             'passkey_passwordless_enabled' => 0,
 
             // Twilio credentials used only for SMS two-factor codes. The auth
@@ -1764,9 +1764,13 @@ class HMDIA_Registration_Settings {
 
         // v1.9.136 replaces the temporary blank Passwordless-button sentinel
         // with a visible default for existing installations as well as new ones.
+        $legacy_passwordless_button_labels = array( 'Send email code' => 'Send Email OTP', 'Send SMS code' => 'Send SMS OTP' );
         foreach ( array( 'reg_passwordless_button', 'login_passwordless_button' ) as $passwordless_button_key ) {
             if ( array_key_exists( $passwordless_button_key, $raw ) && '' === trim( (string) $raw[ $passwordless_button_key ] ) ) {
                 $raw[ $passwordless_button_key ] = 'Send Email OTP';
+            } elseif ( isset( $raw[ $passwordless_button_key ], $legacy_passwordless_button_labels[ trim( (string) $raw[ $passwordless_button_key ] ) ] ) ) {
+                // Refresh stock display labels without changing customized or stored copy.
+                $raw[ $passwordless_button_key ] = $legacy_passwordless_button_labels[ trim( (string) $raw[ $passwordless_button_key ] ) ];
             }
         }
 
@@ -1970,13 +1974,13 @@ class HMDIA_Registration_Settings {
                 'login_role_redirects_enabled', 'registration_role_redirects_enabled', 'security_alert_enabled',
                 'admin_session_duration', 'user_session_duration', 'session_expiry_warning_enabled',
                 'two_factor_totp_enabled', 'two_factor_passkey_enabled',
-                'two_factor_sms_enabled', 'two_factor_email_enabled',
-                'two_factor_grace_enabled'
+                'two_factor_sms_enabled'
             ) as $pro_flag ) {
                 $settings[ $pro_flag ] = 0;
             }
-            $settings['two_factor_required_roles'] = array();
-            $settings['two_factor_grace_days'] = 0;
+            if ( ! HMDIA_Registration_Features::available( 'email-two-factor' ) ) {
+                $settings['two_factor_email_enabled'] = 0;
+            }
             $settings['login_role_redirects'] = array();
             $settings['login_role_redirect_types'] = array();
             $settings['login_role_redirect_page_ids'] = array();
@@ -2081,19 +2085,19 @@ class HMDIA_Registration_Settings {
         // never leave a stale Active/Inactive state behind.
         $settings['email_registration_otp_active']  = ! empty( $settings['registration_verification'] ) ? 1 : 0;
         $settings['email_registration_link_active'] = ! empty( $settings['registration_verification_link'] ) ? 1 : 0;
-        $settings['email_otp_active']               = ! empty( $settings['login_verification'] ) ? 1 : 0;
+        $settings['email_otp_active']               = ! empty( $settings['login_verification'] ) || ( ! empty( $settings['two_factor_enabled'] ) && ! empty( $settings['two_factor_email_enabled'] ) ) ? 1 : 0;
         $settings['email_login_link_active']        = ! empty( $settings['login_verification_link'] ) ? 1 : 0;
 
         // Keep the stock Registration submit copy synchronized with the selected
         // passwordless method. A genuine custom label is preserved unchanged.
         $registration_button = isset( $settings['reg_passwordless_button'] ) ? trim( (string) $settings['reg_passwordless_button'] ) : '';
-        if ( in_array( $registration_button, array( 'Send Email OTP', 'Send email code', 'Send SMS code', 'Send Magic Link' ), true ) ) {
+        if ( in_array( $registration_button, array( 'Send Email OTP', 'Send SMS OTP', 'Send email code', 'Send SMS code', 'Send Magic Link' ), true ) ) {
             if ( 'sms_code' === $registration_method ) {
-                $settings['reg_passwordless_button'] = 'Send SMS code';
+                $settings['reg_passwordless_button'] = 'Send SMS OTP';
             } elseif ( 'magic_link' === $registration_method ) {
                 $settings['reg_passwordless_button'] = 'Send Magic Link';
             } elseif ( 'email_code' === $registration_method ) {
-                $settings['reg_passwordless_button'] = 'Send email code';
+                $settings['reg_passwordless_button'] = 'Send Email OTP';
             }
         }
 
@@ -2503,17 +2507,17 @@ SVG;
                 ),
             ),
             'signin_sms_enabled' => array(
-                'title' => __( 'SMS code sign-in', 'hmdia-login-registration' ),
+                'title' => __( 'SMS OTP sign-in', 'hmdia-login-registration' ),
                 'body'  => array(
-                    __( 'Lets existing users sign in with a one-time SMS code sent to the verified phone number stored on their account.', 'hmdia-login-registration' ),
+                    __( 'Lets existing users sign in with a one-time SMS OTP sent to the verified phone number stored on their account.', 'hmdia-login-registration' ),
                     __( 'Twilio must be configured in General → SMS before this method can be enabled.', 'hmdia-login-registration' ),
                 ),
             ),
             'signin_email_code_enabled' => array(
-                'title' => __( 'Email code sign-in', 'hmdia-login-registration' ),
+                'title' => __( 'Email OTP sign-in', 'hmdia-login-registration' ),
                 'body'  => array(
                     __( 'Lets existing users sign in without a password by entering a one-time code sent to the email address on their account.', 'hmdia-login-registration' ),
-                    __( 'Code length, expiry, retry limits, and resend timing follow the Email code settings in this section.', 'hmdia-login-registration' ),
+                    __( 'Code length, expiry, retry limits, and resend timing follow the Email OTP settings in this section.', 'hmdia-login-registration' ),
                 ),
             ),
             'signin_magic_link_enabled' => array(
@@ -2527,7 +2531,7 @@ SVG;
                 'title' => __( 'Two-factor authentication', 'hmdia-login-registration' ),
                 'body'  => array(
                     __( 'Adds a separate second step after the primary sign-in method. Users can configure up to two methods from Authenticator app, Passkey, SMS, and Email OTP in Account → Security.', 'hmdia-login-registration' ),
-                    __( 'The methods offered here are independent from the Registration method. For security, a primary email-code or SMS-code sign-in cannot reuse the same channel as its second factor in that login.', 'hmdia-login-registration' ),
+                    __( 'The methods offered here are independent from the Registration method. For security, a primary Email OTP or SMS OTP sign-in cannot reuse the same channel as its second factor in that login.', 'hmdia-login-registration' ),
                 ),
             ),
             'two_factor_totp_enabled' => array(
@@ -2626,11 +2630,11 @@ SVG;
                 ),
             ),
             'email_code_settings_group' => array(
-                'title' => __( 'Email code settings', 'hmdia-login-registration' ),
+                'title' => __( 'Email OTP settings', 'hmdia-login-registration' ),
                 'body'  => array(
-                    __( 'Controls the one-time verification codes used for registration email verification and Pro email-code sign-in. Each method must be enabled separately.', 'hmdia-login-registration' ),
+                    __( 'Controls the one-time verification codes used for registration email verification and Pro Email OTP sign-in. Each method must be enabled separately.', 'hmdia-login-registration' ),
                     __( 'Code length is the number of digits. Expires in is how many minutes a code stays valid. Max attempts limits incorrect code entries before a new code is required. Resend delay is the wait in seconds before requesting another code.', 'hmdia-login-registration' ),
-                    __( 'SMS registration and sign-in codes also use these limits when enabled in Pro. Pro email two-factor codes share Code length and Expires in, with separate attempt and resend limits.', 'hmdia-login-registration' ),
+                    __( 'SMS registration and sign-in codes also use these limits when enabled in Pro. Email OTP two-factor codes share Code length and Expires in, with separate attempt and resend limits.', 'hmdia-login-registration' ),
                     __( 'Expires in also controls registration and sign-in Magic Link validity. Customize email content in the Emails tab.', 'hmdia-login-registration' ),
                 ),
             ),
@@ -2799,14 +2803,14 @@ SVG;
         <?php
     }
 
-    /** The optional Pro provider owns enrollment, policy and usage data. */
+    /** Core owns the shared enrollment policy for free and premium providers. */
     private function two_factor_method_usage() {
         static $usage = null;
-        if ( ! current_user_can( 'list_users' ) || ! class_exists( 'HMDIA_Registration_Features' ) || ! HMDIA_Registration_Features::pro_enabled() || ! is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'summary' ) ) ) {
+        if ( ! current_user_can( 'list_users' ) || ! is_callable( array( 'HMDIA_Registration_Two_Factor_Policy', 'summary' ) ) ) {
             return array();
         }
         if ( null === $usage ) {
-            $usage = HMDIA_Login_Pro_Method_Usage::summary( self::get_saved() );
+            $usage = HMDIA_Registration_Two_Factor_Policy::summary( self::get_saved() );
         }
         if ( is_wp_error( $usage ) ) {
             return array( 'methods' => array(), 'error' => __( 'User access could not be checked. Refresh this page before changing 2FA methods.', 'hmdia-login-registration' ) );
@@ -2818,11 +2822,22 @@ SVG;
         $keys = array( 'two_factor_totp_enabled' => 'totp', 'two_factor_passkey_enabled' => 'passkey', 'two_factor_sms_enabled' => 'sms', 'two_factor_email_enabled' => 'email' );
         $usage = $this->two_factor_method_usage();
         $method = isset( $keys[ $name ] ) ? $keys[ $name ] : '';
+        $is_pro = class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::pro_enabled();
+        $free_email = 'email' === $method && class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::available( 'email-two-factor' );
+        if ( 'email' !== $method && ! $is_pro ) {
+            $this->checkbox( $name, $label, '', $class, true );
+            return;
+        }
+        if ( 'email' === $method && ! $free_email && ! $is_pro ) {
+            $this->checkbox( $name, $label, '', $class, false, true );
+            echo '<p class="sav-help">' . esc_html__( 'Update the HMDIA Pro add-on to use free Email OTP two-factor authentication with this Core version.', 'hmdia-login-registration' ) . '</p>';
+            return;
+        }
         $primary_blocked = 'passkey' === $method && self::primary_passkey_selected_in_admin();
         $passkey_provider = 'passkey' === $method && class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::pro_enabled();
         if ( ! $method || ( empty( $usage['methods'][ $method ] ) && ! $passkey_provider ) ) {
             $unavailable_checked = ! empty( $usage['error'] ) && ! empty( self::get_saved( $name ) );
-            $this->checkbox( $name, $label, '', $class, true, $unavailable_checked );
+            $this->checkbox( $name, $label, '', $class, ! $free_email, $unavailable_checked );
             if ( $unavailable_checked ) {
                 echo '<input type="hidden" name="sav[' . esc_attr( $name ) . ']" value="1">';
             }
@@ -2891,8 +2906,8 @@ SVG;
 
     /** A guarded option write must not be reported as a successful save. */
     private function check_two_factor_method_write() {
-        if ( is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'last_error' ) ) ) {
-            $error = HMDIA_Login_Pro_Method_Usage::last_error();
+        if ( is_callable( array( 'HMDIA_Registration_Two_Factor_Policy', 'last_error' ) ) ) {
+            $error = HMDIA_Registration_Two_Factor_Policy::last_error();
             if ( is_wp_error( $error ) ) { $this->general_addon_save_error( $error ); }
         }
     }
@@ -3637,11 +3652,11 @@ SVG;
     }
 
     private function padding_field( $base, $label = 'Padding', $max = 80 ) {
-        $this->box_values_field( $base, $label, array( 'top' => 'Top', 'right' => 'Right', 'bottom' => 'Bottom', 'left' => 'Left' ), $max, 'Pixels' );
+        $this->box_values_field( $base, $label, array( 'top' => 'Top', 'right' => 'Right', 'bottom' => 'Bottom', 'left' => 'Left' ), $max, '' );
     }
 
     private function radius_field( $base, $label = 'Border radius', $max = 60 ) {
-        $this->box_values_field( $base, $label, array( 'top_left' => 'Top left', 'top_right' => 'Top right', 'bottom_right' => 'Bottom right', 'bottom_left' => 'Bottom left' ), $max, 'Pixels' );
+        $this->box_values_field( $base, $label, array( 'top_left' => 'Top left', 'top_right' => 'Top right', 'bottom_right' => 'Bottom right', 'bottom_left' => 'Bottom left' ), $max, '' );
     }
 
     /**
@@ -3723,7 +3738,7 @@ SVG;
                 <h3><?php esc_html_e( 'Border', 'hmdia-login-registration' ); ?></h3>
                 <div class="sav-grid two compact sav-control-grid">
                     <?php
-                    $this->field( $prefix . '_border_width', 'Size', 'number', 'Pixels', array( 'min' => '0', 'max' => '10' ) );
+                    $this->field( $prefix . '_border_width', 'Size', 'number', '', array( 'min' => '0', 'max' => '10' ) );
                     $this->field( $prefix . '_border_color', 'Color', 'color' );
                     ?>
                 </div>
@@ -4738,6 +4753,7 @@ SVG;
                                 <div class="sav-general-settings-content">
                                     <?php
                                     $primary_authentication = (string) self::get( 'primary_authentication' );
+                                    $email_two_factor_available = $is_pro || HMDIA_Registration_Features::available( 'email-two-factor' );
                                     $default_signin_method = (string) self::get( 'default_signin_method' );
                                     $passkey_default_available = self::primary_passkey_available_for_default( true );
                                     $passkey_primary_selected = self::primary_passkey_selected_in_admin() && self::primary_passkey_available_for_default();
@@ -4937,7 +4953,7 @@ SVG;
                                                         'registration_methods_group',
                                                         __( 'Registration', 'hmdia-login-registration' ),
                                                         array(
-                                                            __( 'Choose how new accounts are created: Email & Password, Passwordless email, or Phone number. Email & Password can use no extra verification, Email code, or Magic link; Passwordless uses Email code or Magic link; Phone number uses SMS code.', 'hmdia-login-registration' ),
+                                                            __( 'Choose how new accounts are created: Email & Password, Passwordless email, or Phone number. Email & Password can use no extra verification, Email OTP, or Magic link; Passwordless uses Email OTP or Magic link; Phone number uses SMS OTP.', 'hmdia-login-registration' ),
                                                             __( 'New user approval is separate: approve verified accounts automatically or hold them for administrator approval.', 'hmdia-login-registration' ),
                                                         )
                                                     ); ?>
@@ -4958,9 +4974,9 @@ SVG;
                                                             <span><?php esc_html_e( 'Verification', 'hmdia-login-registration' ); ?></span>
                                                             <select name="sav[registration_verification_method]" data-sav-registration-verification-method <?php disabled( 'sms_code' === $registration_ui_method ); ?>>
                                                                 <option value="none" data-sav-password-registration-verification <?php selected( $registration_verification_method, 'none' ); ?> <?php echo 'password' === $registration_ui_method ? '' : 'hidden disabled'; ?>><?php esc_html_e( 'None', 'hmdia-login-registration' ); ?></option>
-                                                                <option value="email_otp" data-sav-email-registration-verification <?php selected( $registration_verification_method, 'email_otp' ); ?> <?php echo 'sms_code' === $registration_ui_method ? 'hidden disabled' : ''; ?>><?php esc_html_e( 'Email code', 'hmdia-login-registration' ); ?></option>
+                                                                <option value="email_otp" data-sav-email-registration-verification <?php selected( $registration_verification_method, 'email_otp' ); ?> <?php echo 'sms_code' === $registration_ui_method ? 'hidden disabled' : ''; ?>><?php esc_html_e( 'Email OTP', 'hmdia-login-registration' ); ?></option>
                                                                 <option value="magic_link" data-sav-email-registration-verification <?php selected( $registration_verification_method, 'magic_link' ); ?> <?php echo 'sms_code' === $registration_ui_method ? 'hidden disabled' : ''; ?>><?php esc_html_e( 'Magic link', 'hmdia-login-registration' ); ?></option>
-                                                                <option value="sms_otp" data-sav-phone-registration-verification <?php selected( $registration_verification_method, 'sms_otp' ); ?> <?php echo 'sms_code' === $registration_ui_method ? '' : 'hidden disabled'; ?>><?php esc_html_e( 'SMS code', 'hmdia-login-registration' ); ?></option>
+                                                                <option value="sms_otp" data-sav-phone-registration-verification <?php selected( $registration_verification_method, 'sms_otp' ); ?> <?php echo 'sms_code' === $registration_ui_method ? '' : 'hidden disabled'; ?>><?php esc_html_e( 'SMS OTP', 'hmdia-login-registration' ); ?></option>
                                                             </select>
                                                         </label>
                                                         <?php $this->select_field( 'registration_access_mode', 'New user approval', array( 'open' => __( 'Auto approve', 'hmdia-login-registration' ), 'admin_approval' => __( 'Require admin approval', 'hmdia-login-registration' ) ) ); ?>
@@ -4994,8 +5010,8 @@ SVG;
                                                 <div class="sav-general-column sav-signin-methods-enabled" data-sav-signin-methods-enabled>
                                                     <div class="sav-signin-method-toggle-grid">
                                                         <?php $this->checkbox( 'signin_password_enabled', 'Email & password', '', 'sav-signin-method-toggle sav-signin-password-method', false, false ); ?>
-                                                        <?php $this->checkbox( 'signin_sms_enabled', 'SMS code', '', 'sav-signin-method-toggle sav-signin-sms-method' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ), true, false ); ?>
-                                                        <?php $this->checkbox( 'signin_email_code_enabled', 'Email code', '', 'sav-signin-method-toggle sav-signin-email-code-method', true, false ); ?>
+                                                        <?php $this->checkbox( 'signin_sms_enabled', 'SMS OTP', '', 'sav-signin-method-toggle sav-signin-sms-method' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ), true, false ); ?>
+                                                        <?php $this->checkbox( 'signin_email_code_enabled', 'Email OTP', '', 'sav-signin-method-toggle sav-signin-email-code-method', true, false ); ?>
                                                         <?php $this->checkbox( 'signin_magic_link_enabled', 'Magic link', '', 'sav-signin-method-toggle sav-signin-magic-link-method', true, false ); ?>
                                                         <?php $this->general_addon_signin_fields(); ?>
                                                     </div>
@@ -5006,8 +5022,8 @@ SVG;
                                                         <select name="sav[default_signin_method]" data-sav-primary-authentication>
                                                             <option value="password" <?php selected( $default_signin_method, 'password' ); ?> <?php disabled( ! $signin_password_enabled ); ?>><?php esc_html_e( 'Email & password', 'hmdia-login-registration' ); ?></option>
                                                             <option value="passkey" data-sav-passkey-default-available="<?php echo $passkey_default_available ? '1' : '0'; ?>" <?php selected( $default_signin_method, 'passkey' ); ?> <?php disabled( ! $passkey_primary_selected ); ?>><?php esc_html_e( 'Passkey', 'hmdia-login-registration' ); ?></option>
-                                                            <option value="sms_code" <?php selected( $default_signin_method, 'sms_code' ); ?> <?php disabled( ! $is_pro || ! $signin_sms_enabled || ! $sms_configured ); ?>><?php esc_html_e( 'SMS code', 'hmdia-login-registration' ); ?></option>
-                                                            <option value="email_code" <?php selected( $default_signin_method, 'email_code' ); ?> <?php disabled( ! $is_pro || ! $signin_email_code_enabled ); ?>><?php esc_html_e( 'Email code', 'hmdia-login-registration' ); ?></option>
+                                                            <option value="sms_code" <?php selected( $default_signin_method, 'sms_code' ); ?> <?php disabled( ! $is_pro || ! $signin_sms_enabled || ! $sms_configured ); ?>><?php esc_html_e( 'SMS OTP', 'hmdia-login-registration' ); ?></option>
+                                                            <option value="email_code" <?php selected( $default_signin_method, 'email_code' ); ?> <?php disabled( ! $is_pro || ! $signin_email_code_enabled ); ?>><?php esc_html_e( 'Email OTP', 'hmdia-login-registration' ); ?></option>
                                                             <option value="magic_link" <?php selected( $default_signin_method, 'magic_link' ); ?> <?php disabled( ! $is_pro || ! $signin_magic_link_enabled ); ?>><?php esc_html_e( 'Magic link', 'hmdia-login-registration' ); ?></option>
                                                         </select>
                                                     </label>
@@ -5049,7 +5065,7 @@ SVG;
                                             </div>
                                             <div class="sav-code-delivery-settings-group" data-sav-code-delivery-settings>
                                                 <div class="sav-otp-settings sav-password-code-subgroup" data-sav-email-otp-settings>
-                                                    <h3 class="sav-option-heading-line"><span><?php esc_html_e( 'Email code settings', 'hmdia-login-registration' ); ?></span><?php $this->info_help( 'email_code_settings_group', '', array(), true ); ?></h3>
+                                                    <h3 class="sav-option-heading-line"><span><?php esc_html_e( 'Email OTP settings', 'hmdia-login-registration' ); ?></span><?php $this->info_help( 'email_code_settings_group', '', array(), true ); ?></h3>
                                                     <div class="sav-grid four compact sav-control-grid"><?php
                                                         $this->field( 'otp_length', 'Code length', 'number', '', array( 'min' => '4', 'max' => '8' ) );
                                                         $this->field( 'otp_expiry', 'Expires in', 'number', 'Minutes', array( 'min' => '2', 'max' => '30' ) );
@@ -5080,15 +5096,15 @@ SVG;
                                                     <h3><?php esc_html_e( 'Two-factor Authentication', 'hmdia-login-registration' ); ?></h3>
                                                 </div>
                                             </div>
-                                            <?php $this->checkbox( 'two_factor_enabled', 'Enable two-factor authentication', '', 'sav-two-factor-toggle' . ( ! $is_pro ? ' sav-free-two-factor-toggle' : '' ), false, false, false, false ); ?>
+                                            <?php $this->checkbox( 'two_factor_enabled', 'Enable two-factor authentication', '', 'sav-two-factor-toggle' . ( ! $email_two_factor_available ? ' sav-free-two-factor-toggle' : '' ), false, false, false, false ); ?>
                                             <div class="sav-strong-auth-options" data-sav-two-factor-options <?php echo self::get_saved( 'two_factor_enabled' ) ? '' : 'hidden'; ?>>
                                                 <div class="sav-grid two sav-strong-auth-methods">
                                                     <div class="sav-general-column">
                                                         <h3><?php esc_html_e( 'Select which 2FA methods users can use to protect their accounts', 'hmdia-login-registration' ); ?></h3>
+                                                        <?php $this->two_factor_method_checkbox( 'two_factor_email_enabled', __( 'Email OTP', 'hmdia-login-registration' ), 'sav-two-factor-email-toggle' ); ?>
                                                         <?php $this->two_factor_method_checkbox( 'two_factor_totp_enabled', __( 'Authenticator app', 'hmdia-login-registration' ) ); ?>
                                                         <?php $this->two_factor_method_checkbox( 'two_factor_passkey_enabled', __( 'Passkey', 'hmdia-login-registration' ) ); ?>
                                                         <?php $this->two_factor_method_checkbox( 'two_factor_sms_enabled', __( 'SMS', 'hmdia-login-registration' ), 'sav-two-factor-sms-toggle' . ( ! $sms_configured ? ' sav-sms-needs-configuration' : '' ) ); ?>
-                                                        <?php $this->two_factor_method_checkbox( 'two_factor_email_enabled', __( 'Email OTP', 'hmdia-login-registration' ), 'sav-two-factor-email-toggle' ); ?>
                                                         <?php $method_usage = $this->two_factor_method_usage(); if ( $method_usage ) : ?><p class="sav-2fa-usage-status<?php echo ! empty( $method_usage['error'] ) ? ' is-error' : ''; ?>" data-sav-2fa-usage-status aria-live="polite"<?php echo ! empty( $method_usage['error'] ) ? ' role="alert"' : ' hidden'; ?>><?php echo ! empty( $method_usage['error'] ) ? esc_html( $method_usage['error'] ) : ''; ?></p><?php endif; ?>
                                                         <?php $this->render_two_factor_users_drawer(); ?>
                                                     </div>
@@ -5100,7 +5116,7 @@ SVG;
                                                             $role_object = wp_roles();
                                                             foreach ( $role_object ? $role_object->roles : array() as $role_key => $role_data ) :
                                                             ?>
-                                                                <label class="sav-2fa-role-option"><input type="checkbox" name="sav[two_factor_required_roles][]" value="<?php echo esc_attr( $role_key ); ?>" <?php checked( in_array( sanitize_key( $role_key ), array_map( 'sanitize_key', $required_2fa_roles ), true ) ); ?> <?php disabled( ! $is_pro ); ?>><span><?php echo esc_html( translate_user_role( $role_data['name'] ) ); ?></span></label>
+                                                                <label class="sav-2fa-role-option"><input type="checkbox" name="sav[two_factor_required_roles][]" value="<?php echo esc_attr( $role_key ); ?>" <?php checked( in_array( sanitize_key( $role_key ), array_map( 'sanitize_key', $required_2fa_roles ), true ) ); ?> <?php disabled( ! $email_two_factor_available ); ?>><span><?php echo esc_html( translate_user_role( $role_data['name'] ) ); ?></span></label>
                                                             <?php endforeach; ?>
                                                         </div>
                                                         <?php
@@ -5114,13 +5130,13 @@ SVG;
                                                         <div class="sav-2fa-grace-settings" data-sav-two-factor-grace>
                                                             <label class="sav-field sav-2fa-grace-select">
                                                                 <span class="sav-option-label-line"><span><?php esc_html_e( 'Enrollment grace period', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'two_factor_grace_days', __( 'Enrollment grace period', 'hmdia-login-registration' ), array( __( 'Required users can configure 2FA during this period before setup becomes mandatory.', 'hmdia-login-registration' ) ) ); ?></span>
-                                                                <select name="sav[two_factor_grace_days]" data-sav-two-factor-grace-select <?php disabled( ! $is_pro ); ?>>
+                                                                <select name="sav[two_factor_grace_days]" data-sav-two-factor-grace-select <?php disabled( ! $email_two_factor_available ); ?>>
                                                                     <option value="0" <?php selected( ! $grace_enabled ); ?>><?php esc_html_e( 'No grace period', 'hmdia-login-registration' ); ?></option>
                                                                     <?php foreach ( $grace_options as $grace_option ) : ?>
                                                                         <option value="<?php echo esc_attr( $grace_option ); ?>" <?php selected( $grace_enabled ? $grace_days : 0, $grace_option ); ?>><?php echo esc_html( sprintf( /* translators: 1: grace option. */ _n( '%d day', '%d days', $grace_option, 'hmdia-login-registration' ), $grace_option ) ); ?></option>
                                                                     <?php endforeach; ?>
                                                                 </select>
-                                                                <input type="hidden" name="sav[two_factor_grace_enabled]" value="1" data-sav-two-factor-grace-enabled <?php disabled( ! $grace_enabled || ! $is_pro ); ?>>
+                                                                <input type="hidden" name="sav[two_factor_grace_enabled]" value="1" data-sav-two-factor-grace-enabled <?php disabled( ! $grace_enabled || ! $email_two_factor_available ); ?>>
                                                                 
                                                             </label>
                                                         </div>
@@ -5615,7 +5631,7 @@ SVG;
                                                     <section class="sav-contact-settings-panel" data-sav-popup-settings-panel="appearance" hidden>
                                                         <div class="sav-grid two compact sav-control-grid sav-woo-popup-controls">
                                                             <?php $this->popup_transparent_color_field(); ?>
-                                                            <?php $this->field( 'woo_popup_blur', 'Background blur', 'number', 'Pixels', array( 'min' => '0', 'max' => '30', 'step' => '1' ) ); ?>
+                                                            <?php $this->field( 'woo_popup_blur', 'Background blur', 'number', '', array( 'min' => '0', 'max' => '30', 'step' => '1' ) ); ?>
                                                         </div>
                                                     </section>
 
@@ -5630,15 +5646,15 @@ SVG;
                                                                 <?php
                                                                 $this->field( 'woo_popup_button_background', 'Background color', 'color' );
                                                                 $this->field( 'woo_popup_button_color', 'Text color', 'color' );
-                                                                $this->field( 'woo_popup_button_font_size', 'Font size', 'number', 'Pixels', array( 'min' => '10', 'max' => '32', 'step' => '1' ) );
+                                                                $this->field( 'woo_popup_button_font_size', 'Font size', 'number', '', array( 'min' => '10', 'max' => '32', 'step' => '1' ) );
                                                                 $this->field( 'woo_popup_button_font_weight', 'Font weight', 'number', '100–900', array( 'min' => '100', 'max' => '900', 'step' => '50' ) );
-                                                                $this->field( 'woo_popup_button_border_width', 'Border size', 'number', 'Pixels', array( 'min' => '0', 'max' => '10', 'step' => '1' ) );
+                                                                $this->field( 'woo_popup_button_border_width', 'Border size', 'number', '', array( 'min' => '0', 'max' => '10', 'step' => '1' ) );
                                                                 $this->field( 'woo_popup_button_border_color', 'Border color', 'color' );
-                                                                $this->field( 'woo_popup_button_radius', 'Border radius', 'number', 'Pixels', array( 'min' => '0', 'max' => '40', 'step' => '1' ) );
-                                                                $this->field( 'woo_popup_button_padding', 'Padding', 'number', 'Pixels', array( 'min' => '0', 'max' => '40', 'step' => '1' ) );
+                                                                $this->field( 'woo_popup_button_radius', 'Border radius', 'number', '', array( 'min' => '0', 'max' => '40', 'step' => '1' ) );
+                                                                $this->field( 'woo_popup_button_padding', 'Padding', 'number', '', array( 'min' => '0', 'max' => '40', 'step' => '1' ) );
                                                                 ?>
                                                             </div>
-                                                            <div class="sav-popup-button-margin-grid"><?php $this->box_values_field( 'woo_popup_button_margin', 'Margin', array( 'top' => 'Top', 'right' => 'Right', 'bottom' => 'Bottom', 'left' => 'Left' ), 80, 'Pixels' ); ?></div>
+                                                            <div class="sav-popup-button-margin-grid"><?php $this->box_values_field( 'woo_popup_button_margin', 'Margin', array( 'top' => 'Top', 'right' => 'Right', 'bottom' => 'Bottom', 'left' => 'Left' ), 80, '' ); ?></div>
                                                         </div>
                                                     </section>
                                                 </div>
@@ -5661,10 +5677,10 @@ SVG;
                             <?php $this->tab_toolbar( 'Email Designer', 'emails' ); ?>
                             <?php
                             $email_templates = array(
-                                'registration_otp'   => 'Registration Email code',
+                                'registration_otp'   => 'Registration Email OTP',
                                 'registration_link'  => 'Registration Magic Link',
                                 'registration'       => 'Welcome email',
-                                'otp'                => 'Sign-in Email code',
+                                'otp'                => 'Sign-in Email OTP',
                                 'login_link'         => 'Sign-in Magic Link',
                                 'login'              => 'Sign-in notification',
                                 'reset'              => 'Password reset',
@@ -5704,11 +5720,11 @@ SVG;
                             );
                             $email_pro_active_templates = array( 'login', 'admin_login' );
                             $email_always_active_templates = array( 'temporary_access' );
-                            $email_visible_pro_templates = array( 'otp', 'login_link', 'login', 'admin_login', 'temporary_access' );
+                            $email_visible_pro_templates = array( 'login_link', 'login', 'admin_login', 'temporary_access' );
                             $email_verification_controls = array(
-                                'registration_otp'  => array( 'setting' => 'registration_verification', 'label' => 'Registration Email code' ),
+                                'registration_otp'  => array( 'setting' => 'registration_verification', 'label' => 'Registration Email OTP' ),
                                 'registration_link' => array( 'setting' => 'registration_verification_link', 'label' => 'Registration Magic Link' ),
-                                'otp'               => array( 'setting' => 'login_verification', 'label' => 'Sign-in Email code' ),
+                                'otp'               => array( 'setting' => 'email_otp_active', 'label' => 'Email OTP authentication' ),
                                 'login_link'        => array( 'setting' => 'login_verification_link', 'label' => 'Sign-in Magic Link' ),
                                 'security_alert'    => array( 'setting' => 'security_alert_enabled', 'label' => 'Suspicious activity alerts' ),
                             );
@@ -5746,10 +5762,10 @@ SVG;
                                 'temporary_access'   => array( '{site_name}', '{site_url}', '{email}', '{access_link}', '{expires_at}', '{usage_limit}', '{year}' ),
                             );
                             $email_explanations = array(
-                                'registration_otp'      => __( 'Sent to a new user when Registration Email code verification is enabled. It delivers the one-time code required to verify the email address and finish registration.', 'hmdia-login-registration' ),
+                                'registration_otp'      => __( 'Sent to a new user when Registration Email OTP verification is enabled. It delivers the one-time code required to verify the email address and finish registration.', 'hmdia-login-registration' ),
                                 'registration_link'     => __( 'Sent to a new user when Registration Magic Link verification is enabled. The single-use link verifies the email address and finishes registration.', 'hmdia-login-registration' ),
                                 'registration'          => __( 'Sent after a user account is created successfully when the Welcome email is active.', 'hmdia-login-registration' ),
-                                'otp'                   => __( 'Sent when Sign-in Email code is enabled, including passwordless Email code. It delivers the code needed to finish signing in.', 'hmdia-login-registration' ),
+                                'otp'                   => __( 'Sent when Email OTP is used for sign-in or as a second factor. It delivers the code needed to finish signing in.', 'hmdia-login-registration' ),
                                 'login_link'            => __( 'Sent when Sign-in Magic Link is enabled, including Passwordless Magic Link. The single-use link completes sign-in.', 'hmdia-login-registration' ),
                                 'login'                 => __( 'Sent to the user after a successful sign-in when Sign-in notification is active.', 'hmdia-login-registration' ),
                                 'reset'                 => __( 'Sent when a user requests a password reset. This email is unavailable while global Passwordless authentication is active.', 'hmdia-login-registration' ),
@@ -5791,7 +5807,7 @@ SVG;
                                                 <button type="button" class="sav-email-nav-direct sav-email-test-nav" data-email-section-tab="test_email">
                                                     <span class="dashicons dashicons-email-alt" aria-hidden="true"></span><span><?php esc_html_e( 'Test email', 'hmdia-login-registration' ); ?></span>
                                                 </button>
-                                                <?php $this->info_help( 'email_nav_test', __( 'Test email', 'hmdia-login-registration' ), array( __( 'Sent only when you click Send test email. It uses the current test content and design to check WordPress email delivery; it is never sent automatically.', 'hmdia-login-registration' ) ) ); ?>
+                                                <?php $this->info_help( 'email_nav_test', __( 'Test email', 'hmdia-login-registration' ), array( __( 'It uses the current test content and design to check WordPress email delivery; it is never sent automatically.', 'hmdia-login-registration' ) ) ); ?>
                                             </div>
                                         </nav>
                                     </div>
@@ -5885,8 +5901,8 @@ SVG;
                                                     <h3><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></h3>
                                                     <div class="sav-grid two compact sav-control-grid"><?php
                                                         $this->field( 'email_background', 'Page background', 'color' );
-                                                        $this->field( 'email_card_width', 'Card width', 'number', 'Pixels', array( 'min' => '320', 'max' => '900' ) );
-                                                        $this->field( 'email_card_gap', 'Card gap', 'number', 'Pixels', array( 'min' => '0', 'max' => '80' ) );
+                                                        $this->field( 'email_card_width', 'Card width', 'number', '', array( 'min' => '320', 'max' => '900' ) );
+                                                        $this->field( 'email_card_gap', 'Card gap', 'number', '', array( 'min' => '0', 'max' => '80' ) );
                                                     ?></div>
                                                 </div>
                                                 <div class="sav-email-setting-group sav-email-setting-group-wide">
@@ -5929,7 +5945,7 @@ SVG;
                                                         <h3><?php esc_html_e( 'Logo', 'hmdia-login-registration' ); ?></h3>
                                                         <div class="sav-grid two compact sav-control-grid"><?php
                                                             $this->field( 'email_logo', 'Image URL', 'url' );
-                                                            $this->field( 'email_logo_width', 'Width', 'number', 'Pixels', array( 'min' => '20', 'max' => '400' ) );
+                                                            $this->field( 'email_logo_width', 'Width', 'number', '', array( 'min' => '20', 'max' => '400' ) );
                                                             $this->select_field( 'email_logo_align', 'Alignment', array( 'left' => 'Left', 'center' => 'Middle', 'right' => 'Right' ) );
                                                         ?></div>
                                                     </div>
@@ -5947,7 +5963,7 @@ SVG;
                                                 <div class="sav-email-setting-group">
                                                     <h3><?php esc_html_e( 'Typography', 'hmdia-login-registration' ); ?></h3>
                                                     <div class="sav-grid two compact sav-control-grid"><?php
-                                                        $this->field( 'email_content_card_font_size', 'Font size', 'number', 'Pixels', array( 'min' => '8', 'max' => '48' ) );
+                                                        $this->field( 'email_content_card_font_size', 'Font size', 'number', '', array( 'min' => '8', 'max' => '48' ) );
                                                         $this->field( 'email_content_card_font_weight', 'Font weight', 'number', '', array( 'min' => '100', 'max' => '900', 'step' => '50' ) );
                                                     ?></div>
                                                 </div>
@@ -5973,7 +5989,7 @@ SVG;
                                                     <div class="sav-email-setting-group">
                                                         <h3><?php esc_html_e( 'Typography', 'hmdia-login-registration' ); ?></h3>
                                                         <div class="sav-grid two compact sav-control-grid"><?php
-                                                            $this->field( 'email_footer_card_font_size', 'Font size', 'number', 'Pixels', array( 'min' => '8', 'max' => '48' ) );
+                                                            $this->field( 'email_footer_card_font_size', 'Font size', 'number', '', array( 'min' => '8', 'max' => '48' ) );
                                                             $this->field( 'email_footer_card_font_weight', 'Font weight', 'number', '', array( 'min' => '100', 'max' => '900', 'step' => '50' ) );
                                                         ?></div>
                                                     </div>
@@ -8080,8 +8096,8 @@ SVG;
         if ( false === $hmdia_nonce_result ) {
             wp_die( esc_html__( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) );
         }
-        if ( is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'clear_last_error' ) ) ) {
-            HMDIA_Login_Pro_Method_Usage::clear_last_error();
+        if ( is_callable( array( 'HMDIA_Registration_Two_Factor_Policy', 'clear_last_error' ) ) ) {
+            HMDIA_Registration_Two_Factor_Policy::clear_last_error();
         }
 
         HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'hmdia_general_addons', 'sav', 'sav_default_pages' ) );
@@ -8091,8 +8107,8 @@ SVG;
 
         // Enrollment and settings commits share one site policy lock. Acquire it
         // before reading existing settings or running any add-on save callback.
-        if ( ! $this->two_factor_save_under_lock && is_callable( array( 'HMDIA_Login_Pro_Method_Usage', 'with_policy_lock' ) ) ) {
-            $result = HMDIA_Login_Pro_Method_Usage::with_policy_lock( function () {
+        if ( ! $this->two_factor_save_under_lock && is_callable( array( 'HMDIA_Registration_Two_Factor_Policy', 'with_policy_lock' ) ) ) {
+            $result = HMDIA_Registration_Two_Factor_Policy::with_policy_lock( function () {
                 $this->two_factor_save_under_lock = true;
                 try { return $this->save(); }
                 finally { $this->two_factor_save_under_lock = false; }
@@ -8595,7 +8611,7 @@ SVG;
 
         // Phone-number registration requires a complete Twilio connection. A
         // crafted/imported unavailable SMS mode falls back to the standard email +
-        // password model with Email code verification instead of saving a dead flow.
+        // password model with Email OTP verification instead of saving a dead flow.
         if ( 'sms_code' === $out['registration_method'] && ( ! HMDIA_Registration_SMS::valid_account_sid( $out['twilio_account_sid'] ) || '' === HMDIA_Registration_SMS::decrypt_auth_token( $out['twilio_auth_token'] ) || '' === $out['twilio_from_number'] ) ) {
             $out['registration_method']              = 'password';
             $out['registration_verification_method'] = 'email_otp';
@@ -8892,15 +8908,17 @@ SVG;
             ) as $pro_key ) {
                 $out[ $pro_key ] = array_key_exists( $pro_key, $current ) ? $current[ $pro_key ] : $d[ $pro_key ];
             }
-            // Free users may turn the main 2FA section on to inspect it, but
-            // every actual 2FA method/policy remains off until Pro is active.
-            $out['two_factor_totp_enabled']    = 0;
-            $out['two_factor_passkey_enabled'] = 0;
-            $out['two_factor_sms_enabled']     = 0;
-            $out['two_factor_email_enabled']   = 0;
-            $out['two_factor_required_roles']  = array();
-            $out['two_factor_grace_enabled']   = 0;
-            $out['two_factor_grace_days']      = 0;
+            // Email OTP and its enrollment policy belong to Core. Preserve paid
+            // method choices while their controls are unavailable so an unrelated
+            // free settings save cannot erase existing security enrollment.
+            foreach ( array( 'two_factor_totp_enabled', 'two_factor_passkey_enabled', 'two_factor_sms_enabled' ) as $paid_factor ) {
+                $out[ $paid_factor ] = $current[ $paid_factor ];
+            }
+            if ( ! HMDIA_Registration_Features::available( 'email-two-factor' ) ) {
+                foreach ( array( 'two_factor_email_enabled', 'two_factor_required_roles', 'two_factor_grace_enabled', 'two_factor_grace_days' ) as $factor_key ) {
+                    $out[ $factor_key ] = $current[ $factor_key ];
+                }
+            }
 
         }
 
@@ -8976,13 +8994,20 @@ SVG;
         // When enabled, at least one usable method AND one WordPress role are
         // required so the policy can never be enabled in an incomplete state.
         $two_factor_validation_error = '';
-        if ( class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::pro_enabled() && ! empty( $out['two_factor_enabled'] ) ) {
-            $two_factor_method_keys = array(
+        $two_factor_is_pro = class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::pro_enabled();
+        $two_factor_available = $two_factor_is_pro || ( class_exists( 'HMDIA_Registration_Features' ) && HMDIA_Registration_Features::available( 'email-two-factor' ) );
+        $two_factor_policy_keys = array( 'two_factor_enabled', 'two_factor_email_enabled', 'two_factor_required_roles', 'two_factor_grace_enabled', 'two_factor_grace_days' );
+        $two_factor_policy_changed = false;
+        foreach ( $two_factor_policy_keys as $policy_key ) {
+            if ( $out[ $policy_key ] != $current[ $policy_key ] ) { $two_factor_policy_changed = true; break; }
+        }
+        if ( $two_factor_available && ! empty( $out['two_factor_enabled'] ) && ( $two_factor_is_pro || $two_factor_policy_changed ) ) {
+            $two_factor_method_keys = $two_factor_is_pro ? array(
                 'two_factor_totp_enabled',
                 'two_factor_passkey_enabled',
                 'two_factor_sms_enabled',
                 'two_factor_email_enabled',
-            );
+            ) : array( 'two_factor_email_enabled' );
             $has_two_factor_method = false;
             foreach ( $two_factor_method_keys as $method_key ) {
                 if ( ! empty( $out[ $method_key ] ) ) {

@@ -89,7 +89,8 @@ trait HMDIA_Registration_Settings_Wizard {
     public function enqueue_setup_wizard_assets() {
         wp_enqueue_style( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/css/setup-wizard.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
         hmdia_registration_enqueue_browser_compat();
-        wp_enqueue_script( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/js/setup-wizard.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
+        $wizard_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/setup-wizard.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/js/setup-wizard.js', array( 'hmdia-registration-browser-compat' ), $wizard_js_version, true );
     }
 
     private function setup_wizard_page_rows() {
@@ -563,7 +564,7 @@ trait HMDIA_Registration_Settings_Wizard {
                             <label class="sav-wizard-choice">
                                 <input type="radio" name="wizard[registration_verification_method]" value="email_otp" <?php checked( $verification, 'email_otp' ); ?> <?php disabled( $verification_locked ); ?>>
                                 <span class="sav-wizard-choice-mark"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span></span>
-                                <strong class="sav-option-label-line"><span><?php esc_html_e( 'Email code', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'wizard_choice_5', __( 'Email code', 'hmdia-login-registration' ), __( 'Verify the email address with a one-time code.', 'hmdia-login-registration' ) ); ?></strong>
+                                <strong class="sav-option-label-line"><span><?php esc_html_e( 'Email OTP', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'wizard_choice_5', __( 'Email OTP', 'hmdia-login-registration' ), __( 'Verify the email address with a one-time code.', 'hmdia-login-registration' ) ); ?></strong>
                             </label>
                             <label class="sav-wizard-choice">
                                 <input type="radio" name="wizard[registration_verification_method]" value="magic_link" <?php checked( $verification, 'magic_link' ); ?> <?php disabled( $verification_locked ); ?>>
@@ -667,7 +668,7 @@ trait HMDIA_Registration_Settings_Wizard {
                             <div><span><?php esc_html_e( 'Pages', 'hmdia-login-registration' ); ?></span><strong class="<?php echo $pages_ready ? '' : 'is-off'; ?>" data-wizard-summary-pages><?php echo $pages_ready ? esc_html__( 'Ready', 'hmdia-login-registration' ) : esc_html__( 'Needs attention', 'hmdia-login-registration' ); ?></strong></div>
                             <div><span><?php esc_html_e( 'WordPress login redirect', 'hmdia-login-registration' ); ?></span><strong class="<?php echo $login_redirect_enabled ? '' : 'is-off'; ?>" data-wizard-summary-redirect><?php echo $login_redirect_enabled ? esc_html__( 'On', 'hmdia-login-registration' ) : esc_html__( 'Off', 'hmdia-login-registration' ); ?></strong></div>
                             <div><span><?php esc_html_e( 'New user role', 'hmdia-login-registration' ); ?></span><strong data-wizard-summary-role><?php echo esc_html( isset( $roles[ $settings['registration_role'] ] ) ? $roles[ $settings['registration_role'] ] : $settings['registration_role'] ); ?></strong></div>
-                            <div><span><?php esc_html_e( 'Registration verification', 'hmdia-login-registration' ); ?></span><strong class="<?php echo 'none' === $verification ? 'is-off' : ''; ?>" data-wizard-summary-verification><?php echo esc_html( 'email_otp' === $verification ? __( 'Email code', 'hmdia-login-registration' ) : ( 'magic_link' === $verification ? __( 'Magic link', 'hmdia-login-registration' ) : __( 'None', 'hmdia-login-registration' ) ) ); ?></strong></div>
+                            <div><span><?php esc_html_e( 'Registration verification', 'hmdia-login-registration' ); ?></span><strong class="<?php echo 'none' === $verification ? 'is-off' : ''; ?>" data-wizard-summary-verification><?php echo esc_html( 'email_otp' === $verification ? __( 'Email OTP', 'hmdia-login-registration' ) : ( 'magic_link' === $verification ? __( 'Magic link', 'hmdia-login-registration' ) : __( 'None', 'hmdia-login-registration' ) ) ); ?></strong></div>
                             <div><span><?php esc_html_e( 'Spam protection', 'hmdia-login-registration' ); ?></span><strong class="<?php echo 'none' === $provider && empty( $settings['honeypot_enabled'] ) ? 'is-off' : ''; ?>" data-wizard-summary-captcha><?php echo esc_html( 'turnstile' === $provider ? __( 'Cloudflare Turnstile', 'hmdia-login-registration' ) : ( 'recaptcha_v3' === $provider ? __( 'Google reCAPTCHA v3', 'hmdia-login-registration' ) : ( ! empty( $settings['honeypot_enabled'] ) ? __( 'Built-in honeypot', 'hmdia-login-registration' ) : __( 'Off', 'hmdia-login-registration' ) ) ) ); ?></strong></div>
                         </div>
                     </section>
