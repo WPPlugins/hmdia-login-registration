@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.6
+**Current version:** 2.1.7
 
 ## Form design templates
 
@@ -87,7 +87,7 @@ Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same lo
 
 **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Sign in with a passkey** under **Use another sign-in method** switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. With Pro 2.0.45, **Account → Security** lets users choose **Passkey sign-in** or **Use for 2FA**; enabling one turns off the other, and required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
 
-Use Core 2.1.6 and Pro 2.1.6 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
+Use Core 2.1.7 and Pro 2.1.6 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
 
 Core 2.0.96 changes the login markup and frontend method switching for email-first passkey submission and adds a display-only General settings slot beneath the native sign-in toggles. Pro owns the passkey setting, server verification and email binding. Core's PHP authentication and email handlers are unchanged. Existing login methods, their configured default and saved settings are retained. Ordinary controls use their configured form or Account main color, including hover, loading and disabled states.
 
@@ -113,7 +113,7 @@ Pro adds these additional verification methods:
 
 Users enroll and manage available 2FA methods from **Account → Security**. Administrators choose the required roles and enrollment grace period. Existing settings, enrolled methods, and unused recovery codes survive the update. Removing Pro keeps Email OTP available and preserves other enrolled credentials. Accounts relying only on an unavailable paid method must use a valid existing recovery code or restore that provider; they do not silently fall back to password-only login.
 
-Use matching Core and Pro 2.1.6 builds when Pro is installed. During a sequential upgrade, an older Pro runtime that cannot provide free Email OTP shows an update explanation. Email codes follow the configured code expiry, with bounded retries and resend timing. A primary Email OTP or Magic Link sign-in cannot serve as its own second factor.
+Core 2.1.7 supports Pro 2.1.6. During a sequential upgrade, an older Pro runtime that cannot provide free Email OTP shows an update explanation. Email codes follow the configured code expiry, with bounded retries and resend timing. A primary Email OTP or Magic Link sign-in cannot serve as its own second factor.
 
 Authenticator secrets and supported sensitive values are protected at rest where encryption is available. OTPs, raw recovery secrets, and temporary-access bearer tokens are not stored in plaintext.
 

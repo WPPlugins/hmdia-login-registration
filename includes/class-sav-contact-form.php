@@ -97,7 +97,7 @@ final class HMDIA_Registration_Contact_Form {
         return array(
             array( 'key' => 'name', 'type' => 'text', 'label' => __( 'Name', 'hmdia-login-registration' ), 'placeholder' => __( 'Your name', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
             array( 'key' => 'email', 'type' => 'email', 'label' => __( 'Email address', 'hmdia-login-registration' ), 'placeholder' => __( 'you@example.com', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
-            array( 'key' => 'phone', 'type' => 'tel', 'label' => __( 'Phone number', 'hmdia-login-registration' ), 'placeholder' => __( 'Optional', 'hmdia-login-registration' ), 'required' => 0, 'options' => array(), 'default_country' => self::phone_default_country() ),
+            array( 'key' => 'phone', 'type' => 'tel', 'label' => __( 'Phone number', 'hmdia-login-registration' ), 'placeholder' => '', 'required' => 0, 'options' => array(), 'default_country' => self::phone_default_country() ),
             array( 'key' => 'subject', 'type' => 'text', 'label' => __( 'Subject', 'hmdia-login-registration' ), 'placeholder' => __( 'How can we help?', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
             array( 'key' => 'message', 'type' => 'textarea', 'label' => __( 'Message', 'hmdia-login-registration' ), 'placeholder' => __( 'Write your message…', 'hmdia-login-registration' ), 'required' => 1, 'options' => array() ),
         );
@@ -579,11 +579,15 @@ final class HMDIA_Registration_Contact_Form {
                 $layout = '';
                 $column = 0;
             }
+            $placeholder = isset( $raw['placeholder'] ) ? substr( sanitize_text_field( (string) $raw['placeholder'] ), 0, 140 ) : '';
+            if ( 'tel' === $type && in_array( trim( $placeholder ), array( 'Optional', __( 'Optional', 'hmdia-login-registration' ) ), true ) ) {
+                $placeholder = '';
+            }
             $field = array(
                 'key'         => $key,
                 'type'        => $type,
                 'label'       => substr( $label, 0, 80 ),
-                'placeholder' => isset( $raw['placeholder'] ) ? substr( sanitize_text_field( (string) $raw['placeholder'] ), 0, 140 ) : '',
+                'placeholder' => $placeholder,
                 'required'    => ! empty( $raw['required'] ) ? 1 : 0,
                 'options'     => array_values( array_unique( $options ) ),
                 'layout'      => $layout,
@@ -1125,9 +1129,13 @@ final class HMDIA_Registration_Contact_Form {
         foreach ( $fields as $field ) {
             $labels[ $field['key'] ] = $field['label'];
         }
-        $html = '<table role="presentation" style="width:100%;border-collapse:collapse">';
+        // Fixed columns keep long email addresses and messages inside the email card.
+        $html = '<table class="hmdia-contact-email-fields" role="presentation" width="100%" style="width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse">';
         foreach ( $values as $key => $value ) {
-            $html .= '<tr><td style="padding:7px 12px 7px 0;font-weight:600;vertical-align:top">' . esc_html( isset( $labels[ $key ] ) ? $labels[ $key ] : ucwords( str_replace( '_', ' ', $key ) ) ) . '</td><td style="padding:7px 0;white-space:pre-wrap">' . esc_html( $value ) . '</td></tr>';
+            // Preserve entered line breaks without wpautop adding paragraphs inside cells.
+            $value_text = str_replace( array( "\r\n", "\r" ), "\n", (string) $value );
+            $value_html = str_replace( "\n", '&#10;', esc_html( str_replace( '&', '&amp;', $value_text ) ) );
+            $html .= '<tr><td class="hmdia-contact-email-field" width="30%" style="width:30%;padding:7px 12px 7px 0;font-weight:600;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . esc_html( isset( $labels[ $key ] ) ? $labels[ $key ] : ucwords( str_replace( '_', ' ', $key ) ) ) . '</td><td class="hmdia-contact-email-field" width="70%" style="width:70%;padding:7px 0;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . $value_html . '</td></tr>';
         }
         return $html . '</table>';
     }
@@ -1139,6 +1147,10 @@ final class HMDIA_Registration_Contact_Form {
         return $text;
     }
 
+    private static function email_body_html( $body ) {
+        return '<div class="hmdia-contact-email-body" style="max-width:100%;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . $body . '</div>';
+    }
+
     private static function send_contact_email( $to, $subject, $body, $vars, $reply_to = '' ) {
         $to = sanitize_email( $to );
         if ( ! is_email( $to ) ) {
@@ -1146,7 +1158,7 @@ final class HMDIA_Registration_Contact_Form {
         }
         $subject = sanitize_text_field( self::replace_template_vars( $subject, $vars ) );
         $body = wp_kses_post( self::replace_template_vars( $body, $vars ) );
-        $rendered = HMDIA_Registration_Mailer::render_preview( $subject, $body, $vars );
+        $rendered = HMDIA_Registration_Mailer::render_preview( $subject, self::email_body_html( $body ), $vars );
         $headers = array( 'Content-Type: text/html; charset=UTF-8' );
         $from_name = sanitize_text_field( (string) HMDIA_Registration_Settings::get( 'email_from_name' ) );
         $from_email = sanitize_email( (string) HMDIA_Registration_Settings::get( 'email_from_email' ) );
@@ -1318,7 +1330,7 @@ final class HMDIA_Registration_Contact_Form {
         $prefix = 'contact_form_admin' === $type ? 'email_admin' : 'email_user';
         return array(
             'subject' => isset( $root[ $prefix . '_subject' ] ) ? sanitize_text_field( $root[ $prefix . '_subject' ] ) : $settings[ $prefix . '_subject' ],
-            'body' => isset( $root[ $prefix . '_body' ] ) ? wp_kses_post( $root[ $prefix . '_body' ] ) : $settings[ $prefix . '_body' ],
+            'body' => self::email_body_html( isset( $root[ $prefix . '_body' ] ) ? wp_kses_post( $root[ $prefix . '_body' ] ) : $settings[ $prefix . '_body' ] ),
         );
     }
 
@@ -1334,7 +1346,10 @@ final class HMDIA_Registration_Contact_Form {
                 'subject' => 'Question about my account',
                 'message' => 'Hello, I would like some help with my account.',
                 'submission_date' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
-                'all_fields' => '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:7px 12px 7px 0;font-weight:600">Name</td><td style="padding:7px 0">Alex Morgan</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Email</td><td style="padding:7px 0">alex@example.com</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Message</td><td style="padding:7px 0">Hello, I would like some help with my account.</td></tr></table>',
+                'all_fields' => self::all_fields_html(
+                    array( 'name' => 'Alex Morgan', 'email' => 'alex@example.com', 'message' => 'Hello, I would like some help with my account.' ),
+                    array( array( 'key' => 'name', 'label' => __( 'Name', 'hmdia-login-registration' ) ), array( 'key' => 'email', 'label' => __( 'Email', 'hmdia-login-registration' ) ), array( 'key' => 'message', 'label' => __( 'Message', 'hmdia-login-registration' ) ) )
+                ),
             )
         );
     }
@@ -1451,7 +1466,7 @@ final class HMDIA_Registration_Contact_Form {
                     <label class="sav-field"><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="140"></label>
                     <label class="sav-toggle-row sav-contact-required-toggle"><span><strong><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></strong></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-sav-contact-field-required><i aria-hidden="true"></i></span></label>
                 </div>
-                <label class="sav-field sav-field-full" data-sav-contact-country-default <?php echo 'tel' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][default_country]" data-sav-contact-field-country><?php foreach ( HMDIA_Registration_Registration_Fields::countries() as $iso => $country ) : ?><option value="<?php echo esc_attr( $iso ); ?>" data-country-flag="<?php echo esc_attr( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?>" data-country-dial="<?php echo esc_attr( $country['dial'] ); ?>" <?php selected( $default_country, $iso ); ?>><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) . ' ' . $country['name'] . ' (' . $country['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
+                <label class="sav-field sav-field-full" data-sav-contact-country-default <?php echo 'tel' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][default_country]" data-sav-contact-field-country data-sav-country-searchable data-sav-search-placeholder="<?php esc_attr_e( 'Search country or calling code', 'hmdia-login-registration' ); ?>" data-sav-search-empty="<?php esc_attr_e( 'No countries found.', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Default country', 'hmdia-login-registration' ); ?>"><?php foreach ( HMDIA_Registration_Registration_Fields::countries() as $iso => $country ) : ?><option value="<?php echo esc_attr( $iso ); ?>" data-country-flag="<?php echo esc_attr( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?>" data-country-dial="<?php echo esc_attr( $country['dial'] ); ?>" <?php selected( $default_country, $iso ); ?>><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) . ' ' . $country['name'] . ' (' . $country['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
                 <label class="sav-field sav-field-full sav-contact-options" data-sav-contact-options <?php echo 'select' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][options]" rows="4" placeholder="<?php esc_attr_e( 'One option per line', 'hmdia-login-registration' ); ?>"><?php echo esc_textarea( $options ); ?></textarea></label>
             </div>
         </article>

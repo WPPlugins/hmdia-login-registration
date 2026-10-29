@@ -4,15 +4,15 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.6
+Stable tag: 2.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Build custom login, registration and account forms with free Email OTP 2FA. Pro adds passkeys, authenticator apps and SMS OTP 2FA.
+Build custom registration, login, account and contact forms with free Email OTP 2FA. Pro adds passkeys, authenticator apps and SMS OTP 2FA.
 
 == Description ==
 
-HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
+HMDIA Registration & Login helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
 The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
@@ -38,37 +38,42 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 = Pro features =
 
 * Passwordless passkey login and passkey two-factor verification.
+* Passwordless login using Email OTP, magic links or SMS OTP.
 * Additional two-factor methods using an authenticator app or SMS OTP.
 * Google Sign-In for login and registration.
 * Temporary Login Access.
-* Advanced session management for Admin & Users.
-* Force User Logout
+* Advanced session management for administrators and users.
+* Force user logout.
 * Role-based redirects.
 * Advanced login and registration fields.
 * Additional account and registration options.
 
-= Optional add-ons =
+= Add-ons included with Pro =
+
+All Pro plans include the following add-ons:
 
 * HMDIA Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
 * HMDIA Post Submission: frontend content-submission forms.
-* HMDIA WooCommerce Verification: checkout verification using Email OTPs, SMS OTPs, or both.
+* HMDIA WooCommerce Verification: customize checkout fields and verify customers using Email OTP, SMS OTP, or both.
 
-These are separate plugins. The free plugin works without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
+Add-ons are installed as separate plugins. The free plugin works independently without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
 
 == External services ==
 
-* Google reCAPTCHA v3: Optional spam checks send visitor IP and browser data to Google; verification also sends the challenge token and secret key. Service · Terms · Privacy
-* Cloudflare Turnstile: Optional spam checks send visitor IP and browser data to Cloudflare; verification also sends the challenge token and secret key. Service · Terms · Privacy
-* Twilio SMS (optional Pro add-on): When enabled, SMS delivery sends phone numbers, security-code messages and credentials to Twilio. Connection tests send credentials; SMS may incur charges. Service · Terms · Privacy
-CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Security add-on is configured.
+* Google reCAPTCHA v3: Optional spam checks send visitor IP and browser data to Google; verification also sends the challenge token and secret key. [Service](https://developers.google.com/recaptcha/docs/v3) · [Terms](https://policies.google.com/terms) · [Privacy](https://policies.google.com/privacy)
+* Cloudflare Turnstile: Optional spam checks send visitor IP and browser data to Cloudflare; verification also sends the challenge token and secret key. [Service](https://www.cloudflare.com/products/turnstile/) · [Terms](https://www.cloudflare.com/terms/) · [Privacy](https://www.cloudflare.com/turnstile-privacy-policy/)
+* Twilio SMS (optional Pro add-on): When enabled, SMS delivery sends phone numbers, security-code messages and credentials to Twilio. Connection tests send credentials; SMS may incur charges. [Service](https://www.twilio.com/en-us/messaging/channels/sms) · [Terms](https://www.twilio.com/en-us/legal/tos) · [Privacy](https://www.twilio.com/en-us/legal/privacy)
+* Google Sign-In (optional Pro add-on): When enabled, sign-in and registration interfaces load Google Identity Services. Google processes the visitor's sign-in interaction, and the site receives a signed identity token containing Google identity and profile fields. Pro verifies the token locally using public certificates retrieved from Google. [Service](https://developers.google.com/identity/gsi/web) · [Terms](https://policies.google.com/terms) · [Privacy](https://policies.google.com/privacy)
 
+CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Security add-on is configured.
 
 == Installation ==
 
 1. Install and activate HMDIA Login & Registration in WordPress.
 2. Use the optional Setup Wizard or configure pages and forms in the plugin settings.
 3. If purchased, install and activate the separate Pro add-on after Core.
-[Documentation](https://hmdia.com/docs/getting-started/).
+
+For setup guidance, see our [Documentation](https://hmdia.com/docs/getting-started/) and [Video Tutorials](https://hmdia.com/wp-login-registration/video-tutorials/).
 
 == Frequently Asked Questions ==
 
@@ -104,8 +109,18 @@ Yes. The separate HMDIA WooCommerce Verification add-on supports Email OTPs, SMS
 
 Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately enabling page cleanup can move verified plugin-created pages to Trash; deactivation does not delete them.
 
+= Where can I find more answers? =
+
+Visit our [complete FAQ](https://hmdia.com/wp-login-registration/faq/) for more information about features, setup and troubleshooting.
+
 
 == Changelog ==
+
+= 2.1.7 =
+* Fix form widths inside centered Elementor containers.
+* Improve contact email formatting and text wrapping on mobile.
+* Fix phone field borders and remove the default placeholder.
+* Add searchable country selectors and fix dropdown clipping and focus styling.
 
 = 2.1.6 =
 * General improvements and bug fixes.

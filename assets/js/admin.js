@@ -3821,67 +3821,6 @@
       }, true);
     }
 
-    document.querySelectorAll('[data-sav-country-select]').forEach(function (countryField) {
-      var nativeSelect = countryField.querySelector('[data-sav-country-native]');
-      var trigger = countryField.querySelector('[data-sav-country-trigger]');
-      var selectedLabel = countryField.querySelector('[data-sav-country-selected]');
-      var popover = countryField.querySelector('[data-sav-country-popover]');
-      var search = countryField.querySelector('[data-sav-country-search]');
-      var options = Array.prototype.slice.call(countryField.querySelectorAll('[data-sav-country-option]'));
-      var empty = countryField.querySelector('[data-sav-country-empty]');
-      if (!nativeSelect || !trigger || !popover) return;
-
-      function closeCountrySelect() {
-        popover.hidden = true;
-        trigger.setAttribute('aria-expanded', 'false');
-      }
-      function filterCountries() {
-        var query = search ? String(search.value || '').toLowerCase().trim() : '';
-        var visible = 0;
-        options.forEach(function (option) {
-          var match = !query || String(option.getAttribute('data-search') || '').indexOf(query) !== -1;
-          option.hidden = !match;
-          if (match) visible++;
-        });
-        if (empty) empty.hidden = visible > 0;
-      }
-      trigger.addEventListener('click', function () {
-        var opening = popover.hidden;
-        popover.hidden = !opening;
-        trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
-        if (opening && search) {
-          search.value = '';
-          filterCountries();
-          window.setTimeout(function () { search.focus(); }, 0);
-        }
-      });
-      if (search) search.addEventListener('input', filterCountries);
-      options.forEach(function (option) {
-        option.addEventListener('click', function () {
-          var value = option.getAttribute('data-value') || '';
-          nativeSelect.value = value;
-          if (selectedLabel) selectedLabel.textContent = option.textContent || '';
-          options.forEach(function (candidate) {
-            var active = candidate === option;
-            candidate.classList.toggle('is-selected', active);
-            candidate.setAttribute('aria-selected', active ? 'true' : 'false');
-          });
-          nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
-          closeCountrySelect();
-          trigger.focus();
-        });
-      });
-      document.addEventListener('pointerdown', function (event) {
-        if (!countryField.contains(event.target)) closeCountrySelect();
-      });
-      countryField.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-          closeCountrySelect();
-          trigger.focus();
-        }
-      });
-    });
-
     var popupPreview = document.querySelector('[data-sav-popup-preview]');
     if (popupPreview) {
       var popupPreviewFrame = popupPreview.querySelector('[data-sav-popup-preview-frame]');
@@ -6167,12 +6106,15 @@
       root.className = 'sav-admin-select';
       var isFieldTypeSelect = select.hasAttribute('data-sav-field-type-select');
       var selectName = String(select.getAttribute('name') || '');
+      var isCountrySelect = select.hasAttribute('data-sav-country-searchable') || select.hasAttribute('data-sav-contact-field-country');
       var isPageSelect = select.hasAttribute('data-sav-page-searchable')
         || select.hasAttribute('data-sav-auth-page-select')
         || select.hasAttribute('data-sav-wordpress-login-destination')
         || /_page_ids?(?:\]|\[|$)/i.test(selectName);
+      var isSearchableSelect = isPageSelect || isCountrySelect;
       if (isFieldTypeSelect) root.classList.add('sav-field-type-select');
       if (isPageSelect) root.classList.add('sav-page-search-select');
+      if (isCountrySelect) root.classList.add('sav-country-search-select');
       root.setAttribute('data-sav-admin-select', '');
       select.parentNode.insertBefore(root, select);
       root.appendChild(select);
@@ -6189,10 +6131,11 @@
       var menuId = 'sav-admin-select-menu-' + (++savAdminSelectIndex);
       menu.className = 'sav-admin-select-menu';
       if (isFieldTypeSelect) menu.classList.add('sav-field-type-menu');
-      if (isPageSelect) menu.classList.add('sav-page-search-menu');
+      if (isSearchableSelect) menu.classList.add('sav-page-search-menu');
+      if (isCountrySelect) menu.classList.add('sav-country-search-menu');
       menu.id = menuId;
       menu.setAttribute('data-sav-admin-select-menu', '');
-      menu.setAttribute('role', 'listbox');
+      if (!isCountrySelect) menu.setAttribute('role', 'listbox');
       trigger.setAttribute('aria-controls', menuId);
       menu.hidden = true;
       root.appendChild(trigger);
@@ -6207,14 +6150,14 @@
       }
 
       function sync() {
-        var activeSearch = isPageSelect && !menu.hidden ? menu.querySelector('[data-sav-admin-page-search]') : null;
+        var activeSearch = isSearchableSelect && !menu.hidden ? menu.querySelector('[data-sav-admin-page-search]') : null;
         var searchValue = activeSearch ? activeSearch.value : '';
         menu.innerHTML = '';
 
         var optionsHost = menu;
         var searchInput = null;
         var emptyMessage = null;
-        if (isPageSelect) {
+        if (isSearchableSelect) {
           var searchWrap = document.createElement('div');
           searchWrap.className = 'sav-admin-select-search-wrap';
           var searchControl = document.createElement('label');
@@ -6225,8 +6168,10 @@
           searchInput.setAttribute('data-sav-admin-page-search', '');
           searchInput.setAttribute('autocomplete', 'off');
           searchInput.setAttribute('spellcheck', 'false');
-          searchInput.setAttribute('placeholder', 'Search pages');
-          searchInput.setAttribute('aria-label', accessibleLabel ? 'Search ' + accessibleLabel : 'Search pages');
+          var searchPlaceholder = isCountrySelect ? select.getAttribute('data-sav-search-placeholder') : 'Search pages';
+          searchPlaceholder = searchPlaceholder || 'Search';
+          searchInput.setAttribute('placeholder', searchPlaceholder);
+          searchInput.setAttribute('aria-label', isCountrySelect ? searchPlaceholder : (accessibleLabel ? 'Search ' + accessibleLabel : 'Search pages'));
           searchInput.value = searchValue;
           searchControl.appendChild(searchInput);
           searchWrap.appendChild(searchControl);
@@ -6235,12 +6180,16 @@
           optionsHost = document.createElement('div');
           optionsHost.className = 'sav-admin-select-options';
           optionsHost.setAttribute('data-sav-admin-select-options', '');
+          if (isCountrySelect) {
+            optionsHost.setAttribute('role', 'listbox');
+            optionsHost.setAttribute('aria-label', accessibleLabel);
+          }
           menu.appendChild(optionsHost);
 
           emptyMessage = document.createElement('div');
           emptyMessage.className = 'sav-admin-select-empty';
           emptyMessage.setAttribute('data-sav-admin-select-empty', '');
-          emptyMessage.textContent = 'No pages found.';
+          emptyMessage.textContent = isCountrySelect ? (select.getAttribute('data-sav-search-empty') || '') : 'No pages found.';
           emptyMessage.hidden = true;
           menu.appendChild(emptyMessage);
         }
@@ -6252,8 +6201,9 @@
           choice.type = 'button';
           choice.className = 'sav-admin-select-option';
           choice.setAttribute('role', 'option');
+          if (isCountrySelect) choice.tabIndex = -1;
           choice.setAttribute('data-value', option.value);
-          if (isPageSelect) {
+          if (isSearchableSelect) {
             choice.setAttribute('data-sav-admin-page-option', '');
             choice.setAttribute('data-search', String((option.textContent || option.value) + ' ' + option.value).toLowerCase());
           }
@@ -6292,7 +6242,7 @@
         });
 
         function filterPageChoices() {
-          if (!isPageSelect || !searchInput) return;
+          if (!isSearchableSelect || !searchInput) return;
           var query = String(searchInput.value || '').toLowerCase().trim();
           var visible = 0;
           Array.prototype.forEach.call(optionsHost.querySelectorAll('[data-sav-admin-page-option]'), function (choice) {
@@ -6310,6 +6260,7 @@
               var firstVisible = optionsHost.querySelector('.sav-admin-select-option:not([hidden]):not(:disabled)');
               if (firstVisible) {
                 event.preventDefault();
+                event.stopPropagation();
                 firstVisible.focus();
               }
             }
@@ -6349,7 +6300,7 @@
         var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
         var viewportPadding = 8;
         var menuGap = 5;
-        var maximumHeight = isFieldTypeSelect ? 232 : (isPageSelect ? 360 : 286);
+        var maximumHeight = isFieldTypeSelect ? 232 : (isSearchableSelect ? 360 : 286);
         var availableWidth = Math.max(1, viewportWidth - (viewportPadding * 2));
         // v1.9.372 — the Registration custom-field Type chooser is intentionally
         // fixed at 350px on every viewport; other enhanced selects remain fluid.
@@ -6388,8 +6339,9 @@
         positionMenu();
         trigger.setAttribute('aria-expanded', 'true');
         savOpenAdminSelect = root;
-        if (focusSelected) {
-          var pageSearch = isPageSelect ? menu.querySelector('[data-sav-admin-page-search]') : null;
+        menu.style.direction = window.getComputedStyle(trigger).direction;
+        if (focusSelected || isCountrySelect) {
+          var pageSearch = isSearchableSelect ? menu.querySelector('[data-sav-admin-page-search]') : null;
           var selectedChoice = menu.querySelector('.is-selected:not(:disabled)') || menu.querySelector('.sav-admin-select-option:not(:disabled)');
           if (pageSearch) pageSearch.focus();
           else if (selectedChoice) selectedChoice.focus();
@@ -6410,17 +6362,22 @@
         }
       });
       menu.addEventListener('keydown', function (event) {
+        if (isCountrySelect && event.key === 'Tab') {
+          savCloseAdminSelect(root, true);
+          return;
+        }
         var choices = Array.prototype.slice.call(menu.querySelectorAll('.sav-admin-select-option:not(:disabled)')).filter(function (choice) { return !choice.hidden; });
         var index = choices.indexOf(document.activeElement);
         if (event.key === 'Escape') {
           event.preventDefault();
           savCloseAdminSelect(root, true);
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (event.target.tagName === 'INPUT' && event.key === 'ArrowUp') return;
           event.preventDefault();
           if (!choices.length) return;
           index = event.key === 'ArrowDown' ? Math.min(choices.length - 1, index + 1) : Math.max(0, index < 0 ? 0 : index - 1);
           choices[index].focus();
-        } else if (event.key === 'Home' || event.key === 'End') {
+        } else if ((event.key === 'Home' || event.key === 'End') && event.target.tagName !== 'INPUT') {
           event.preventDefault();
           if (choices.length) choices[event.key === 'Home' ? 0 : choices.length - 1].focus();
         }
@@ -8555,6 +8512,7 @@
       var savAdminWrap = document.querySelector('.sav-admin-wrap');
       if (savAdminWrap) {
         new MutationObserver(function (mutations) {
+          if (savOpenAdminSelect && !document.documentElement.contains(savOpenAdminSelect)) savCloseAdminSelect(savOpenAdminSelect, false);
           mutations.forEach(function (mutation) {
             Array.prototype.forEach.call(mutation.addedNodes || [], function (node) {
               if (node && node.nodeType === 1) {

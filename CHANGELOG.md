@@ -1,3 +1,7 @@
+# 2.1.7 - 2026-10-29
+
+- General improvements and bug fixes.
+
 # 2.1.6 - 2026-10-28
 
 - Include Email OTP two-factor authentication in free Core with enrollment, role requirements, grace periods and recovery codes.

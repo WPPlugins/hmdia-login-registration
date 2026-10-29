@@ -20,6 +20,7 @@ class HMDIA_Registration_Frontend {
         add_action( 'template_redirect', array( $this, 'handle_registration_verification_link' ), 1 );
         add_action( 'template_redirect', array( $this, 'exchange_password_reset_link' ), 0 );
         add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_assets' ), 20 );
+        add_action( 'elementor/frontend/widget/before_render', array( $this, 'prepare_elementor_form_widget' ) );
 
         // Optional Spam Protection for WordPress' native wp-login.php forms.
         // These hooks remain available whenever custom authentication page redirection is off or
@@ -67,6 +68,38 @@ class HMDIA_Registration_Frontend {
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_auth', array( $this, 'shortcode_auth' ) );
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_reset_password', array( $this, 'shortcode_reset' ) );
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_logout', array( $this, 'shortcode_logout' ) );
+    }
+
+    /** Keep form shortcode widgets from shrinking inside centered flex containers. */
+    public function prepare_elementor_form_widget( $widget ) {
+        if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_name' ) ) || ! is_callable( array( $widget, 'get_settings' ) ) || ! is_callable( array( $widget, 'add_render_attribute' ) ) || 'shortcode' !== $widget->get_name() ) {
+            return;
+        }
+
+        $content = $widget->get_settings( 'shortcode' );
+        if ( ! is_string( $content ) || false === strpos( $content, '[' ) ) {
+            return;
+        }
+
+        $tags = array(
+            'hmdia_contact_form', 'hmdia_registration_login', 'hmdia_registration_register',
+            'hmdia_registration_auth', 'hmdia_registration_reset_password',
+            'hmdia_registration_account', 'hmdia_registration_account_profile',
+            'hmdia_registration_account_password', 'hmdia_registration_account_security',
+            'hmdia_registration_account_sessions', 'sav_login', 'sav_register', 'sav_auth',
+            'sav_reset_password', 'sav_account', 'sav_account_profile', 'sav_account_password',
+            'sav_account_security', 'sav_account_sessions',
+        );
+        if ( ! preg_match_all( '/' . get_shortcode_regex( $tags ) . '/s', $content, $matches, PREG_SET_ORDER ) ) {
+            return;
+        }
+        foreach ( $matches as $match ) {
+            if ( '[' === $match[1] && ']' === $match[6] ) {
+                continue;
+            }
+            $widget->add_render_attribute( '_wrapper', 'class', 'hmdia-registration-form-widget' );
+            return;
+        }
     }
 
     private function shortcode_auth_context( $atts, $shortcode ) {

@@ -11574,6 +11574,7 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 .sav-admin-select-search .dashicons{flex:0 0 auto;width:17px;height:17px;font-size:17px;line-height:17px;color:#94a3b8}
 .sav-admin-select-search input[type=search]{appearance:none!important;width:100%!important;min-width:0!important;height:34px!important;min-height:34px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#263244!important;box-shadow:none!important;outline:0!important;font:inherit!important;font-size:13px!important;font-weight:500!important;line-height:34px!important;box-sizing:border-box!important}
 .sav-admin-select-search input[type=search]::placeholder{color:#94a3b8!important;opacity:1}
+.sav-country-search-menu .sav-admin-select-option{text-align:start!important}
 .sav-admin-select-options{display:block}
 .sav-admin-select-option[hidden]{display:none!important}
 .sav-admin-select-empty{padding:18px 10px;color:#64748b;text-align:center;font-size:13px;font-weight:500}

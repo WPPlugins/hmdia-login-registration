@@ -1,4 +1,4 @@
-.ui-contact{--ui-text:var(--ui-contact-text,#1f2937);--ui-muted:var(--ui-contact-muted,#64748b);--ui-primary:var(--ui-contact-button-bg,#4f46e5);--ui-button-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-hover-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-text:var(--ui-contact-button-text,#fff);--ui-button-hover-text:var(--ui-contact-button-text,#fff);--ui-button-size:var(--ui-contact-button-size,15px);--ui-button-weight:var(--ui-contact-button-weight,700);width:100%;max-width:var(--ui-contact-width,620px);margin:0 auto;color:var(--ui-contact-text,#1f2937);box-sizing:border-box;container-type:inline-size}
+.ui-contact{--ui-text:var(--ui-contact-text,#1f2937);--ui-muted:var(--ui-contact-muted,#64748b);--ui-primary:var(--ui-contact-button-bg,#4f46e5);--ui-button-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-hover-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-text:var(--ui-contact-button-text,#fff);--ui-button-hover-text:var(--ui-contact-button-text,#fff);--ui-button-size:var(--ui-contact-button-size,15px);--ui-button-weight:var(--ui-contact-button-weight,700);width:100%;max-width:var(--ui-contact-width,620px);margin:0 auto;color:var(--ui-contact-text,#1f2937);box-sizing:border-box;container-type:inline-size;contain-intrinsic-inline-size:100vw}
 .ui-contact .ui-contact-card{width:100%;max-width:none;padding:var(--ui-contact-padding-top,36px) var(--ui-contact-padding-right,36px) var(--ui-contact-padding-bottom,36px) var(--ui-contact-padding-left,36px);background:var(--ui-contact-bg,#fff);color:var(--ui-contact-text,#1f2937);border-width:var(--ui-contact-border-width,1px)!important;border-style:solid!important;border-color:var(--ui-contact-border,#dbe4ff)!important;border-radius:var(--ui-contact-radius,14px);box-sizing:border-box;box-shadow:var(--ui-shadow,0 18px 50px rgba(15,23,42,.10))!important}
 .ui-contact .ui-head{margin:0 0 24px;text-align:center}.ui-contact .ui-head h2{margin:0 0 7px;color:var(--ui-contact-text,#1f2937);font-size:25px;font-weight:700;line-height:1.25}.ui-contact .ui-head p{margin:0;font-size:13px;line-height:1.55}
 .ui-contact .ui-head h2{color:var(--ui-contact-text,#1f2937)!important}.ui-contact .ui-head p{color:var(--ui-contact-muted,#64748b)!important}
@@ -220,8 +220,8 @@
 .ui-contact .ui-phone-country b{font-size:21px!important;line-height:1!important;font-weight:400!important}
 .ui-contact .ui-phone-country>span{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .ui-contact .ui-phone-country i{width:7px;height:7px;flex:0 0 7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-inline-start:auto;opacity:.65}
-.ui-contact .ui-phone-control>[data-ui-phone-local]{flex:1 1 0;width:0;min-width:0;direction:ltr;text-align:start;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
-.ui-contact .ui-phone-control>[data-contact-phone-country-native]{flex:0 1 46%;width:46%;min-width:92px;max-width:46%;border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
+.ui-contact .ui-phone-field .ui-phone-control>input[data-ui-phone-local]{flex:1 1 0;width:0;min-width:0;direction:ltr;text-align:start;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-contact .ui-phone-control>[data-contact-phone-country-native]{flex:0 1 46%;width:46%;min-width:92px;max-width:46%;border-width:var(--ui-field-border-top) 0 var(--ui-field-border-bottom) var(--ui-field-border-left)!important;border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
 .ui-contact .ui-phone-control>[data-contact-phone-country-native][hidden],.ui-contact .ui-phone-control>[data-ui-phone-country][hidden]{display:none!important}
 .ui-contact .ui-phone-country:focus-visible,.ui-contact .ui-phone-option:focus-visible{outline:2px solid var(--ui-primary,#4f46e5)!important;outline-offset:-2px}
 .ui-contact .ui-phone-country:disabled{cursor:default}
@@ -238,6 +238,6 @@
 .ui-contact .ui-phone-option-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ui-contact .ui-phone-option-dial{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
 .ui-contact:dir(rtl) .ui-phone-country,.ui-contact:dir(rtl) .ui-phone-control>[data-contact-phone-country-native]{border-width:var(--ui-field-border-top) var(--ui-field-border-right) var(--ui-field-border-bottom) 0!important;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
-.ui-contact:dir(rtl) .ui-phone-control>[data-ui-phone-local]{border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
+.ui-contact:dir(rtl) .ui-phone-field .ui-phone-control>input[data-ui-phone-local]{border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
 @media(max-width:420px){.ui-contact .ui-phone-country{min-width:88px;padding:0 8px!important}.ui-contact .ui-phone-country b{font-size:19px!important}}
 

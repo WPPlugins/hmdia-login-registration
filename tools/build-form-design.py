@@ -134,7 +134,11 @@ def build():
  * Custom account content and CAPTCHA provider internals remain independent.
  * User-origin accessibility styles and inline !important still take priority.
  */\n@layer ''' + LAYERS + ';\n'
-    css += '''@layer hmdia-form-state {
+    css += '''.elementor-widget-shortcode.hmdia-registration-form-widget {
+  align-self: stretch;
+  min-width: 0;
+}
+@layer hmdia-form-state {
   [data-hmdia-form-design][hidden],
   [data-hmdia-form-design] [hidden],
   [data-hmdia-form-design] input[type="hidden"] { display: none !important; }

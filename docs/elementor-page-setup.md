@@ -14,6 +14,10 @@ An assigned Elementor page containing the matching form is reused without rewrit
 
 When a page has the wrong or missing form, select the appropriate page or add the matching Shortcode widget. Page recovery preserves Elementor content and does not publish an unsuitable page.
 
+## Centered containers
+
+HMDIA form Shortcode widgets retain their available width when a parent Flexbox container uses centered alignment. Each form still follows its configured design width and the space available in its container. Explicit custom widget widths remain supported. This applies to Contact, Login, Registration, Password reset, combined authentication and Account forms.
+
 ## Page labels
 
 WordPress Pages labels reflect saved Page Setup assignments. A page assigned to two purposes displays both labels, while the status checks show whether each matching form is present. See `page-assignment-repair.md` for handling crossed assignments.

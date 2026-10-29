@@ -3084,26 +3084,15 @@ SVG;
         $name     = 'reg_phone_default_country';
         $value    = HMDIA_Registration_Registration_Fields::normalize_country( self::get( $name ) );
         $options  = HMDIA_Registration_Registration_Fields::country_options();
-        $selected = isset( $options[ $value ] ) ? $options[ $value ] : reset( $options );
         ?>
-        <div class="sav-field sav-country-search-field" data-sav-country-select>
+        <label class="sav-field sav-country-search-field">
             <span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span>
-            <select class="sav-country-native-select" name="sav[reg_phone_default_country]" data-sav-country-native tabindex="-1" aria-hidden="true">
+            <select name="sav[reg_phone_default_country]" data-sav-country-searchable data-sav-search-placeholder="<?php esc_attr_e( 'Search country or calling code', 'hmdia-login-registration' ); ?>" data-sav-search-empty="<?php esc_attr_e( 'No countries found.', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Default country', 'hmdia-login-registration' ); ?>">
                 <?php foreach ( $options as $country_code => $country_label ) : ?>
                     <option value="<?php echo esc_attr( $country_code ); ?>" <?php selected( $value, $country_code ); ?>><?php echo esc_html( $country_label ); ?></option>
                 <?php endforeach; ?>
             </select>
-            <button type="button" class="sav-country-select-trigger" data-sav-country-trigger aria-haspopup="listbox" aria-expanded="false"><span data-sav-country-selected><?php echo esc_html( $selected ); ?></span><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></button>
-            <div class="sav-country-select-popover" data-sav-country-popover hidden>
-                <label class="sav-country-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" placeholder="<?php esc_attr_e( 'Search country or calling code', 'hmdia-login-registration' ); ?>" data-sav-country-search autocomplete="off"></label>
-                <div class="sav-country-options" data-sav-country-options role="listbox" aria-label="<?php esc_attr_e( 'Countries', 'hmdia-login-registration' ); ?>">
-                    <?php foreach ( $options as $country_code => $country_label ) : ?>
-                        <button type="button" role="option" data-sav-country-option data-value="<?php echo esc_attr( $country_code ); ?>" data-search="<?php echo esc_attr( strtolower( $country_code . ' ' . $country_label ) ); ?>" aria-selected="<?php echo $value === $country_code ? 'true' : 'false'; ?>" class="<?php echo $value === $country_code ? 'is-selected' : ''; ?>"><?php echo esc_html( $country_label ); ?></button>
-                    <?php endforeach; ?>
-                </div>
-                <div class="sav-country-empty" data-sav-country-empty hidden><?php esc_html_e( 'No countries found.', 'hmdia-login-registration' ); ?></div>
-            </div>
-        </div>
+        </label>
         <?php
     }
 

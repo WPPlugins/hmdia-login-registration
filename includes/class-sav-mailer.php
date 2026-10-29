@@ -423,6 +423,17 @@ class HMDIA_Registration_Mailer {
                 // Keep the administrator's allowed inline formatting after the defaults.
                 $processor->set_attribute( 'style', safecss_filter_attr( $style . ( is_string( $existing ) ? $existing : '' ) ) );
             }
+            // Restore only fixed contact-layout rules omitted by WordPress' CSS allowlist.
+            $contact_style = '';
+            if ( ( 'DIV' === $tag && in_array( 'hmdia-contact-email-body', $classes, true ) ) || ( 'TD' === $tag && in_array( 'hmdia-contact-email-field', $classes, true ) ) ) {
+                $contact_style = 'overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;';
+            } elseif ( 'TABLE' === $tag && in_array( 'hmdia-contact-email-fields', $classes, true ) ) {
+                $contact_style = 'table-layout:fixed;';
+            }
+            if ( '' !== $contact_style ) {
+                $existing = $processor->get_attribute( 'style' );
+                $processor->set_attribute( 'style', ( is_string( $existing ) ? rtrim( $existing, ';' ) . ';' : '' ) . $contact_style );
+            }
         }
         return $processor->get_updated_html();
     }

@@ -6,7 +6,9 @@
 .ui-phone-country b{font-size:21px;line-height:1;font-weight:400}
 .ui-phone-country>span{white-space:nowrap}
 .ui-phone-country i{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-left:auto;opacity:.65}
-.ui-phone-field .ui-phone-control>input[data-ui-phone-local]{min-width:0;border-left-width:var(--ui-field-border-left)!important;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-wrap:not(.ui-contact) .ui-field-front.ui-phone-field .ui-phone-control>input[data-ui-phone-local]{min-width:0;border-left-width:var(--ui-field-border-left)!important;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-wrap:not(.ui-contact):dir(rtl) .ui-phone-country{border-width:var(--ui-field-border-top) var(--ui-field-border-right) var(--ui-field-border-bottom) 0!important;border-radius:0 var(--ui-field-radius-tr) var(--ui-field-radius-br) 0!important}
+.ui-wrap:not(.ui-contact):dir(rtl) .ui-field-front.ui-phone-field .ui-phone-control>input[data-ui-phone-local]{border-radius:var(--ui-field-radius-tl) 0 0 var(--ui-field-radius-bl)!important}
 .ui-phone-menu{position:absolute;z-index:80;top:calc(100% + 7px);left:0;width:min(390px,100%);max-height:320px;overflow:hidden;border:1px solid var(--ui-border,#dbe4ff);border-radius:12px;background:#fff;color:#111827;box-shadow:0 18px 45px rgba(15,23,42,.16)}
 .ui-phone-menu[hidden]{display:none!important}
 .ui-phone-search-wrap{display:flex;align-items:center;gap:8px;padding:9px;border-bottom:1px solid #dbe4ff;background:#fff}
