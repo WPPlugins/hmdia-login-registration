@@ -322,22 +322,22 @@ class HMDIA_Registration_Registration_Fields {
 
     public static function type_labels() {
         return array(
-            'text'        => __( 'Input field', 'hmdia-login-registration' ),
-            'email'       => __( 'Email field', 'hmdia-login-registration' ),
-            'phone'       => __( 'Phone field', 'hmdia-login-registration' ),
-            'number'      => __( 'Number field', 'hmdia-login-registration' ),
+            'text'        => __( 'Input', 'hmdia-login-registration' ),
+            'email'       => __( 'Email', 'hmdia-login-registration' ),
+            'phone'       => __( 'Phone', 'hmdia-login-registration' ),
+            'number'      => __( 'Number', 'hmdia-login-registration' ),
             'url'         => __( 'Website / URL', 'hmdia-login-registration' ),
-            'date'        => __( 'Date field', 'hmdia-login-registration' ),
+            'date'        => __( 'Date', 'hmdia-login-registration' ),
             'datetime'    => __( 'Date & time', 'hmdia-login-registration' ),
-            'textarea'    => __( 'Textarea field', 'hmdia-login-registration' ),
-            'select'      => __( 'Select field', 'hmdia-login-registration' ),
+            'textarea'    => __( 'Textarea', 'hmdia-login-registration' ),
+            'select'      => __( 'Select', 'hmdia-login-registration' ),
             'multiselect' => __( 'Multi-select', 'hmdia-login-registration' ),
-            'checkbox'    => __( 'Checkbox field', 'hmdia-login-registration' ),
-            'radio'       => __( 'Radio field', 'hmdia-login-registration' ),
-            'country'     => __( 'Country field', 'hmdia-login-registration' ),
+            'checkbox'    => __( 'Checkbox', 'hmdia-login-registration' ),
+            'radio'       => __( 'Radio', 'hmdia-login-registration' ),
+            'country'     => __( 'Country', 'hmdia-login-registration' ),
             'address'     => __( 'Address', 'hmdia-login-registration' ),
             'file'        => __( 'File upload', 'hmdia-login-registration' ),
-            'hidden'      => __( 'Hidden field', 'hmdia-login-registration' ),
+            'hidden'      => __( 'Hidden', 'hmdia-login-registration' ),
         );
     }
 
@@ -416,14 +416,17 @@ class HMDIA_Registration_Registration_Fields {
 /', $options_raw );
             }
             $options = array();
-            if ( in_array( $type, array( 'select', 'multiselect', 'radio' ), true ) ) {
+            if ( in_array( $type, array( 'select', 'multiselect', 'checkbox', 'radio' ), true ) ) {
                 foreach ( array_slice( (array) $options_raw, 0, 30 ) as $option ) {
+                    if ( ! is_scalar( $option ) ) {
+                        continue;
+                    }
                     $option = self::limit_text( sanitize_text_field( $option ), 80 );
                     if ( '' !== $option && ! in_array( $option, $options, true ) ) {
                         $options[] = $option;
                     }
                 }
-                if ( empty( $options ) ) {
+                if ( empty( $options ) && 'checkbox' !== $type ) {
                     $options = array( __( 'Option 1', 'hmdia-login-registration' ), __( 'Option 2', 'hmdia-login-registration' ) );
                 }
             }
@@ -453,6 +456,7 @@ class HMDIA_Registration_Registration_Fields {
                 'placeholder'   => $placeholder,
                 'required'      => ( 'hidden' !== $type && ! empty( $field['required'] ) ) ? 1 : 0,
                 'options'       => $options,
+                'options_layout' => isset( $field['options_layout'] ) && is_string( $field['options_layout'] ) && 'horizontal' === $field['options_layout'] ? 'horizontal' : 'vertical',
                 'min'           => $min,
                 'max'           => $max,
                 'step'            => $step,
@@ -650,8 +654,9 @@ class HMDIA_Registration_Registration_Fields {
 
         foreach ( $definitions as $field ) {
             $name = self::field_name( $field['key'] );
+            $checkbox_group = 'checkbox' === $field['type'] && ! empty( $field['options'] );
             // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Called from the nonce-verified registration handler; this validation-only routine rejects invalid field values before any account is created. Raw custom value is unslashed once, scalar-checked and passed through the following type-specific sanitizer/allowlist.
-            $raw = isset( $_POST[ $name ] ) ? wp_unslash( $_POST[ $name ] ) : '';
+            $raw = isset( $_POST[ $name ] ) ? wp_unslash( $_POST[ $name ] ) : ( $checkbox_group ? array() : '' );
             $value = '';
 
             if ( ! in_array( $field['type'], array( 'text', 'email', 'phone', 'number', 'url', 'date', 'textarea', 'select', 'checkbox', 'radio' ), true ) ) {
@@ -660,7 +665,7 @@ class HMDIA_Registration_Registration_Fields {
                 $values[ $field['key'] ] = $value;
                 continue;
             }
-            if ( ! is_scalar( $raw ) ) {
+            if ( ! is_scalar( $raw ) && ! $checkbox_group ) {
                 return new WP_Error( 'sav_custom_format', __( 'A registration field has an invalid format. Please check the form and try again.', 'hmdia-login-registration' ) );
             }
             switch ( $field['type'] ) {
@@ -723,7 +728,22 @@ class HMDIA_Registration_Registration_Fields {
                     break;
 
                 case 'checkbox':
-                    $value = ! empty( $raw ) ? '1' : '';
+                    if ( $checkbox_group ) {
+                        if ( ! is_array( $raw ) || count( $raw ) > 30 ) {
+                            return new WP_Error( 'sav_custom_format', __( 'A registration field has an invalid format. Please check the form and try again.', 'hmdia-login-registration' ) );
+                        }
+                        $value = array();
+                        foreach ( $raw as $item ) {
+                            if ( ! is_string( $item ) || ! in_array( $item, $field['options'], true ) ) {
+                                return new WP_Error( 'sav_custom_choice', sprintf( /* translators: %s: Field label. */ __( 'Please choose valid options for %s.', 'hmdia-login-registration' ), $field['label'] ) );
+                            }
+                            if ( ! in_array( $item, $value, true ) ) {
+                                $value[] = $item;
+                            }
+                        }
+                    } else {
+                        $value = ! empty( $raw ) ? '1' : '';
+                    }
                     break;
 
                 case 'select':
@@ -909,7 +929,7 @@ class HMDIA_Registration_Registration_Fields {
         } elseif ( 'country' === $type ) {
             $text = self::country_name( $value );
             $html = esc_html( $text );
-        } elseif ( 'checkbox' === $type ) {
+        } elseif ( 'checkbox' === $type && ! is_array( $value ) ) {
             $text = ! empty( $value ) ? __( 'Yes', 'hmdia-login-registration' ) : __( 'No', 'hmdia-login-registration' );
             $html = esc_html( $text );
         } elseif ( 'multiselect' === $type || is_array( $value ) && ! isset( $value['attachment_id'] ) ) {
@@ -1049,7 +1069,7 @@ class HMDIA_Registration_Registration_Fields {
             <input type="hidden" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][key]" value="<?php echo esc_attr( $field['key'] ); ?>" data-ui-cf-key>
             <div class="ui-custom-field-row-top">
                 <span class="ui-registration-drag-handle" draggable="true" data-ui-field-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Drag to reorder field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
-                <span class="ui-custom-field-type-badge" data-ui-cf-type-badge><?php echo esc_html( isset( $types[ $field['type'] ] ) ? $types[ $field['type'] ] : __( 'Input field', 'hmdia-login-registration' ) ); ?></span>
+                <span class="ui-custom-field-type-badge" data-ui-cf-type-badge><?php echo esc_html( isset( $types[ $field['type'] ] ) ? $types[ $field['type'] ] : __( 'Input', 'hmdia-login-registration' ) ); ?></span>
                 <strong data-ui-cf-summary><?php echo esc_html( $field['label'] ?: __( 'New field', 'hmdia-login-registration' ) ); ?></strong>
                 <span class="ui-custom-field-required-badge" data-ui-cf-required-badge <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
                 <div class="ui-custom-field-actions">
@@ -1064,7 +1084,8 @@ class HMDIA_Registration_Registration_Fields {
                     <label class="ui-field ui-cf-placeholder"><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="120" placeholder="<?php esc_attr_e( 'Optional', 'hmdia-login-registration' ); ?>" data-ui-cf-placeholder></label>
                     <label class="ui-field ui-custom-required-field"><span><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span><span class="ui-custom-required-control"><span class="sav-switch"><input type="checkbox" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-ui-cf-required><i></i></span></span></label>
                 </div>
-                <label class="ui-field ui-custom-field-options" data-ui-cf-options-wrap <?php echo in_array( $field['type'], array( 'select', 'multiselect', 'radio' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][options]" rows="3" placeholder="<?php esc_attr_e( "One option per line\nExample 1\nExample 2", 'hmdia-login-registration' ); ?>" data-ui-cf-options><?php echo esc_textarea( $options_text ); ?></textarea></label>
+                <label class="ui-field ui-custom-field-options" data-ui-cf-options-wrap <?php echo in_array( $field['type'], array( 'select', 'multiselect', 'checkbox', 'radio' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options', 'hmdia-login-registration' ); ?></span><textarea name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][options]" rows="3" placeholder="<?php esc_attr_e( "One option per line\nExample 1\nExample 2", 'hmdia-login-registration' ); ?>" data-ui-cf-options><?php echo esc_textarea( $options_text ); ?></textarea></label>
+                <label class="ui-field ui-custom-options-layout" data-ui-cf-options-layout-wrap <?php echo in_array( $field['type'], array( 'checkbox', 'radio' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Options layout', 'hmdia-login-registration' ); ?></span><select name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][options_layout]" data-ui-cf-options-layout><option value="vertical" <?php selected( isset( $field['options_layout'] ) ? $field['options_layout'] : 'vertical', 'vertical' ); ?>><?php esc_html_e( 'Vertical', 'hmdia-login-registration' ); ?></option><option value="horizontal" <?php selected( isset( $field['options_layout'] ) ? $field['options_layout'] : 'vertical', 'horizontal' ); ?>><?php esc_html_e( 'Horizontal', 'hmdia-login-registration' ); ?></option></select></label>
                 <div class="ui-custom-number-settings" data-ui-cf-number-settings <?php echo 'number' === $field['type'] ? '' : 'hidden'; ?>>
                     <label class="ui-field"><span><?php esc_html_e( 'Minimum', 'hmdia-login-registration' ); ?></span><input type="number" step="any" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][min]" value="<?php echo esc_attr( $min ); ?>" data-ui-cf-min></label>
                     <label class="ui-field"><span><?php esc_html_e( 'Maximum', 'hmdia-login-registration' ); ?></span><input type="number" step="any" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][max]" value="<?php echo esc_attr( $max ); ?>" data-ui-cf-max></label>
@@ -1087,6 +1108,10 @@ class HMDIA_Registration_Registration_Fields {
 
     private static function render_admin_preview_field( $field ) {
         if ( 'hidden' === $field['type'] ) {
+            return;
+        }
+        if ( in_array( $field['type'], array( 'select', 'multiselect', 'checkbox', 'radio' ), true ) ) {
+            self::render_choice_field( $field, true, true );
             return;
         }
         $label = $field['label'];
@@ -1173,6 +1198,62 @@ class HMDIA_Registration_Registration_Fields {
         }
     }
 
+    /** Render choice controls without changing their existing submitted values. */
+    public static function render_choice_field( $field, $show_labels = true, $preview = false ) {
+        $type = $field['type'];
+        $name = $preview ? '' : self::field_name( $field['key'] );
+        $required = ! empty( $field['required'] );
+        $layout = isset( $field['options_layout'] ) && 'horizontal' === $field['options_layout'] ? 'horizontal' : 'vertical';
+        $label_id = wp_unique_id( 'hmdia-registration-choice-label-' );
+        $show_placeholders = ! class_exists( 'HMDIA_Registration_Settings' ) || (bool) HMDIA_Registration_Settings::get( 'reg_show_placeholders' );
+        if ( 'checkbox' === $type ) {
+            if ( ! empty( $field['options'] ) ) {
+                ?>
+                <fieldset class="ui-field-front ui-choice-scope ui-registration-checkbox-field <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>" data-ui-checkbox-group<?php if ( $required ) : ?> data-ui-checkbox-group-required<?php endif; ?> data-ui-options-layout="<?php echo esc_attr( $layout ); ?>">
+                    <legend id="<?php echo esc_attr( $label_id ); ?>"><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></legend>
+                    <div class="ui-contact-checkbox-options">
+                        <?php foreach ( $field['options'] as $option_index => $option ) : ?><label class="ui-contact-checkbox"><input type="checkbox" name="<?php echo esc_attr( $preview ? '' : $name . '[]' ); ?>" value="<?php echo esc_attr( $option ); ?>"<?php if ( 0 === $option_index ) : ?> data-ui-checkbox-group-validator<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php endif; ?><?php disabled( $preview ); ?>><i aria-hidden="true"></i><b><?php echo esc_html( $option ); ?></b></label><?php endforeach; ?>
+                    </div>
+                </fieldset>
+                <?php
+                return;
+            }
+            ?>
+            <div class="ui-field-front ui-choice-scope ui-registration-checkbox-field <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>" data-ui-options-layout="<?php echo esc_attr( $layout ); ?>">
+                <span id="<?php echo esc_attr( $label_id ); ?>"><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
+                <div class="ui-contact-checkbox-options"><label class="ui-contact-checkbox"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>><i aria-hidden="true"></i><b><?php echo esc_html( $field['label'] ); ?></b></label></div>
+            </div>
+            <?php
+            return;
+        }
+        if ( 'radio' === $type ) {
+            ?>
+            <fieldset class="ui-field-front ui-choice-scope ui-contact-field-radio <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>" data-ui-options-layout="<?php echo esc_attr( $layout ); ?>">
+                <legend id="<?php echo esc_attr( $label_id ); ?>"><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></legend>
+                <div class="ui-contact-radio-options">
+                    <?php foreach ( $field['options'] as $option ) : ?><label class="ui-contact-radio-option"><input type="radio" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $option ); ?>"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>><span><?php echo esc_html( $option ); ?></span></label><?php endforeach; ?>
+                </div>
+            </fieldset>
+            <?php
+            return;
+        }
+        $multiple = 'multiselect' === $type;
+        $placeholder = $show_placeholders ? ( $field['placeholder'] ?: ( $multiple ? __( 'Select options', 'hmdia-login-registration' ) : __( 'Select an option', 'hmdia-login-registration' ) ) ) : '';
+        /* translators: %s: Selected option label. */
+        $remove_label = __( 'Remove %s', 'hmdia-login-registration' );
+        /* translators: %d: Number of selected options. */
+        $selected_label = __( '%d options selected', 'hmdia-login-registration' );
+        ?>
+        <div class="ui-field-front ui-custom-field-front ui-choice-scope <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>" data-ui-choice-select>
+            <span id="<?php echo esc_attr( $label_id ); ?>"><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
+            <select name="<?php echo esc_attr( $name . ( ! $preview && $multiple ? '[]' : '' ) ); ?>"<?php if ( $multiple ) : ?> multiple size="<?php echo esc_attr( (string) max( 2, min( 5, count( $field['options'] ) ) ) ); ?>"<?php endif; ?> aria-labelledby="<?php echo esc_attr( $label_id ); ?>" data-ui-contact-multi-native data-sav-native-select data-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-remove-label="<?php echo esc_attr( $remove_label ); ?>" data-selected-label="<?php echo esc_attr( $selected_label ); ?>" data-empty-label="<?php esc_attr_e( 'No options available', 'hmdia-login-registration' ); ?>"<?php if ( $required ) : ?> required aria-required="true"<?php endif; ?><?php disabled( $preview ); ?>>
+                <?php if ( ! $multiple ) : ?><option value=""></option><?php endif; ?>
+                <?php foreach ( $field['options'] as $option ) : ?><option value="<?php echo esc_attr( $option ); ?>"><?php echo esc_html( $option ); ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <?php
+    }
+
     private static function render_enhanced_select( $name, $options, $selected = array(), $placeholder = '', $required = false, $multiple = false, $country_mode = false ) {
         $selected = array_map( 'strval', (array) $selected );
         $options  = is_array( $options ) ? $options : array();
@@ -1230,25 +1311,8 @@ class HMDIA_Registration_Registration_Fields {
             self::render_phone_field( $show_labels, $required, $name, $field['label'], $placeholder, $default_country );
             return;
         }
-        if ( 'checkbox' === $field['type'] ) {
-            ?>
-            <label class="ui-custom-checkbox-field"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1" <?php echo $required ? 'required' : ''; ?>><span class="ui-custom-choice-box" aria-hidden="true">✓</span><span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span></label>
-            <?php
-            return;
-        }
-        if ( 'radio' === $field['type'] ) {
-            ?>
-            <fieldset class="ui-field-front ui-custom-radio-field <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>"><legend><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></legend><div class="ui-custom-radio-options">
-                <?php foreach ( $field['options'] as $option ) : ?><label><input type="radio" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $option ); ?>" <?php echo $required ? 'required' : ''; ?>><span><?php echo esc_html( $option ); ?></span></label><?php endforeach; ?>
-            </div></fieldset>
-            <?php
-            return;
-        }
-        if ( 'select' === $field['type'] ) {
-            ?><div class="ui-field-front ui-custom-field-front <?php echo $show_labels ? '' : 'ui-label-hidden'; ?>"><span><?php echo esc_html( $field['label'] ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span><?php
-            $options = array(); foreach ( $field['options'] as $option ) { $options[ $option ] = $option; }
-            self::render_enhanced_select( $name, $options, array(), $show_placeholders ? ( $field['placeholder'] ?: __( 'Select an option', 'hmdia-login-registration' ) ) : '', $required );
-            ?></div><?php
+        if ( in_array( $field['type'], array( 'select', 'checkbox', 'radio' ), true ) ) {
+            self::render_choice_field( $field, $show_labels );
             return;
         }
         ?>

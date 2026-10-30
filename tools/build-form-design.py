@@ -9,7 +9,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ('frontend.css', 'registration-fields.css', 'contact-form.css', 'account.css')
+SOURCES = ('frontend.css', 'registration-fields.css', 'contact-form.css', 'account.css', 'date-picker.css')
 SCOPE = ':where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *))'
 LAYERS = 'hmdia-form-state, hmdia-form-important, hmdia-form-normal, hmdia-form-foundation'
 
@@ -165,6 +165,19 @@ def build():
   }
   :where([data-hmdia-form-design]) :where(form,fieldset,legend,label,button,input,select,textarea,h1,h2,h3,h4,p):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
     margin: 0 !important;
+  }
+  /* Group and label text must inherit the plugin foundation, not theme label
+     typography. Component/design layers below retain their own saved values. */
+  :where([data-hmdia-form-design]) :where(form,fieldset,legend,label):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+    font: inherit !important;
+    color: inherit !important;
+    text-align: inherit !important;
+  }
+  :where([data-hmdia-form-design]) :where(legend,label):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
   :where([data-hmdia-form-design]) :where(form,fieldset):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
     padding: 0 !important;

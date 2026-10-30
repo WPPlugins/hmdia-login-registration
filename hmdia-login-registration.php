@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.1.7
+ * Version: 2.1.8
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.1.7' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.1.8' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -67,6 +67,38 @@ HMDIA_Registration_Admin_Routes::bootstrap();
 
 function hmdia_registration_enqueue_browser_compat() {
     wp_enqueue_script( 'hmdia-registration-browser-compat', HMDIA_REGISTRATION_URL . 'assets/js/compat.js', array( 'wp-polyfill' ), HMDIA_REGISTRATION_VERSION, true );
+}
+
+/** Shared calendar labels for public forms and isolated builder previews. */
+function hmdia_registration_date_picker_text() {
+    return array(
+        'locale' => str_replace( '_', '-', function_exists( 'determine_locale' ) ? determine_locale() : get_locale() ),
+        'firstDay' => (int) get_option( 'start_of_week', 0 ),
+        'placeholder' => __( 'Select a date', 'hmdia-login-registration' ),
+        'openLabel' => __( 'Choose a date', 'hmdia-login-registration' ),
+        'previousMonth' => __( 'Previous month', 'hmdia-login-registration' ),
+        'nextMonth' => __( 'Next month', 'hmdia-login-registration' ),
+        'chooseMonthYear' => __( 'Choose month and year', 'hmdia-login-registration' ),
+        'previousYear' => __( 'Previous year', 'hmdia-login-registration' ),
+        'nextYear' => __( 'Next year', 'hmdia-login-registration' ),
+        'clear' => __( 'Clear', 'hmdia-login-registration' ),
+        'today' => __( 'Today', 'hmdia-login-registration' ),
+        'month' => __( 'Month', 'hmdia-login-registration' ),
+        'year' => __( 'Year', 'hmdia-login-registration' ),
+        'apply' => __( 'Apply', 'hmdia-login-registration' ),
+        'close' => __( 'Close', 'hmdia-login-registration' ),
+        'selectedDate' => __( 'Selected date', 'hmdia-login-registration' ),
+    );
+}
+
+/** Enhance native Date controls without changing their submitted ISO values. */
+function hmdia_registration_enqueue_date_picker() {
+    hmdia_registration_enqueue_browser_compat();
+    $css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/date-picker.css' ), 0, 12 );
+    $js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/date-picker.js' ), 0, 12 );
+    wp_enqueue_style( 'hmdia-registration-date-picker', HMDIA_REGISTRATION_URL . 'assets/css/date-picker.css', array(), $css_version );
+    wp_enqueue_script( 'hmdia-registration-date-picker', HMDIA_REGISTRATION_URL . 'assets/js/date-picker.js', array( 'hmdia-registration-browser-compat' ), $js_version, true );
+    wp_localize_script( 'hmdia-registration-date-picker', 'HMDIA_Date_Picker_Text', hmdia_registration_date_picker_text() );
 }
 
 /**
@@ -99,6 +131,7 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sensitive-actions.php'
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-privacy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-fields.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-private-files.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-contact-uploads.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-design-templates.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-contact-form.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-submissions.php';
@@ -135,6 +168,7 @@ function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Request_Limiter::bootstrap();
     HMDIA_Registration_Secrets::bootstrap();
     HMDIA_Registration_Private_Files::bootstrap();
+    HMDIA_Registration_Contact_Uploads::bootstrap();
     HMDIA_Registration_Sensitive_Actions::bootstrap();
     HMDIA_Registration_Privacy::bootstrap();
     HMDIA_Registration_Auth_Pages::bootstrap();
@@ -173,6 +207,7 @@ if ( function_exists( 'get_option' ) && '1' === (string) get_option( 'hmdia_regi
 
 register_activation_hook( __FILE__, 'hmdia_login_registration_activate' );
 register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Plugin', 'deactivate' ) );
+register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Contact_Uploads', 'deactivate' ) );
 
 /**
  * Boot the core after all plugin files have been included. Pro/add-ons can load

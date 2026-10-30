@@ -2314,9 +2314,13 @@ SVG;
             return;
         }
         $admin_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/admin.css' ), 0, 12 );
+        $components_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/admin-components.css' ), 0, 12 );
         $admin_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/admin.js' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/css/admin.css', array(), $admin_css_version );
-        wp_enqueue_style( 'hmdia-registration-registration-fields-admin', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields-admin.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
+        $fields_admin_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields-admin.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-registration-fields-admin', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields-admin.css', array( 'hmdia-registration-admin' ), $fields_admin_css_version );
+        $fields_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-registration-fields-preview', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-registration-fields-admin' ), $fields_css_version );
         // Reuse the real front-end Account stylesheet in the designer preview so
         // the preview and live Account page share the same component classes.
         wp_enqueue_style( 'hmdia-registration-account-admin-preview', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
@@ -2325,9 +2329,10 @@ SVG;
         // monolithic override file. Components load last because they intentionally
         // refine Registration-field and Account-preview styles.
         wp_enqueue_style( 'hmdia-registration-admin-authentication', HMDIA_REGISTRATION_URL . 'assets/css/admin-authentication.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
-        wp_enqueue_style( 'hmdia-registration-admin-components', HMDIA_REGISTRATION_URL . 'assets/css/admin-components.css', array( 'hmdia-registration-admin-authentication', 'hmdia-registration-registration-fields-admin', 'hmdia-registration-account-admin-preview' ), HMDIA_REGISTRATION_VERSION );
-        wp_enqueue_style( 'hmdia-registration-contact-form-admin', HMDIA_REGISTRATION_URL . 'assets/css/contact-form-admin.css', array( 'hmdia-registration-admin-components' ), HMDIA_REGISTRATION_VERSION );
-        wp_enqueue_style( 'hmdia-registration-contact-form-preview', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-contact-form-admin' ), HMDIA_REGISTRATION_VERSION );
+        wp_enqueue_style( 'hmdia-registration-admin-components', HMDIA_REGISTRATION_URL . 'assets/css/admin-components.css', array( 'hmdia-registration-admin-authentication', 'hmdia-registration-registration-fields-admin', 'hmdia-registration-account-admin-preview' ), $components_css_version );
+        $contact_admin_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/contact-form-admin.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-contact-form-admin', HMDIA_REGISTRATION_URL . 'assets/css/contact-form-admin.css', array( 'hmdia-registration-admin-components' ), $contact_admin_css_version );
+        wp_enqueue_style( 'hmdia-registration-contact-form-preview', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-contact-form-admin' ), HMDIA_Registration_Contact_Form::style_version() );
         wp_enqueue_style( 'hmdia-registration-settings-save-bar', HMDIA_REGISTRATION_URL . 'assets/css/settings-save-bar.css', array( 'hmdia-registration-contact-form-preview' ), HMDIA_REGISTRATION_VERSION );
         // Run in the document head, before the default settings panels can paint.
         wp_enqueue_script( 'hmdia-registration-settings-view', HMDIA_REGISTRATION_URL . 'assets/js/settings-view.js', array(), HMDIA_REGISTRATION_VERSION, false );
@@ -2336,12 +2341,17 @@ SVG;
             wp_enqueue_editor();
         }
         hmdia_registration_enqueue_browser_compat();
-        $sav_admin_dependencies = array( 'hmdia-registration-browser-compat' );
+        HMDIA_Registration_Contact_Form::enqueue_multiselect_assets();
+        hmdia_registration_enqueue_date_picker();
+        $fields_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/registration-fields.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields.js', array( 'hmdia-registration-browser-compat' ), $fields_js_version, true );
+        $sav_admin_dependencies = array( 'hmdia-registration-browser-compat', 'hmdia-registration-contact-multiselect', 'hmdia-registration-registration-fields', 'hmdia-registration-date-picker' );
         wp_enqueue_script( 'hmdia-registration-settings-save-bar', HMDIA_REGISTRATION_URL . 'assets/js/settings-save-bar.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
         $sav_admin_dependencies[] = 'hmdia-registration-settings-save-bar';
         $sav_admin_dependencies[] = 'hmdia-registration-settings-view';
         wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, $admin_js_version, true );
-        wp_enqueue_script( 'hmdia-registration-registration-fields-admin', apply_filters( 'hmdia_registration_builder_script', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields-admin.js' ), array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION, true );
+        $fields_admin_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/registration-fields-admin.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-registration-fields-admin', apply_filters( 'hmdia_registration_builder_script', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields-admin.js' ), array( 'hmdia-registration-admin' ), $fields_admin_js_version, true );
         $two_factor_usage = $this->two_factor_method_usage();
         if ( $two_factor_usage ) {
             $usage_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/two-factor-usage-admin.css' ), 0, 12 );
@@ -2398,6 +2408,20 @@ SVG;
                 'testEmailNonce' => wp_create_nonce( 'sav_send_test_email' ),
                 'testEmailSending' => __( 'Sending…', 'hmdia-login-registration' ),
                 'savingSettings' => __( 'Saving…', 'hmdia-login-registration' ),
+                'choiceOptionOne' => __( 'Option 1', 'hmdia-login-registration' ),
+                'choiceOptionTwo' => __( 'Option 2', 'hmdia-login-registration' ),
+                'contactFieldText' => array(
+                    'selectCountry' => __( 'Select a country', 'hmdia-login-registration' ),
+                    'searchCountry' => __( 'Search country', 'hmdia-login-registration' ),
+                    'addressLine1' => __( 'Address line 1', 'hmdia-login-registration' ),
+                    'addressLine2' => __( 'Address line 2 (optional)', 'hmdia-login-registration' ),
+                    'city' => __( 'City', 'hmdia-login-registration' ),
+                    'state' => __( 'State / Province', 'hmdia-login-registration' ),
+                    'postal' => __( 'Postal / ZIP code', 'hmdia-login-registration' ),
+                    'chooseFile' => __( 'Choose file', 'hmdia-login-registration' ),
+                    'noFile' => __( 'No file selected', 'hmdia-login-registration' ),
+                    'fileHelp' => __( 'JPG, PNG, WebP, PDF, DOCX or TXT. Maximum 5 MB.', 'hmdia-login-registration' ),
+                ),
                 'settingsSaved' => __( 'Saved', 'hmdia-login-registration' ),
                 'testEmailSent' => __( 'Test email sent.', 'hmdia-login-registration' ),
                 'testEmailError' => __( 'The test email could not be sent. Please check the recipient and your WordPress mail configuration.', 'hmdia-login-registration' ),
@@ -4710,6 +4734,7 @@ SVG;
                             </div>
                             <div class="hmdia-registration-header-meta">
                                 <a class="hmdia-registration-header-documentation" href="<?php echo esc_url( 'https://hmdia.com/docs/getting-started/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Documentation', 'hmdia-login-registration' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                                <a class="hmdia-registration-header-documentation" href="<?php echo esc_url( 'https://hmdia.com/wp-login-registration/video-tutorials/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Video Tutorials', 'hmdia-login-registration' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                                 <span class="hmdia-registration-header-version"><?php echo esc_html( sprintf( /* translators: %s: plugin version. */ __( 'Version %s', 'hmdia-login-registration' ), HMDIA_REGISTRATION_VERSION ) ); ?></span>
                             </div>
                         </nav>
@@ -6078,6 +6103,10 @@ SVG;
                                         <button type="button" data-tools-settings-tab="import-export" aria-selected="false"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><span><?php esc_html_e( 'Import & Export', 'hmdia-login-registration' ); ?></span><?php if ( ! $is_pro ) : ?><span class="sav-pro-badge sav-tools-nav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Import & Export', 'hmdia-login-registration' ); ?>">PRO</span><?php endif; ?></button>
                                         <button type="button" data-tools-settings-tab="reset-cleanup" aria-selected="false"><span class="dashicons dashicons-update" aria-hidden="true"></span><span><?php esc_html_e( 'Reset & Cleanup', 'hmdia-login-registration' ); ?></span></button>
                                         <button type="button" data-tools-settings-tab="diagnostics" aria-selected="false"><span class="dashicons dashicons-admin-tools" aria-hidden="true"></span><span><?php esc_html_e( 'Diagnostics & Recovery', 'hmdia-login-registration' ); ?></span></button>
+                                        <?php if ( false === has_action( 'hmdia_registration_tools_nav_items', array( 'HMDIA_Login_Pro_Webhooks_Admin', 'navigation' ) ) ) : ?>
+                                            <button type="button" data-tools-settings-tab="webhooks" aria-selected="false"><span class="dashicons dashicons-rest-api" aria-hidden="true"></span><span><?php esc_html_e( 'Webhooks', 'hmdia-login-registration' ); ?></span></button>
+                                        <?php endif; ?>
+                                        <?php do_action( 'hmdia_registration_tools_nav_items' ); ?>
                                     </nav>
                                 </div>
 
@@ -6181,6 +6210,16 @@ SVG;
                                         </div>
                                     </section>
 
+                                    <?php if ( false === has_action( 'hmdia_registration_tools_panels', array( 'HMDIA_Login_Pro_Webhooks_Admin', 'panel' ) ) ) : ?>
+                                        <section class="sav-general-settings-panel sav-tools-settings-panel sav-pro-section-locked sav-webhooks-preview" data-tools-settings-panel="webhooks" data-hmdia-independent-settings hidden>
+                                            <h2 class="sav-option-heading-line"><span><?php esc_html_e( 'Webhooks', 'hmdia-login-registration' ); ?></span><span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Webhooks', 'hmdia-login-registration' ); ?>">PRO</span><?php HMDIA_Registration_Settings::render_info_help( 'pro_webhooks', __( 'Webhooks', 'hmdia-login-registration' ), array( __( 'Send selected registration, verification, profile and contact data to a public HTTPS receiver, such as Make, Zapier, n8n or your CRM. An active Pro license is required to configure and send webhooks.', 'hmdia-login-registration' ), __( 'Deliveries run in the background through WordPress scheduled jobs. Only selected fields are sent; passwords, verification codes and authentication secrets are never included.', 'hmdia-login-registration' ) ), true ); ?></h2>
+                                            <div class="sav-webhooks-preview-body">
+                                                <p><?php esc_html_e( 'Choose a destination, events and fields. Connections remain off until you add and save a webhook.', 'hmdia-login-registration' ); ?></p>
+                                                <p class="sav-webhooks-preview-actions"><button type="button" class="button" data-hmdia-wh-add disabled><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><?php esc_html_e( 'Add webhook', 'hmdia-login-registration' ); ?></button> <button type="button" class="button button-primary" data-hmdia-wh-save disabled><?php esc_html_e( 'Save webhooks', 'hmdia-login-registration' ); ?></button></p>
+                                            </div>
+                                        </section>
+                                    <?php endif; ?>
+                                    <?php do_action( 'hmdia_registration_tools_panels' ); ?>
                                 </div>
                             </div>
                         </section>
@@ -7200,12 +7239,19 @@ SVG;
                 $scripts = array(
                     'admin-preview' => HMDIA_REGISTRATION_URL . 'assets/js/admin-preview.js',
                     'registration-fields' => HMDIA_REGISTRATION_URL . 'assets/js/registration-fields.js',
+                    'contact-multiselect' => HMDIA_REGISTRATION_URL . 'assets/js/contact-multiselect.js',
+                    'date-picker' => HMDIA_REGISTRATION_URL . 'assets/js/date-picker.js',
                 );
                 if ( ! isset( $scripts[ $code ] ) ) {
                     return '';
                 }
-                wp_register_script( $handle, $scripts[ $code ], array(), HMDIA_REGISTRATION_VERSION, true );
+                $version = HMDIA_REGISTRATION_VERSION;
+                $version .= '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/' . $code . '.js' ), 0, 12 );
+                wp_register_script( $handle, $scripts[ $code ], array(), $version, true );
                 wp_enqueue_script( $handle );
+                if ( 'date-picker' === $code ) {
+                    wp_localize_script( $handle, 'HMDIA_Date_Picker_Text', hmdia_registration_date_picker_text() );
+                }
             }
             $GLOBALS[ $registry ]->do_items( array( $handle ) );
             return ob_get_clean();
@@ -7285,6 +7331,10 @@ SVG;
         $preview_css .= $front_css . "
 " . $fields_css . "
 ";
+        if ( 'reg' === $prefix && is_readable( HMDIA_REGISTRATION_DIR . 'assets/css/contact-form.css' ) ) {
+            $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/contact-form.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        }
+        $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/date-picker.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         $preview_css .= '
 [data-ui-root] a,[data-ui-root] button,[data-ui-root] input,[data-ui-root] select,[data-ui-root] textarea{pointer-events:none!important}';
         if ( $popup ) {
@@ -7295,6 +7345,10 @@ SVG;
         $html .= '</head><body data-hmdia-preview-prefix="' . esc_attr( $popup ? 'popup' : $prefix ) . '">';
         $html .= '<main aria-label="' . esc_attr( $title ) . '">' . wp_kses( $markup, HMDIA_Registration_Security::allowed_ui_html() ) . '</main>';
         $html .= self::preview_asset_markup( 'script', 'registration-fields' );
+        if ( 'reg' === $prefix ) {
+            $html .= self::preview_asset_markup( 'script', 'contact-multiselect' );
+        }
+        $html .= self::preview_asset_markup( 'script', 'date-picker' );
         $html .= self::preview_asset_markup( 'script', 'admin-preview' );
         $html .= '</body></html>';
         return $html;
@@ -7349,7 +7403,8 @@ SVG;
 
         $html  = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
         $preview_css = 'html,body{margin:0!important;padding:0!important;background:transparent!important;min-height:0}body{overflow:auto;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}';
-        $preview_css .= $front_css . "\n" . $contact_css . "\n";
+        $preview_css .= $front_css . "\n" . file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ) . "\n" . $contact_css . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/date-picker.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         if ( 'desktop' === $device ) {
             // The editor's desktop preview may be narrower than 600px even on a
             // desktop screen. Keep this request-local override after the public
@@ -7361,6 +7416,9 @@ SVG;
         $html .= self::preview_asset_markup( 'style', $preview_css );
         $html .= '</head><body data-hmdia-preview-prefix="contact" class="sav-contact-preview-device-' . esc_attr( $device ) . '">';
         $html .= '<main aria-label="' . esc_attr__( 'Contact form preview', 'hmdia-login-registration' ) . '">' . wp_kses( $markup, HMDIA_Registration_Security::allowed_ui_html() ) . '</main>';
+        $html .= self::preview_asset_markup( 'script', 'registration-fields' );
+        $html .= self::preview_asset_markup( 'script', 'contact-multiselect' );
+        $html .= self::preview_asset_markup( 'script', 'date-picker' );
         $html .= self::preview_asset_markup( 'script', 'admin-preview' );
         $html .= '</body></html>';
         return $html;

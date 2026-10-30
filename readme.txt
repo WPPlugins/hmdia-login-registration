@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.7
+Stable tag: 2.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,6 +47,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Role-based redirects.
 * Advanced login and registration fields.
 * Additional account and registration options.
+* Outgoing webhooks with event selection, field mapping, delivery tests and history.
 
 = Add-ons included with Pro =
 
@@ -60,10 +61,10 @@ Add-ons are installed as separate plugins. The free plugin works independently w
 
 == External services ==
 
-* Google reCAPTCHA v3: Optional spam checks send visitor IP and browser data to Google; verification also sends the challenge token and secret key. [Service](https://developers.google.com/recaptcha/docs/v3) · [Terms](https://policies.google.com/terms) · [Privacy](https://policies.google.com/privacy)
-* Cloudflare Turnstile: Optional spam checks send visitor IP and browser data to Cloudflare; verification also sends the challenge token and secret key. [Service](https://www.cloudflare.com/products/turnstile/) · [Terms](https://www.cloudflare.com/terms/) · [Privacy](https://www.cloudflare.com/turnstile-privacy-policy/)
-* Twilio SMS (optional Pro add-on): When enabled, SMS delivery sends phone numbers, security-code messages and credentials to Twilio. Connection tests send credentials; SMS may incur charges. [Service](https://www.twilio.com/en-us/messaging/channels/sms) · [Terms](https://www.twilio.com/en-us/legal/tos) · [Privacy](https://www.twilio.com/en-us/legal/privacy)
-* Google Sign-In (optional Pro add-on): When enabled, sign-in and registration interfaces load Google Identity Services. Google processes the visitor's sign-in interaction, and the site receives a signed identity token containing Google identity and profile fields. Pro verifies the token locally using public certificates retrieved from Google. [Service](https://developers.google.com/identity/gsi/web) · [Terms](https://policies.google.com/terms) · [Privacy](https://policies.google.com/privacy)
+* Google reCAPTCHA v3: Optional spam checks send visitor IP and browser data to Google; verification also sends the challenge token and secret key.
+* Cloudflare Turnstile: Optional spam checks send visitor IP and browser data to Cloudflare; verification also sends the challenge token and secret key.
+* Twilio SMS (optional Pro add-on): When enabled, SMS delivery sends phone numbers, security-code messages and credentials to Twilio. Connection tests send credentials; SMS may incur charges.
+* Google Sign-In (optional Pro add-on): When enabled, sign-in and registration interfaces load Google Identity Services. Google processes the visitor's sign-in interaction, and the site receives a signed identity token containing Google identity and profile fields. Pro verifies the token locally using public certificates retrieved from Google.
 
 CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Security add-on is configured.
 
@@ -115,6 +116,12 @@ Visit our [complete FAQ](https://hmdia.com/wp-login-registration/faq/) for more 
 
 
 == Changelog ==
+
+= 2.1.8 =
+* Add Multi-select, Radio, Country, Address, Upload and Hidden contact fields.
+* Add multiple checkbox options and vertical/horizontal layouts for checkbox and radio fields.
+* Improve style isolation from themes and page builders, including Elementor.
+* Add outgoing webhooks with field mapping, test deliveries and delivery history (Pro).
 
 = 2.1.7 =
 * Fix form widths inside centered Elementor containers.

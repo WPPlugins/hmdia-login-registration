@@ -901,7 +901,7 @@
             status(form, HMDIA_Login_Frontend.strings.passwordMatch, 'error');
             throw { savHandled: true };
           }
-          if (kind === 'register' && form.querySelector('input[type="file"]')) return postMultipart(action, form);
+          if ((kind === 'register' || kind === 'contact') && form.querySelector('input[type="file"]')) return postMultipart(action, form);
           return post(action, data);
         }).then(function (res) {
           loading(form, false);

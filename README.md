@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.7
+**Current version:** 2.1.8
 
 ## Form design templates
 
@@ -24,21 +24,27 @@ Administrators can choose Editor under General → Setup → User Role After Reg
 
 ## Passkey sign-in and contact phone fields
 
-With Pro 2.1.6, administrators can select Passkey as the default sign-in method. Passkey sign-in and Passkey 2FA are mutually exclusive. Existing passkeys are retained. Users who rely on Passkey as their only 2FA method must add another usable factor before the administrator can switch the site to Passkey sign-in.
+With Pro 2.1.7, administrators can select Passkey as the default sign-in method. Passkey sign-in and Passkey 2FA are mutually exclusive. Existing passkeys are retained. Users who rely on Passkey as their only 2FA method must add another usable factor before the administrator can switch the site to Passkey sign-in.
 
-Contact-form phone fields use the same country selector, flags and dialing codes as registration phone fields. Each contact phone field has its own Default country setting.
+Contact-form phone fields use the same country selector, flags and dialing codes as registration phone fields. Each contact phone field has its own Default country setting, shown only for Phone fields. Contact form fields also include Multi-select and Radio types; edit Options with one label per line. Multi-select has a dropdown with checkmarks and removable selections below the field, and Radio allows one. Required fields are validated against their configured options. Selected labels appear in submissions and emails.
+
+Contact and registration choice fields share the same dropdown and checkbox/radio styling. Add one choice per line in a Checkbox field's **Options** list to allow multiple selections. Required checkbox groups need at least one selection. Use **Options layout** on Checkbox and Radio fields to choose Vertical or Horizontal presentation. Existing Checkbox fields without options keep their single yes/no value.
+
+Contact fields also include **Country**, **Address**, **Upload**, and **Hidden**. Country uses the searchable country list and an optional default country. Address includes address lines, city, state/province, postal code and country. Upload accepts JPG, PNG, WebP, PDF, DOCX or TXT up to 5 MB per file (20 MB total per submission); files are encrypted privately and their download links require an administrator account. Hidden fields use the saved **Default value**, regardless of changes submitted by the visitor. Selected webhook Upload fields send metadata only.
+
+Date fields use a shared calendar with month/year navigation, keyboard support, and Clear/Today controls. Submitted dates remain ISO values, and native required/minimum/maximum/step constraints remain authoritative. Date & time fields retain their existing control.
 
 ## Form design priority
 
 HMDIA-owned frontend login, registration, reset, contact, account and identity-confirmation forms give their design settings priority over ordinary theme and plugin CSS, including unlayered `!important` rules. Widths, colours, typography, borders and spacing remain controlled by the plugin. Forms still fit the available parent container on small screens. CAPTCHA provider internals and third-party content embedded in Account sections retain their own styling.
 
-Readable source styles remain in `assets/css/frontend.css`, `registration-fields.css`, `contact-form.css` and `account.css`. After editing them, regenerate `assets/css/form-design-priority.css` with `python3 tools/build-form-design.py`; verify it with `python3 tools/build-form-design.py --check`. The build uses only the Python 3 standard library; Python is not required by WordPress. The generated asset is served through WordPress enqueue APIs and is not generated on page requests.
+Readable source styles remain in `assets/css/frontend.css`, `registration-fields.css`, `contact-form.css`, `date-picker.css` and `account.css`. After editing them, regenerate `assets/css/form-design-priority.css` with `python3 tools/build-form-design.py`; verify it with `python3 tools/build-form-design.py --check`. The build uses only the Python 3 standard library; Python is not required by WordPress. The generated asset is served through WordPress enqueue APIs and is not generated on page requests.
 
 The protection uses CSS cascade layers in current browsers. It does not override user accessibility styles, a containing page builder's layout, inline `!important` declarations, earlier competing important layers, or scripts that replace form markup/styles. Older browsers without cascade layers retain the original form stylesheet.
 
 With Pro 2.0.45, **General → Authentication** shows active 2FA user counts beside each method. Turning off **Enable two-factor authentication** displays a confirmation when users have active 2FA methods. While it is off, users are not asked for these methods when signing in; their saved methods are retained. Save settings to apply the change. **View users** appears when at least one user uses the method and opens the HMDIA sidebar with search, pagination and dependency status. The sidebar is 40% narrower on desktop and tablet, with full width retained on small screens. Method changes are blocked when they would remove a user's only usable second factor. When site-wide Passkey sign-in is enabled, Passkey 2FA controls are disabled with an explanation. Turning off Passkey sign-in allows the administrator to enable Passkey 2FA again; enrolled keys are retained.
 
-The header includes a **Documentation** link immediately before the version. **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods**, and **Google Sign-In** has its own General section. Core alone displays both as disabled previews with the standard green Pro crown. These previews have no submitted names or save callbacks and do not load authentication services. Pro supplies the real settings and implementations, locks unavailable controls, and enforces entitlement in validation and saving. Stored Pro preferences survive while locked. Core authentication, email handlers and other settings are unchanged.
+The header includes **Documentation** and **Video Tutorials** links, in that order, immediately before the version. Both links share the same styling and open in a new tab. **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods**, and **Google Sign-In** has its own General section. Core alone displays both as disabled previews with the standard green Pro crown. These previews have no submitted names or save callbacks and do not load authentication services. Pro supplies the real settings and implementations, locks unavailable controls, and enforces entitlement in validation and saving. Stored Pro preferences survive while locked. Core authentication, email handlers and other settings are unchanged.
 
 ## Requirements
 
@@ -87,7 +93,7 @@ Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same lo
 
 **Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Sign in with a passkey** under **Use another sign-in method** switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. With Pro 2.0.45, **Account → Security** lets users choose **Passkey sign-in** or **Use for 2FA**; enabling one turns off the other, and required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
 
-Use Core 2.1.7 and Pro 2.1.6 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
+Use Core 2.1.8 and Pro 2.1.7 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
 
 Core 2.0.96 changes the login markup and frontend method switching for email-first passkey submission and adds a display-only General settings slot beneath the native sign-in toggles. Pro owns the passkey setting, server verification and email binding. Core's PHP authentication and email handlers are unchanged. Existing login methods, their configured default and saved settings are retained. Ordinary controls use their configured form or Account main color, including hover, loading and disabled states.
 
@@ -113,7 +119,7 @@ Pro adds these additional verification methods:
 
 Users enroll and manage available 2FA methods from **Account → Security**. Administrators choose the required roles and enrollment grace period. Existing settings, enrolled methods, and unused recovery codes survive the update. Removing Pro keeps Email OTP available and preserves other enrolled credentials. Accounts relying only on an unavailable paid method must use a valid existing recovery code or restore that provider; they do not silently fall back to password-only login.
 
-Core 2.1.7 supports Pro 2.1.6. During a sequential upgrade, an older Pro runtime that cannot provide free Email OTP shows an update explanation. Email codes follow the configured code expiry, with bounded retries and resend timing. A primary Email OTP or Magic Link sign-in cannot serve as its own second factor.
+Core 2.1.8 supports Pro 2.1.7. During a sequential upgrade, an older Pro runtime that cannot provide free Email OTP shows an update explanation. Email codes follow the configured code expiry, with bounded retries and resend timing. A primary Email OTP or Magic Link sign-in cannot serve as its own second factor.
 
 Authenticator secrets and supported sensitive values are protected at rest where encryption is available. OTPs, raw recovery secrets, and temporary-access bearer tokens are not stored in plaintext.
 

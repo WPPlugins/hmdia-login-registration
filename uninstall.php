@@ -21,13 +21,14 @@ function hmdia_login_uninstall_cleanup_site() {
     // site chooses to preserve HMDIA settings and user data. Do not clear the
     // legacy sav_activity_cleanup hook here; cleanup scheduling belongs to Security.
     HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_rate_limit_cleanup' );
+    HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_contact_upload_cleanup' );
 
     // Pending-registration notifications are single events with a user ID in
     // their arguments, so HMDIA_Registration_Compatibility::wp_clear_scheduled_hook() without the exact args is
     // not enough to reliably remove every queued notification.
     if ( function_exists( '_get_cron_array' ) && function_exists( 'wp_unschedule_event' ) ) {
         foreach ( (array) HMDIA_Registration_Compatibility::_get_cron_array() as $timestamp => $hooks ) {
-            foreach ( array( 'hmdia_registration_registration_pending_notify', 'hmdia_registration_cleanup_pending_registration_upload' ) as $hook_name ) {
+            foreach ( array( 'hmdia_registration_registration_pending_notify', 'hmdia_registration_cleanup_pending_registration_upload', 'hmdia_registration_contact_upload_cleanup' ) as $hook_name ) {
                 if ( empty( $hooks[ $hook_name ] ) || ! is_array( $hooks[ $hook_name ] ) ) {
                     continue;
                 }
@@ -53,6 +54,21 @@ function hmdia_login_uninstall_cleanup_site() {
     if ( '1' !== (string) $cleanup_flag ) {
         return false;
     }
+
+    // Remove only private attachments explicitly created by Contact uploads.
+    // Preserve unrelated media and registration uploads, including on multisite.
+    do {
+        $contact_upload_ids = get_posts( array(
+            'post_type' => 'attachment', 'post_status' => array_values( get_post_stati() ), 'fields' => 'ids',
+            'posts_per_page' => 100, 'meta_key' => '_hmdia_registration_contact_upload', 'meta_value' => '1',
+        ) );
+        $contact_upload_deleted = 0;
+        foreach ( $contact_upload_ids as $contact_upload_id ) {
+            if ( wp_delete_attachment( absint( $contact_upload_id ), true ) ) {
+                ++$contact_upload_deleted;
+            }
+        }
+    } while ( 100 === count( $contact_upload_ids ) && $contact_upload_deleted );
 
     // Page cleanup is a separate, default-off opt-in. Do this before deleting
     // options, and never infer creation ownership from the legacy usage marker.

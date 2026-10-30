@@ -4903,11 +4903,11 @@
       }
 
       settingsForm.addEventListener('input', function (event) {
-        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions]')) return;
+        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions], [data-hmdia-independent-settings]')) return;
         setMainSaveDirty(true);
       }, true);
       settingsForm.addEventListener('change', function (event) {
-        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions]')) return;
+        if (event.target && event.target.closest && event.target.closest('[data-sav-header-actions], [data-hmdia-independent-settings]')) return;
         setMainSaveDirty(true);
       }, true);
 
@@ -6054,6 +6054,7 @@
     }
 
     function savFieldTypeIconSvg(type) {
+      if (type === 'tel') type = 'phone';
       var icons = {
         text: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M8 9h8M8 13h5"></path></svg>',
         email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="m5 7 7 5 7-5"></path></svg>',
@@ -6699,7 +6700,9 @@
     // Contact Form is a separate, non-authentication designer. It shares the
     // main Forms template while keeping its settings and field builder isolated.
     var contactDesigner = document.querySelector('[data-sav-contact-designer]');
+    var contactMultiPreviewId = 0;
     if (contactDesigner) {
+      var contactFieldText = (window.HMDIA_Registration_Admin || {}).contactFieldText || {};
       var contactTabs = contactDesigner.querySelectorAll('[data-sav-contact-settings-tab]');
       var contactPanels = contactDesigner.querySelectorAll('[data-sav-contact-settings-panel]');
       var contactTitle = contactDesigner.querySelector('[data-sav-contact-settings-title]');
@@ -6845,13 +6848,22 @@
         var type = row.querySelector('[data-sav-contact-field-type]');
         var badge = row.querySelector('[data-sav-contact-field-badge]');
         var options = row.querySelector('[data-sav-contact-options]');
+        var optionsLayout = row.querySelector('[data-sav-contact-options-layout]');
         var countryDefault = row.querySelector('[data-sav-contact-country-default]');
+        var defaultValue = row.querySelector('[data-sav-contact-default-value]');
+        var placeholder = row.querySelector('[data-sav-contact-placeholder]');
+        var requiredSetting = row.querySelector('.sav-contact-required-toggle');
         var required = row.querySelector('[data-sav-contact-field-required]');
         var requiredPill = row.querySelector('[data-sav-contact-required-pill]');
         if (summary) summary.textContent = label && String(label.value || '').trim() ? label.value : 'New field';
-        if (badge && type) badge.textContent = type.options[type.selectedIndex] ? type.options[type.selectedIndex].text : 'Text';
-        if (options) options.hidden = !type || type.value !== 'select';
-        if (countryDefault) countryDefault.hidden = !type || type.value !== 'tel';
+        if (badge && type) savSetFieldTypeLabel(badge, type.value, type.options[type.selectedIndex] ? type.options[type.selectedIndex].text : 'Text');
+        if (options) options.hidden = !type || ['select', 'multiselect', 'radio', 'checkbox'].indexOf(type.value) === -1;
+        if (optionsLayout) optionsLayout.hidden = !type || ['checkbox', 'radio'].indexOf(type.value) === -1;
+        if (countryDefault) countryDefault.hidden = !type || ['tel', 'country'].indexOf(type.value) === -1;
+        if (defaultValue) defaultValue.hidden = !type || type.value !== 'hidden';
+        if (placeholder) placeholder.hidden = type && ['hidden', 'address', 'file'].indexOf(type.value) !== -1;
+        if (requiredSetting) requiredSetting.hidden = type && type.value === 'hidden';
+        if (type && type.value === 'hidden' && required) required.checked = false;
         if (requiredPill) requiredPill.hidden = !(required && required.checked);
       }
 
@@ -6861,6 +6873,8 @@
         var toggle = row.querySelector('[data-sav-contact-row-toggle]');
         var body = row.querySelector('[data-sav-contact-row-body]');
         var remove = row.querySelector('[data-sav-contact-row-remove]');
+        var typeControl = row.querySelector('[data-sav-contact-field-type]');
+        var previousType = typeControl ? typeControl.value : '';
         if (toggle && body) toggle.addEventListener('click', function () {
           body.hidden = !body.hidden;
           toggle.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
@@ -6872,7 +6886,18 @@
           refreshContactPreview();
         });
         row.addEventListener('input', function () { refreshContactRow(row); refreshContactPreview(); });
-        row.addEventListener('change', function () { refreshContactRow(row); refreshContactPreview(); });
+        row.addEventListener('change', function (event) {
+          if (typeControl && event.target === typeControl) {
+            var optionsControl = row.querySelector('[data-sav-contact-options] textarea');
+            if (typeControl.value === 'checkbox' && previousType !== 'checkbox' && optionsControl && !optionsControl.value.trim()) {
+              var choiceText = window.HMDIA_Registration_Admin || {};
+              optionsControl.value = (choiceText.choiceOptionOne || 'Option 1') + '\n' + (choiceText.choiceOptionTwo || 'Option 2');
+            }
+            previousType = typeControl.value;
+          }
+          refreshContactRow(row);
+          refreshContactPreview();
+        });
         refreshContactRow(row);
       }
 
@@ -7057,21 +7082,73 @@
         var fieldsTarget = preview.querySelector('[data-contact-preview-fields]');
         if (fieldsTarget && contactList) {
           fieldsTarget.innerHTML = '';
+          function buildContactCountryPreview(row, labelId, placeholder, useDefault, required) {
+            var countryControl = row.querySelector('[data-sav-contact-field-country]');
+            var selected = useDefault && countryControl ? countryControl.value : '';
+            var listId = 'hmdia-contact-preview-countries-' + (++contactMultiPreviewId);
+            var root = document.createElement('div');
+            root.className = 'ui-enhanced-select ui-contact-enhanced-select is-country is-ready';
+            root.setAttribute('data-ui-enhanced-select', ''); root.setAttribute('data-multiple', '0'); root.setAttribute('data-placeholder', placeholder || contactFieldText.selectCountry || 'Select a country');
+            var native = document.createElement('select');
+            native.className = 'ui-enhanced-select-native'; native.disabled = true; native.required = required;
+            native.setAttribute('data-ui-enhanced-native', ''); native.setAttribute('data-sav-native-select', '');
+            native.setAttribute('aria-labelledby', labelId); native.appendChild(document.createElement('option'));
+            var trigger = document.createElement('button');
+            trigger.type = 'button'; trigger.disabled = true; trigger.className = 'ui-enhanced-select-trigger';
+            trigger.setAttribute('data-ui-enhanced-trigger', ''); trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('role', 'combobox'); trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', listId); trigger.setAttribute('aria-labelledby', labelId + ' ' + listId + '-value');
+            var summary = document.createElement('span'); summary.className = 'ui-enhanced-select-value is-placeholder';
+            summary.id = listId + '-value'; summary.setAttribute('data-ui-enhanced-value', ''); summary.textContent = placeholder || contactFieldText.selectCountry || 'Select a country';
+            var arrow = document.createElement('span'); arrow.className = 'ui-enhanced-select-chevron'; arrow.setAttribute('aria-hidden', 'true');
+            trigger.appendChild(summary); trigger.appendChild(arrow);
+            var menu = document.createElement('div'); menu.className = 'ui-enhanced-select-menu'; menu.hidden = true; menu.setAttribute('data-ui-enhanced-menu', '');
+            var searchLabel = document.createElement('label'); searchLabel.className = 'ui-enhanced-select-search';
+            var search = document.createElement('input'); search.type = 'search'; search.disabled = true; search.placeholder = contactFieldText.searchCountry || 'Search country';
+            search.setAttribute('aria-label', contactFieldText.searchCountry || 'Search country'); search.setAttribute('data-ui-enhanced-search', ''); searchLabel.appendChild(search); menu.appendChild(searchLabel);
+            var options = document.createElement('div'); options.className = 'ui-enhanced-select-options'; options.id = listId;
+            options.setAttribute('role', 'listbox'); options.setAttribute('aria-labelledby', labelId); options.setAttribute('data-ui-enhanced-options', '');
+            Array.prototype.forEach.call(countryControl ? countryControl.options : [], function (source) {
+              var countryName = source.getAttribute('data-country-name') || source.textContent;
+              var option = document.createElement('option'); option.value = source.value; option.textContent = countryName; option.selected = selected === source.value; native.appendChild(option);
+              var button = document.createElement('button'); button.type = 'button'; button.disabled = true; button.className = 'ui-enhanced-select-option';
+              button.setAttribute('role', 'option'); button.setAttribute('aria-selected', selected === source.value ? 'true' : 'false'); button.setAttribute('data-ui-enhanced-option', '');
+              button.setAttribute('data-value', source.value); button.setAttribute('data-label', countryName); button.setAttribute('data-search', (countryName + ' ' + source.value).toLowerCase());
+              var flag = document.createElement('span'); flag.className = 'ui-enhanced-select-flag'; flag.setAttribute('aria-hidden', 'true'); flag.textContent = source.getAttribute('data-country-flag') || '';
+              var text = document.createElement('span'); text.className = 'ui-enhanced-select-option-label'; text.textContent = countryName; button.appendChild(flag); button.appendChild(text); options.appendChild(button);
+              if (selected === source.value) { button.classList.add('is-selected'); summary.classList.remove('is-placeholder'); summary.textContent = ''; summary.appendChild(flag.cloneNode(true)); summary.appendChild(document.createTextNode(' ' + countryName)); }
+            });
+            menu.appendChild(options); root.appendChild(native); root.appendChild(trigger); root.appendChild(menu); return root;
+          }
           function buildContactPreviewField(row) {
             var keyControl = row.querySelector('[data-sav-contact-field-key]');
             var typeControl = row.querySelector('[data-sav-contact-field-type]');
             var labelControl = row.querySelector('[data-sav-contact-field-label]');
             var placeholderControl = row.querySelector('[name$="[placeholder]"]');
             var requiredControl = row.querySelector('[data-sav-contact-field-required]');
+            var optionsLayoutControl = row.querySelector('[data-sav-contact-field-options-layout]');
             var key = keyControl ? keyControl.value : '';
             var type = typeControl ? typeControl.value : 'text';
             var fieldLabel = labelControl ? labelControl.value : 'Field';
             var placeholder = placeholderControl ? placeholderControl.value : '';
-            var required = !!(requiredControl && requiredControl.checked);
-            var label = document.createElement('label');
+            var required = type !== 'hidden' && !!(requiredControl && requiredControl.checked);
+            if (type === 'hidden') {
+              var hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.disabled = true;
+              var defaultValue = row.querySelector('[data-sav-contact-field-default-value]'); hidden.value = defaultValue ? defaultValue.value : '';
+              hidden.setAttribute('data-contact-preview-field', key); return hidden;
+            }
+            var choiceValues = row.querySelector('[name$="[options]"]');
+            var choices = String(choiceValues ? choiceValues.value : '').split(/\r\n|\r|\n/).map(function (value) { return value.trim(); }).filter(function (value) { return value !== ''; });
+            var checkboxGroup = type === 'checkbox' && choices.length > 0;
+            var choiceGroup = type === 'radio' || type === 'multiselect' || type === 'select' || type === 'country' || type === 'address' || checkboxGroup;
+            var label = document.createElement(choiceGroup ? 'fieldset' : (type === 'file' ? 'div' : 'label'));
             label.className = 'ui-contact-field ui-contact-field-' + type;
             label.setAttribute('data-contact-preview-field', key);
-            var labelText = document.createElement('span');
+            if (type === 'checkbox' || type === 'radio') label.setAttribute('data-ui-options-layout', optionsLayoutControl && optionsLayoutControl.value === 'horizontal' ? 'horizontal' : 'vertical');
+            if (checkboxGroup) {
+              label.setAttribute('data-ui-checkbox-group', '');
+              if (required) label.setAttribute('data-ui-checkbox-group-required', '');
+            }
+            var labelText = document.createElement(choiceGroup ? 'legend' : 'span');
             labelText.textContent = fieldLabel || 'Field';
             if (required) {
               var marker = document.createElement('i');
@@ -7081,34 +7158,70 @@
             }
             label.appendChild(labelText);
             var control;
-            if (type === 'textarea') control = document.createElement('textarea');
-            else if (type === 'select') {
-              var selectPreview = document.createElement('div');
-              selectPreview.className = 'ui-enhanced-select ui-contact-enhanced-select is-ready';
-              selectPreview.setAttribute('data-ui-enhanced-select', '');
-              control = document.createElement('select');
-              control.className = 'ui-enhanced-select-native';
-              control.setAttribute('aria-hidden', 'true');
-              control.tabIndex = -1;
-              var option = document.createElement('option');
-              option.value = '';
-              control.appendChild(option);
-              control.disabled = true;
-              selectPreview.appendChild(control);
-              var selectTrigger = document.createElement('button');
-              selectTrigger.type = 'button';
-              selectTrigger.className = 'ui-enhanced-select-trigger';
-              selectTrigger.disabled = true;
-              var selectValue = document.createElement('span');
-              selectValue.className = 'ui-enhanced-select-value is-placeholder';
-              selectValue.textContent = placeholder || 'Select an option';
-              var selectChevron = document.createElement('span');
-              selectChevron.className = 'ui-enhanced-select-chevron';
-              selectChevron.setAttribute('aria-hidden', 'true');
-              selectTrigger.appendChild(selectValue);
-              selectTrigger.appendChild(selectChevron);
-              selectPreview.appendChild(selectTrigger);
-              label.appendChild(selectPreview);
+            if (type === 'country' || type === 'address') {
+              labelText.id = 'hmdia-contact-preview-location-' + (++contactMultiPreviewId);
+              if (type === 'country') label.appendChild(buildContactCountryPreview(row, labelText.id, placeholder, true, required));
+              else {
+                label.classList.add('ui-custom-address-field');
+                var addressGrid = document.createElement('div'); addressGrid.className = 'ui-custom-address-grid';
+                [['line1', contactFieldText.addressLine1 || 'Address line 1', 'address-line1', 160, true], ['line2', contactFieldText.addressLine2 || 'Address line 2 (optional)', 'address-line2', 160, false], ['city', contactFieldText.city || 'City', 'address-level2', 100, true], ['state', contactFieldText.state || 'State / Province', 'address-level1', 100, false], ['postal', contactFieldText.postal || 'Postal / ZIP code', 'postal-code', 30, false]].forEach(function (part) {
+                  var input = document.createElement('input'); input.type = 'text'; input.disabled = true; input.placeholder = part[1]; input.autocomplete = part[2]; input.maxLength = part[3]; input.required = required && part[4];
+                  input.setAttribute('aria-label', fieldLabel + ': ' + part[1]); if (part[0] === 'line1' || part[0] === 'line2') input.className = 'is-full'; addressGrid.appendChild(input);
+                });
+                var addressCountry = document.createElement('div'); addressCountry.className = 'ui-address-country'; addressCountry.appendChild(buildContactCountryPreview(row, labelText.id, '', false, required)); addressGrid.appendChild(addressCountry); label.appendChild(addressGrid);
+              }
+            } else if (type === 'file') {
+              labelText.id = 'hmdia-contact-preview-upload-' + (++contactMultiPreviewId);
+              var upload = document.createElement('div'); upload.className = 'ui-upload-control is-ready'; upload.setAttribute('data-ui-file-upload', '');
+              var file = document.createElement('input'); file.type = 'file'; file.disabled = true; file.required = required; file.className = 'ui-upload-native'; file.setAttribute('data-ui-file-input', ''); file.setAttribute('aria-labelledby', labelText.id);
+              var choose = document.createElement('button'); choose.type = 'button'; choose.disabled = true; choose.className = 'ui-upload-button'; choose.setAttribute('data-ui-file-trigger', '');
+              var uploadIcon = document.createElement('span'); uploadIcon.className = 'ui-upload-icon'; uploadIcon.setAttribute('aria-hidden', 'true'); uploadIcon.textContent = '↑';
+              var chooseText = document.createElement('span'); chooseText.id = labelText.id + '-choose'; chooseText.textContent = contactFieldText.chooseFile || 'Choose file'; choose.appendChild(uploadIcon); choose.appendChild(chooseText);
+              var filename = document.createElement('span'); filename.id = labelText.id + '-name'; filename.className = 'ui-upload-name'; filename.setAttribute('data-ui-file-name', ''); filename.textContent = contactFieldText.noFile || 'No file selected';
+              choose.setAttribute('aria-labelledby', labelText.id + ' ' + chooseText.id + ' ' + filename.id);
+              upload.appendChild(file); upload.appendChild(choose); upload.appendChild(filename); label.appendChild(upload);
+              var help = document.createElement('small'); help.className = 'ui-custom-file-help'; help.textContent = contactFieldText.fileHelp || 'JPG, PNG, WebP, PDF, DOCX or TXT. Maximum 5 MB.'; label.appendChild(help);
+            } else if (type === 'textarea') control = document.createElement('textarea');
+            else if (type === 'radio' || type === 'multiselect' || type === 'select') {
+              if (type === 'multiselect' || type === 'select') {
+                var isMultiple = type === 'multiselect';
+                label.classList.add('ui-choice-scope');
+                label.setAttribute(isMultiple ? 'data-ui-contact-multiselect' : 'data-ui-choice-select', '');
+                labelText.id = 'hmdia-contact-preview-choice-' + (++contactMultiPreviewId);
+                control = document.createElement('select');
+                control.multiple = isMultiple;
+                control.disabled = true;
+                control.required = required;
+                if (isMultiple) control.size = Math.max(2, Math.min(5, choices.length));
+                control.setAttribute('data-ui-contact-multi-native', '');
+                control.setAttribute('data-sav-native-select', '');
+                control.setAttribute('aria-labelledby', labelText.id);
+                var multiText = window.HMDIA_Contact_Multiselect_Text || {};
+                control.setAttribute('data-placeholder', placeholder || (isMultiple ? multiText.placeholder || 'Select options' : multiText.singlePlaceholder || 'Select an option'));
+                control.setAttribute('data-remove-label', multiText.removeLabel || 'Remove %s');
+                control.setAttribute('data-selected-label', multiText.selectedLabel || '%d options selected');
+                control.setAttribute('data-empty-label', multiText.emptyLabel || 'No options available');
+                if (!isMultiple) control.appendChild(document.createElement('option'));
+                choices.forEach(function (choice) {
+                  var option = document.createElement('option');
+                  option.value = choice;
+                  option.textContent = choice;
+                  control.appendChild(option);
+                });
+                label.appendChild(control);
+              } else {
+                var choicesGroup = document.createElement('div');
+                choicesGroup.className = 'ui-contact-radio-options';
+                choices.forEach(function (choice) {
+                  var optionLabel = document.createElement('label');
+                  optionLabel.className = 'ui-contact-radio-option';
+                  var radio = document.createElement('input');
+                  radio.type = 'radio'; radio.disabled = true;
+                  var optionText = document.createElement('span'); optionText.textContent = choice;
+                  optionLabel.appendChild(radio); optionLabel.appendChild(optionText); choicesGroup.appendChild(optionLabel);
+                });
+                label.appendChild(choicesGroup);
+              }
             } else if (type === 'tel') {
               var phonePreview = document.createElement('div');
               phonePreview.className = 'ui-phone-control';
@@ -7138,24 +7251,35 @@
               label.classList.add('ui-phone-field');
               label.appendChild(phonePreview);
             } else if (type === 'checkbox') {
-              var checkboxPreview = document.createElement('span');
-              checkboxPreview.className = 'ui-contact-checkbox';
-              control = document.createElement('input');
-              control.type = 'checkbox';
-              control.disabled = true;
-              var checkboxBox = document.createElement('i');
-              checkboxBox.setAttribute('aria-hidden', 'true');
-              var checkboxText = document.createElement('b');
-              checkboxText.textContent = placeholder || fieldLabel || 'Field';
-              checkboxPreview.appendChild(control);
-              checkboxPreview.appendChild(checkboxBox);
-              checkboxPreview.appendChild(checkboxText);
-              label.appendChild(checkboxPreview);
+              var checkboxOptions = document.createElement('div');
+              checkboxOptions.className = 'ui-contact-checkbox-options';
+              (checkboxGroup ? choices : [placeholder || fieldLabel || 'Field']).forEach(function (choice, index) {
+                var checkboxPreview = document.createElement(checkboxGroup ? 'label' : 'span');
+                checkboxPreview.className = 'ui-contact-checkbox';
+                var checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.disabled = true;
+                checkbox.value = checkboxGroup ? choice : '1';
+                if (checkboxGroup && index === 0) {
+                  checkbox.setAttribute('data-ui-checkbox-group-validator', '');
+                  checkbox.required = required;
+                }
+                var checkboxBox = document.createElement('i');
+                checkboxBox.setAttribute('aria-hidden', 'true');
+                var checkboxText = document.createElement('b');
+                checkboxText.textContent = choice;
+                checkboxPreview.appendChild(checkbox);
+                checkboxPreview.appendChild(checkboxBox);
+                checkboxPreview.appendChild(checkboxText);
+                if (checkboxGroup) checkboxOptions.appendChild(checkboxPreview);
+                else label.appendChild(checkboxPreview);
+              });
+              if (checkboxGroup) label.appendChild(checkboxOptions);
             } else {
               control = document.createElement('input');
               control.type = ['email', 'tel', 'url', 'number', 'date'].indexOf(type) !== -1 ? type : 'text';
             }
-            if (type !== 'select' && type !== 'checkbox' && type !== 'tel') {
+            if (['select', 'multiselect', 'radio', 'checkbox', 'tel', 'country', 'address', 'file'].indexOf(type) === -1) {
               control.disabled = true;
               if ('placeholder' in control) control.placeholder = placeholder;
               label.appendChild(control);
@@ -7180,6 +7304,8 @@
             });
             fieldsTarget.appendChild(layoutPreview);
           });
+          if (window.HMDIA_Contact_Multiselect) window.HMDIA_Contact_Multiselect.init(fieldsTarget);
+          if (window.HMDIA_Date_Picker) window.HMDIA_Date_Picker.init(fieldsTarget);
         }
 
         var root = preview.querySelector('[data-ui-contact-root]');
@@ -7533,7 +7659,7 @@
         var subtitle = root.querySelector('.ui-head p');
         if (subtitle) { subtitle.style.setProperty('font-size', n('subtitle_font_size', 15) + 'px', 'important'); subtitle.style.setProperty('font-weight', n('subtitle_font_weight', 400), 'important'); subtitle.style.setProperty('color', c('subtitle_color', '#6b7280'), 'important'); }
         root.querySelectorAll('.ui-contact-field').forEach(function (field) { field.style.margin = n('field_margin_top', 0) + 'px ' + n('field_margin_right', 0) + 'px ' + n('field_margin_bottom', 0) + 'px ' + n('field_margin_left', 0) + 'px'; });
-        root.querySelectorAll('.ui-contact-field input,.ui-contact-field textarea,.ui-contact-field select,.ui-contact .ui-enhanced-select-trigger').forEach(function (field) {
+        root.querySelectorAll('.ui-contact-field input:not([type="radio"]):not([type="checkbox"]),.ui-contact-field textarea,.ui-contact-field select,.ui-contact .ui-enhanced-select-trigger').forEach(function (field) {
           field.style.setProperty('border-width', n('field_border_width_top', 1) + 'px ' + n('field_border_width_right', 1) + 'px ' + n('field_border_width_bottom', 1) + 'px ' + n('field_border_width_left', 1) + 'px', 'important');
           field.style.setProperty('border-style', fieldStyle, 'important');
           field.style.setProperty('border-radius', n('field_radius_top_left', 10) + 'px ' + n('field_radius_top_right', 10) + 'px ' + n('field_radius_bottom_right', 10) + 'px ' + n('field_radius_bottom_left', 10) + 'px', 'important');

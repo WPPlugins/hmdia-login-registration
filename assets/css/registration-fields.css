@@ -242,3 +242,146 @@
   border-color:var(--ui-choice-box-checked,var(--ui-primary,#4f46e5))!important;
   background:radial-gradient(circle,var(--ui-choice-check,#ffffff) 0 calc(var(--ui-choice-box-size,15px) * .22),var(--ui-choice-box-checked,var(--ui-primary,#4f46e5)) calc(var(--ui-choice-box-size,15px) * .22 + .5px))!important;
 }
+
+/* Registration choice fields reuse the Contact control surface with their own
+   assigned template values. Keep this adapter on the field, not the form. */
+.ui-field-front.ui-choice-scope{
+  --ui-contact-field-bg:var(--ui-field-bg,#fff);
+  --ui-contact-field-text:var(--ui-field-text,#111827);
+  --ui-contact-field-size:var(--ui-field-size,15px);
+  --ui-contact-field-weight:var(--ui-field-weight,400);
+  --ui-contact-field-border:var(--ui-field-border,#d1d5db);
+  --ui-contact-field-border-style:var(--ui-field-border-style,solid);
+  --ui-contact-field-border-width:var(--ui-field-border-top,1px);
+  --ui-contact-field-border-top:var(--ui-field-border-top,1px);
+  --ui-contact-field-border-right:var(--ui-field-border-right,1px);
+  --ui-contact-field-border-bottom:var(--ui-field-border-bottom,1px);
+  --ui-contact-field-border-left:var(--ui-field-border-left,1px);
+  --ui-contact-field-radius:var(--ui-field-radius-tl,9px);
+  --ui-contact-field-radius-top-left:var(--ui-field-radius-tl,9px);
+  --ui-contact-field-radius-top-right:var(--ui-field-radius-tr,9px);
+  --ui-contact-field-radius-bottom-right:var(--ui-field-radius-br,9px);
+  --ui-contact-field-radius-bottom-left:var(--ui-field-radius-bl,9px);
+  --ui-contact-field-padding-top:var(--ui-field-padding-top,10px);
+  --ui-contact-field-padding-right:var(--ui-field-padding-right,12px);
+  --ui-contact-field-padding-bottom:var(--ui-field-padding-bottom,10px);
+  --ui-contact-field-padding-left:var(--ui-field-padding-left,12px);
+  --ui-contact-field-margin-top:var(--ui-field-margin-top,0);
+  --ui-contact-field-margin-right:var(--ui-field-margin-right,0);
+  --ui-contact-field-margin-bottom:var(--ui-field-margin-bottom,0);
+  --ui-contact-field-margin-left:var(--ui-field-margin-left,0);
+  --ui-contact-label-color:var(--ui-label-color,#1f2937);
+  --ui-contact-label-size:var(--ui-label-size,13px);
+  --ui-contact-label-weight:var(--ui-label-weight,600);
+  --ui-contact-label-margin-top:var(--ui-label-margin-top,0);
+  --ui-contact-label-margin-right:var(--ui-label-margin-right,0);
+  --ui-contact-label-margin-bottom:var(--ui-label-margin-bottom,0);
+  --ui-contact-label-margin-left:var(--ui-label-margin-left,0);
+  --ui-contact-required-color:var(--ui-required-marker-color,#dc2626);
+  --ui-contact-button-bg:var(--ui-primary,#4f46e5);
+  --ui-contact-muted:var(--ui-muted,#64748b);
+  --ui-contact-error-text:var(--ui-error-text,#991b1b);
+  --ui-contact-error-border:var(--ui-error-border,#dc2626);
+  --ui-contact-choice-text-color:var(--ui-choice-text-color,var(--ui-field-text,#111827));
+  --ui-contact-choice-text-size:var(--ui-choice-text-size,var(--ui-field-size,15px));
+  --ui-contact-choice-link-color:var(--ui-choice-link-color,var(--ui-primary,#4f46e5));
+  --ui-contact-choice-box-size:var(--ui-choice-box-size,18px);
+  --ui-contact-choice-box-bg:var(--ui-choice-box-bg,#fff);
+  --ui-contact-choice-box-border-width:var(--ui-choice-box-border-width,1px);
+  --ui-contact-choice-box-border:var(--ui-choice-box-border,var(--ui-field-border,#d1d5db));
+  --ui-contact-choice-box-radius:var(--ui-choice-box-radius,5px);
+  --ui-contact-choice-box-checked:var(--ui-choice-box-checked,var(--ui-primary,#4f46e5));
+  --ui-contact-choice-check:var(--ui-choice-check,#fff);
+  --ui-contact-choice-margin-top:var(--ui-choice-margin-top,0);
+  --ui-contact-choice-margin-right:var(--ui-choice-margin-right,0);
+  --ui-contact-choice-margin-bottom:var(--ui-choice-margin-bottom,0);
+  --ui-contact-choice-margin-left:var(--ui-choice-margin-left,0);
+  position:relative!important;
+  display:block!important;
+  min-width:0!important;
+  margin:var(--ui-field-margin-top,0) var(--ui-field-margin-right,0) var(--ui-field-margin-bottom,0) var(--ui-field-margin-left,0)!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ui-field-front.ui-choice-scope>span:first-child,
+.ui-field-front.ui-choice-scope>legend{
+  display:block!important;
+  width:100%!important;
+  margin:var(--ui-label-margin-top,0) var(--ui-label-margin-right,0) var(--ui-label-margin-bottom,0) var(--ui-label-margin-left,0)!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  color:var(--ui-label-color,#1f2937)!important;
+  font-family:inherit!important;
+  font-size:var(--ui-label-size,13px)!important;
+  font-weight:var(--ui-label-weight,600)!important;
+  line-height:1.35!important;
+  text-align:start!important;
+  float:none!important;
+}
+.ui-field-front.ui-choice-scope>span:first-child>i,
+.ui-field-front.ui-choice-scope>legend>i{
+  margin-inline-start:3px!important;
+  color:var(--ui-required-marker-color,#dc2626)!important;
+  font-style:normal!important;
+  font-weight:800!important;
+}
+.ui-field-front.ui-choice-scope.ui-label-hidden>span:first-child,
+.ui-field-front.ui-choice-scope.ui-label-hidden>legend{
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  margin:-1px!important;
+  padding:0!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  clip-path:inset(50%)!important;
+  white-space:nowrap!important;
+}
+.ui-field-front.ui-choice-scope>.ui-contact-radio-options{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:8px!important;
+  min-width:0!important;
+  margin:7px 0 0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ui-field-front.ui-choice-scope[data-ui-options-layout="horizontal"]>.ui-contact-radio-options{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:flex-start!important;
+  gap:8px 20px!important;
+}
+.ui-registration-checkbox-field.ui-choice-scope>.ui-contact-checkbox{
+  display:flex!important;
+  width:100%!important;
+  margin-top:7px!important;
+}
+.ui-registration-checkbox-field.ui-choice-scope[data-ui-options-layout="horizontal"]>.ui-contact-checkbox{
+  display:inline-flex!important;
+  width:auto!important;
+}
+.ui-field-front.ui-choice-scope>.ui-contact-checkbox-options{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:8px!important;
+  min-width:0!important;
+  margin:7px 0 0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ui-field-front.ui-choice-scope[data-ui-options-layout="horizontal"]>.ui-contact-checkbox-options{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:flex-start!important;
+  gap:8px 20px!important;
+}

@@ -76,7 +76,7 @@ final class HMDIA_Registration_Privacy {
         if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
             wp_add_privacy_policy_content(
                 'HMDIA Login & Registration',
-                wp_kses_post( __( '<p>HMDIA Login & Registration may store authentication, registration, account-security, session, anti-abuse, and Contact Form submission data required to provide the features enabled by the site administrator. Contact submissions may include the visitor-provided name, email address, subject, message, custom fields, and submission time. Authentication activity may include a masked IP address, a one-way IP hash, browser/user-agent information, timestamps, and authentication event details.</p>', 'hmdia-login-registration' ) )
+                wp_kses_post( __( '<p>HMDIA Login & Registration may store authentication, registration, account-security, session, anti-abuse, and Contact Form submission data required to provide the features enabled by the site administrator. Contact submissions may include the visitor-provided name, email address, subject, message, custom fields, and submission time. Contact uploads are stored as encrypted private files with filename, type and size metadata; downloads require administrator access. Files follow the configured Contact retention period and verified privacy-erasure requests. Authentication activity may include a masked IP address, a one-way IP hash, browser/user-agent information, timestamps, and authentication event details.</p>', 'hmdia-login-registration' ) )
             );
         }
     }

@@ -210,17 +210,22 @@ class HMDIA_Registration_Frontend {
         wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), HMDIA_REGISTRATION_VERSION );
         $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
-        wp_enqueue_style( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-front' ), HMDIA_REGISTRATION_VERSION );
+        $fields_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-front' ), $fields_css_version );
+        wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-registration-fields' ), HMDIA_Registration_Contact_Form::style_version() );
         $this->captcha_assets();
         hmdia_registration_enqueue_browser_compat();
-        $script_dependencies = array( 'hmdia-registration-browser-compat' );
+        HMDIA_Registration_Contact_Form::enqueue_multiselect_assets();
+        hmdia_registration_enqueue_date_picker();
+        $script_dependencies = array( 'hmdia-registration-browser-compat', 'hmdia-registration-contact-multiselect', 'hmdia-registration-date-picker' );
         if ( class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) && ( HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_passwordless_enabled() || HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_2fa_method_enabled() ) ) {
             if ( '' !== HMDIA_Registration_Features::pro_constant( 'URL' ) ) {
                 wp_enqueue_script( HMDIA_Registration_Features::passkey_handle(), HMDIA_Registration_Features::pro_constant( 'URL' ) . 'assets/js/passkeys.js', array( 'hmdia-registration-browser-compat' ), '' !== HMDIA_Registration_Features::pro_constant( 'VERSION' ) ? HMDIA_Registration_Features::pro_constant( 'VERSION' ) : HMDIA_REGISTRATION_VERSION, true );
             }
             $script_dependencies[] = HMDIA_Registration_Features::passkey_handle();
         }
-        wp_enqueue_script( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
+        $fields_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/registration-fields.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields.js', array( 'hmdia-registration-browser-compat' ), $fields_js_version, true );
         $script_dependencies[] = 'hmdia-registration-registration-fields';
         $frontend_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/frontend.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/js/frontend.js', $script_dependencies, $frontend_js_version, true );
@@ -282,7 +287,7 @@ class HMDIA_Registration_Frontend {
             if ( HMDIA_Registration_Compatibility::has_shortcode( $content, $shortcode ) ) {
                 $this->assets();
                 if ( 'hmdia_contact_form' === $shortcode && class_exists( 'HMDIA_Registration_Contact_Form' ) && HMDIA_Registration_Contact_Form::active() ) {
-                    wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-front' ), HMDIA_REGISTRATION_VERSION );
+                    wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-front' ), HMDIA_Registration_Contact_Form::style_version() );
                 }
                 return;
             }

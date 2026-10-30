@@ -1,3 +1,7 @@
+# 2.1.8 - 2026-10-29
+
+- Keep form label typography and spacing consistent when themes or page builders apply global styles.
+
 # 2.1.7 - 2026-10-29
 
 - General improvements and bug fixes.

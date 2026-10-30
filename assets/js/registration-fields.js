@@ -202,6 +202,43 @@
         syncFull();
     }
 
+    // Contact controls keep their native validation source behind an accessible trigger.
+    function initContactProxyValidity(native, trigger, root) {
+        if (!root.closest('.ui-contact')) return false;
+        native.tabIndex = -1;
+        native.setAttribute('aria-hidden', 'true');
+        var description = trigger.getAttribute('aria-describedby') || '';
+        var error = document.createElement('small');
+        error.className = 'ui-contact-control-error';
+        error.hidden = true;
+        error.id = 'hmdia-contact-control-error-' + Math.random().toString(36).slice(2, 12);
+        error.setAttribute('role', 'alert');
+        root.parentNode.insertBefore(error, root.nextSibling);
+        function syncState() {
+            trigger.disabled = native.disabled;
+            if (native.required) trigger.setAttribute('aria-required', 'true'); else trigger.removeAttribute('aria-required');
+            if (!trigger.hasAttribute('aria-labelledby') && native.getAttribute('aria-labelledby')) trigger.setAttribute('aria-labelledby', native.getAttribute('aria-labelledby'));
+            if (native.disabled || native.validity.valid) {
+                error.hidden = true; error.textContent = '';
+                trigger.removeAttribute('aria-invalid'); root.classList.remove('is-invalid');
+                if (description) trigger.setAttribute('aria-describedby', description); else trigger.removeAttribute('aria-describedby');
+            }
+        }
+        native.addEventListener('invalid', function (event) {
+            event.preventDefault();
+            error.textContent = native.validationMessage;
+            error.hidden = false;
+            trigger.setAttribute('aria-invalid', 'true'); root.classList.add('is-invalid');
+            trigger.setAttribute('aria-describedby', (description + ' ' + error.id).trim());
+            var firstInvalid = native.form ? native.form.querySelector('input:invalid,select:invalid,textarea:invalid') : native;
+            if (firstInvalid === native) trigger.focus();
+        });
+        native.addEventListener('change', syncState);
+        if ('MutationObserver' in window) new MutationObserver(syncState).observe(native, { attributes: true, attributeFilter: ['required', 'disabled'] });
+        syncState();
+        return true;
+    }
+
     function initEnhancedSelect(root) {
         if (!root || root.dataset.savEnhancedReady === '1') return;
         root.dataset.savEnhancedReady = '1';
@@ -214,7 +251,9 @@
         var multiple = root.getAttribute('data-multiple') === '1';
         if (!native || !trigger || !value || !menu || !optionsWrap) return;
         root.classList.add('is-ready');
-        var placeholder = value.classList.contains('is-placeholder') ? value.textContent : '';
+        var contactProxy = initContactProxyValidity(native, trigger, root);
+        if (contactProxy) optionsWrap.querySelectorAll('[data-ui-enhanced-option]').forEach(function (option) { option.tabIndex = -1; });
+        var placeholder = contactProxy ? root.getAttribute('data-placeholder') || '' : (value.classList.contains('is-placeholder') ? value.textContent : '');
 
         function nativeOptions() {
             return Array.prototype.slice.call(native.options || []);
@@ -266,12 +305,14 @@
             if (focusTrigger) trigger.focus();
         }
         function open() {
+            if (contactProxy && native.disabled) return;
             menu.hidden = false;
             trigger.setAttribute('aria-expanded', 'true');
             root.classList.add('is-open');
             if (search) window.setTimeout(function () { search.focus(); }, 0);
         }
         function choose(option) {
+            if (contactProxy && native.disabled) return;
             var optionValue = option ? option.getAttribute('data-value') : null;
             if (optionValue === null) return;
             var nativeOption = nativeOptions().filter(function (item) { return item.value === optionValue; })[0];
@@ -294,6 +335,14 @@
         optionsWrap.addEventListener('keydown', function (event) {
             var option = event.target.closest('[data-ui-enhanced-option]');
             if (!option) return;
+            if (contactProxy && ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(event.key) !== -1) {
+                event.preventDefault();
+                var visible = Array.prototype.filter.call(optionsWrap.querySelectorAll('[data-ui-enhanced-option]'), function (item) { return !item.hidden && !item.disabled; });
+                var index = visible.indexOf(option);
+                var target = event.key === 'Home' ? 0 : (event.key === 'End' ? visible.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + visible.length) % visible.length);
+                if (visible[target]) visible[target].focus();
+                return;
+            }
             if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault(); choose(option);
             } else if (event.key === 'Escape') {
@@ -323,6 +372,9 @@
         document.addEventListener('pointerdown', function (event) {
             if (!menu.hidden && !root.contains(event.target)) close(false);
         });
+        if (contactProxy) root.addEventListener('focusout', function () {
+            window.setTimeout(function () { if (!root.contains(document.activeElement)) close(false); }, 0);
+        });
         native.addEventListener('change', syncOptionState);
         syncOptionState();
     }
@@ -335,6 +387,7 @@
         var name = root.querySelector('[data-ui-file-name]');
         if (!input || !trigger || !name) return;
         root.classList.add('is-ready');
+        initContactProxyValidity(input, trigger, root);
         var emptyText = name.textContent || 'No file selected';
         function sync() {
             var file = input.files && input.files[0] ? input.files[0] : null;

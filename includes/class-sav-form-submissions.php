@@ -5,6 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Stored, non-authentication form messages submitted through HMDIA Core. */
 final class HMDIA_Registration_Form_Submissions {
+    /** Request-local proof for rolling back only a just-created Contact row. */
+    private static $created_contact_submissions = array();
     const DB_VERSION = 1;
     const DB_OPTION  = 'hmdia_registration_form_submissions_db_version';
 
@@ -104,6 +106,10 @@ final class HMDIA_Registration_Form_Submissions {
         if ( ! $inserted ) {
             return 0;
         }
+        $inserted_id = absint( $wpdb->insert_id );
+        if ( 'contact' === sanitize_key( isset( $data['form_key'] ) ? $data['form_key'] : 'contact' ) ) {
+            self::$created_contact_submissions[ $inserted_id ] = true;
+        }
 
         // Keep this general-form inbox bounded even when retention is disabled.
         $count = absint( $wpdb->get_var( "SELECT COUNT(*) FROM " . self::table_name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
@@ -111,7 +117,23 @@ final class HMDIA_Registration_Form_Submissions {
             $remove = $count - 10000;
             $wpdb->query( $wpdb->prepare( "DELETE FROM " . self::table_name() . " ORDER BY id ASC LIMIT %d", $remove ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
         }
-        return absint( $wpdb->insert_id );
+        return $inserted_id;
+    }
+
+    /** Remove a failed, undelivered Contact save from this request only. */
+    public static function discard_failed_contact_submission( $id ) {
+        $id = absint( $id );
+        if ( ! $id || empty( self::$created_contact_submissions[ $id ] ) || ! self::table_ready() ) {
+            return false;
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Exact request-owned row rollback; this is not a public deletion endpoint.
+        $removed = 0 < (int) $wpdb->delete( self::table_name(), array( 'id' => $id, 'form_key' => 'contact', 'status' => 'new', 'admin_email_sent' => 0, 'user_email_sent' => 0 ), array( '%d', '%s', '%s', '%d', '%d' ) );
+        if ( $removed ) {
+            unset( self::$created_contact_submissions[ $id ] );
+            do_action( 'hmdia_registration_contact_submission_deleted', $id );
+        }
+        return $removed;
     }
 
     public static function update_delivery( $id, $admin_sent, $user_sent ) {
@@ -297,6 +319,7 @@ final class HMDIA_Registration_Form_Submissions {
                 <div class="sav-submission-drawer-meta"><span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span><span><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></span></div>
                 <div class="sav-submission-sender"><div class="sav-submission-avatar" aria-hidden="true"><?php echo esc_html( strtoupper( substr( $row->sender_name ? $row->sender_name : $row->sender_email, 0, 1 ) ) ); ?></div><div><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><?php if ( is_email( $row->sender_email ) ) : ?><a href="mailto:<?php echo esc_attr( $row->sender_email ); ?>"><?php echo esc_html( $row->sender_email ); ?></a><?php endif; ?></div></div>
                 <dl class="sav-submission-values"><?php foreach ( $payload as $key => $value ) : ?><div><dt><?php echo esc_html( ucwords( str_replace( '_', ' ', $key ) ) ); ?></dt><dd><?php echo nl2br( esc_html( (string) $value ) ); ?></dd></div><?php endforeach; ?></dl>
+                <?php do_action( 'hmdia_registration_form_submission_attachments', $row ); ?>
                 <div class="sav-submission-delivery"><span class="<?php echo $row->admin_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->admin_email_sent ? __( 'Admin email sent', 'hmdia-login-registration' ) : __( 'Admin email not sent', 'hmdia-login-registration' ) ); ?></span><span class="<?php echo $row->user_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->user_email_sent ? __( 'Confirmation sent', 'hmdia-login-registration' ) : __( 'Confirmation not sent', 'hmdia-login-registration' ) ); ?></span></div>
                 <footer><?php if ( 'spam' !== $row->status ) { self::action_form( $row->id, 'spam', __( 'Mark as spam', 'hmdia-login-registration' ) ); } else { self::action_form( $row->id, 'read', __( 'Not spam', 'hmdia-login-registration' ) ); } ?><?php self::action_form( $row->id, 'trash', __( 'Move to trash', 'hmdia-login-registration' ), 'sav-danger-action' ); ?></footer>
             </section>
@@ -467,6 +490,10 @@ final class HMDIA_Registration_Form_Submissions {
         }
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
-        return 0 < (int) $wpdb->delete( self::table_name(), array( 'sender_email' => $email ), array( '%s' ) );
+        $removed = 0 < (int) $wpdb->delete( self::table_name(), array( 'sender_email' => $email ), array( '%s' ) );
+        if ( $removed ) {
+            do_action( 'hmdia_registration_contact_submissions_erased', $email );
+        }
+        return $removed;
     }
 }

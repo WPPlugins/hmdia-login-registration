@@ -465,7 +465,7 @@
   .sav-admin-wrap .sav-license-intro-actions .button{width:100%}
 }
 
-/* Primary navigation keeps its documentation and version outside the independently scrolling tabs. */
+/* Primary navigation keeps help links and the version outside the independently scrolling tabs. */
 .sav-admin-wrap .sav-tabs{flex-wrap:nowrap;align-items:center;min-width:0}
 .sav-admin-wrap .sav-tabs .sav-tabs-list{flex:1 1 0;min-width:0;overflow-x:auto}
 .sav-admin-wrap .hmdia-registration-header-meta{display:flex;flex:0 0 auto;align-items:center;gap:3px;margin-inline-start:auto;min-width:0}
@@ -476,5 +476,13 @@
 .sav-admin-wrap .sav-tabs button[data-tab]:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 .sav-admin-wrap .hmdia-registration-analytics-link{margin:0 0 12px}
 @media(max-width:782px){.sav-admin-wrap .sav-tabs{position:relative;top:auto}.sav-admin-wrap .hmdia-registration-header-version{font-size:11px;padding-inline:8px}}
-@media(max-width:600px){.sav-admin-wrap .sav-tabs{flex-wrap:wrap;gap:3px}.sav-admin-wrap .sav-tabs .sav-tabs-list{flex-basis:100%}.sav-admin-wrap .hmdia-registration-header-meta{width:100%;justify-content:flex-end}.sav-admin-wrap .hmdia-registration-header-documentation{font-size:12px;padding-inline:8px}}
+@media(max-width:600px){.sav-admin-wrap .sav-tabs{flex-wrap:wrap;gap:3px}.sav-admin-wrap .sav-tabs .sav-tabs-list{flex-basis:100%}.sav-admin-wrap .hmdia-registration-header-meta{width:100%;flex-wrap:wrap;justify-content:flex-end}.sav-admin-wrap .hmdia-registration-header-documentation{font-size:12px;padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.sav-admin-wrap .hmdia-registration-header-documentation{transition:none}}
+
+/* Locked webhook preview shares the Tools control scale without loading Pro assets. */
+.sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body{padding:4px 25px 25px;min-width:0}
+.sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body>p{margin:10px 0;padding:0;color:#475569;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px}
+.sav-admin-wrap .sav-webhooks-preview .button:disabled{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:auto;min-height:34px;padding:5px 12px;border:1px solid #d9dee7!important;border-radius:8px;background:#f1f5f9!important;color:#64748b!important;font:600 12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:none;text-shadow:none;cursor:not-allowed;opacity:1}
+.sav-admin-wrap .sav-webhooks-preview .button .dashicons{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;width:16px;height:16px;margin:0;padding:0;font-size:16px;line-height:1!important;vertical-align:middle}
+@media(max-width:640px){.sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body{padding:4px 14px 18px}}

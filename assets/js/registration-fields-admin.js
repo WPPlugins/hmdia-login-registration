@@ -46,9 +46,33 @@
         icon.setAttribute('aria-hidden', 'true');
         icon.innerHTML = fieldTypeIconSvg(type || 'text');
         var label = document.createElement('span');
-        label.textContent = text || 'Input field';
+        label.textContent = text || 'Input';
         badge.appendChild(icon);
         badge.appendChild(label);
+    }
+
+    var choicePreviewSequence = 0;
+
+    function choicePreviewMarkup(type, label, placeholder, options, required, layout) {
+        var id = 'hmdia-registration-preview-choice-' + (++choicePreviewSequence);
+        var marker = required ? '<i class="ui-required-marker" aria-hidden="true">*</i>' : '';
+        var title = esc(label) + marker;
+        var direction = layout === 'horizontal' ? 'horizontal' : 'vertical';
+        if (type === 'checkbox') {
+            if (options.length) {
+                return '<fieldset class="ui-field-front ui-choice-scope ui-registration-checkbox-field" data-ui-checkbox-group' + (required ? ' data-ui-checkbox-group-required' : '') + ' data-ui-options-layout="' + direction + '"><legend id="' + id + '">' + title + '</legend><div class="ui-contact-checkbox-options">' + options.map(function (option, index) { return '<label class="ui-contact-checkbox"><input type="checkbox" value="' + esc(option) + '"' + (index === 0 ? ' data-ui-checkbox-group-validator' + (required ? ' required aria-required="true"' : '') : '') + ' disabled><i aria-hidden="true"></i><b>' + esc(option) + '</b></label>'; }).join('') + '</div></fieldset>';
+            }
+            return '<div class="ui-field-front ui-choice-scope ui-registration-checkbox-field" data-ui-options-layout="' + direction + '"><span id="' + id + '">' + title + '</span><div class="ui-contact-checkbox-options"><label class="ui-contact-checkbox"><input type="checkbox" value="1" disabled><i aria-hidden="true"></i><b>' + esc(label) + '</b></label></div></div>';
+        }
+        if (type === 'radio') {
+            return '<fieldset class="ui-field-front ui-choice-scope ui-contact-field-radio" data-ui-options-layout="' + direction + '"><legend id="' + id + '">' + title + '</legend><div class="ui-contact-radio-options">' + options.map(function (option) { return '<label class="ui-contact-radio-option"><input type="radio" value="' + esc(option) + '" disabled><span>' + esc(option) + '</span></label>'; }).join('') + '</div></fieldset>';
+        }
+        var wording = window.HMDIA_Contact_Multiselect_Text || {};
+        var placeholderSetting = document.querySelector('input[type="checkbox"][name="sav[reg_show_placeholders]"]');
+        var showPlaceholder = !placeholderSetting || placeholderSetting.checked;
+        var multiple = type === 'multiselect';
+        var prompt = showPlaceholder ? (placeholder || (multiple ? (wording.placeholder || 'Select options') : (wording.singlePlaceholder || 'Select an option'))) : '';
+        return '<div class="ui-field-front ui-custom-field-front ui-choice-scope" data-ui-choice-select><span id="' + id + '">' + title + '</span><select disabled' + (multiple ? ' multiple size="' + Math.max(2, Math.min(5, options.length)) + '"' : '') + ' aria-labelledby="' + id + '" data-ui-contact-multi-native data-sav-native-select data-placeholder="' + esc(prompt) + '" data-remove-label="' + esc(wording.removeLabel || 'Remove %s') + '" data-selected-label="' + esc(wording.selectedLabel || '%d options selected') + '" data-empty-label="' + esc(wording.emptyLabel || 'No options available') + '">' + (multiple ? '' : '<option value=""></option>') + options.map(function (option) { return '<option value="' + esc(option) + '">' + esc(option) + '</option>'; }).join('') + '</select></div>';
     }
 
     function initBuilder(builder) {
@@ -77,9 +101,10 @@
             if (!row || !row.hasAttribute('data-ui-custom-field-row')) return;
             var type = row.querySelector('[data-ui-cf-type]');
             var optionsWrap = row.querySelector('[data-ui-cf-options-wrap]');
+            var layoutWrap = row.querySelector('[data-ui-cf-options-layout-wrap]');
             var placeholderWrap = row.querySelector('.ui-cf-placeholder');
             if (!type) return;
-            var choice = type.value === 'select' || type.value === 'multiselect' || type.value === 'radio';
+            var choice = type.value === 'select' || type.value === 'multiselect' || type.value === 'checkbox' || type.value === 'radio';
             var requiredWrap = row.querySelector('.ui-custom-required-field');
             var requiredInput = row.querySelector('[data-ui-cf-required]');
             var numberSettings = row.querySelector('[data-ui-cf-number-settings]');
@@ -88,6 +113,7 @@
             var addressNote = row.querySelector('[data-ui-cf-address-note]');
             var countryDefault = row.querySelector('[data-ui-cf-country-default]');
             if (optionsWrap) optionsWrap.hidden = !choice;
+            if (layoutWrap) layoutWrap.hidden = type.value !== 'checkbox' && type.value !== 'radio';
             if (placeholderWrap) placeholderWrap.hidden = type.value === 'checkbox' || type.value === 'radio' || type.value === 'hidden' || type.value === 'address' || type.value === 'file';
             if (requiredWrap) requiredWrap.hidden = type.value === 'hidden';
             if (type.value === 'hidden' && requiredInput) requiredInput.checked = false;
@@ -96,7 +122,7 @@
             if (fileNote) fileNote.hidden = type.value !== 'file';
             if (addressNote) addressNote.hidden = type.value !== 'address';
             if (countryDefault) countryDefault.hidden = type.value !== 'phone' && type.value !== 'country';
-            if (choice) {
+            if (choice && type.value !== 'checkbox') {
                 var options = row.querySelector('[data-ui-cf-options]');
                 if (options && !options.value.trim()) options.value = 'Option 1\nOption 2';
             }
@@ -144,7 +170,12 @@
                 if (type === 'hidden') return;
                 var placeholder = placeholderEl ? placeholderEl.value.trim() : '';
                 var options = parseOptions(optionsEl ? optionsEl.value : '');
-                if (!options.length) options = ['Option 1', 'Option 2'];
+                if (!options.length && type !== 'checkbox') options = ['Option 1', 'Option 2'];
+                var layoutEl = row.querySelector('[data-ui-cf-options-layout]');
+                if (['select', 'multiselect', 'checkbox', 'radio'].indexOf(type) !== -1) {
+                    html += choicePreviewMarkup(type, label, placeholder, options, !!(requiredEl && requiredEl.checked), layoutEl ? layoutEl.value : 'vertical');
+                    return;
+                }
                 var required = requiredEl && requiredEl.checked ? '<i class="ui-required-marker">*</i>' : '';
                 html += '<div class="ui-preview-custom-field ui-preview-custom-type-' + esc(type) + '">';
                 if (type === 'checkbox') {
@@ -180,6 +211,7 @@
                 html += '</div>';
             });
             preview.innerHTML = html;
+            if (window.HMDIA_Contact_Multiselect) window.HMDIA_Contact_Multiselect.init(preview);
         }
 
         function updateSummary(row) {
@@ -302,6 +334,11 @@
         list.addEventListener('change', function (event) {
             var row = event.target.closest('[data-ui-registration-field-row]');
             if (!row) return;
+            if (event.target.matches('[data-ui-cf-type]') && event.target.value === 'checkbox') {
+                var checkboxOptions = row.querySelector('[data-ui-cf-options]');
+                var wording = window.HMDIA_Registration_Admin || {};
+                if (checkboxOptions && !checkboxOptions.value.trim()) checkboxOptions.value = (wording.choiceOptionOne || 'Option 1') + '\n' + (wording.choiceOptionTwo || 'Option 2');
+            }
             setConditional(row);
             updateSummary(row);
             syncPreview();
