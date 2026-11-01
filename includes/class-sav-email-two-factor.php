@@ -334,7 +334,10 @@ final class HMDIA_Registration_Email_Two_Factor {
         }
         $cookie_allowed = null;
         $new_token = '';
-        $observe_cookie = static function ( $send, $expire, $expiration, $user_id, $scheme, $token ) use ( &$cookie_allowed, &$new_token, $user ) {
+        $observe_cookie = static function ( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) use ( &$cookie_allowed, &$new_token, $user ) {
+            if ( func_num_args() < 6 ) {
+                return $send;
+            }
             if ( (int) $user_id === $user->ID && $expiration > 0 ) {
                 $cookie_allowed = (bool) $send;
                 $new_token = is_string( $token ) ? $token : '';
@@ -359,7 +362,7 @@ final class HMDIA_Registration_Email_Two_Factor {
             wp_set_current_user( 0 );
             return new WP_Error( 'sav_auth_cookie_rejected', __( 'Sign-in was blocked by the site security checks. Please try another sign-in method or contact the site administrator.', 'hmdia-login-registration' ) );
         }
-        do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Native WordPress hook name.
+        do_action( 'wp_login', $user->user_login, $user, 'two-factor' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Native WordPress hook name; the optional label follows successful verification and cookie checks.
         do_action( 'hmdia_login_completed', $user, (bool) $remember );
         return true;
     }
@@ -545,7 +548,12 @@ final class HMDIA_Registration_Email_Two_Factor {
         return (bool) apply_filters( 'sav_allow_external_auth_cookie_handoff', false, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Legacy public hook retained for compatibility.
     }
 
-    public function filter_auth_cookies( $send, $expire, $expiration, $user_id, $scheme, $token ) {
+    public function filter_auth_cookies( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) {
+        // Third-party probes may omit WordPress's cookie context. They must not
+        // grant a session or consume a one-use authorization for the real call.
+        if ( func_num_args() < 6 ) {
+            return $send;
+        }
         if ( ! $send ) {
             unset( self::$authorized_cookie_users[ absint( $user_id ) ] );
             return false;

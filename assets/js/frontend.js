@@ -127,26 +127,34 @@
     document.querySelectorAll('[data-ui-captcha="turnstile"]').forEach(function (el) {
       if (el.getAttribute('data-ui-widget-id')) return;
       var form = el.closest('form');
+      var view = form && form.closest('.ui-view');
+      var googleForm = view && view.querySelector('[data-hmdia-google-button]') && /^(login|register)$/.test(form.getAttribute('data-ui-form'));
       try {
         var id = window.turnstile.render(el, {
           sitekey: el.getAttribute('data-sitekey') || '',
           action: el.getAttribute('data-action') || 'sav_form',
           theme: 'auto',
           size: 'flexible',
+          appearance: googleForm ? 'interaction-only' : 'always',
           retry: 'auto',
           'retry-interval': 8000,
           'refresh-expired': 'auto',
           'refresh-timeout': 'auto',
           callback: function () {
+            el.dataset.uiCaptchaState = 'ready';
             if (form) status(form, '', '');
           },
+          'before-interactive-callback': function () { el.dataset.uiCaptchaState = 'interactive'; },
           'expired-callback': function () {
+            el.dataset.uiCaptchaState = 'expired';
             if (form) status(form, (HMDIA_Login_Frontend.strings && HMDIA_Login_Frontend.strings.captchaRequired) || 'Please complete the security verification.', 'error');
           },
           'timeout-callback': function () {
             try { window.turnstile.reset(id); } catch (e) {}
           },
           'error-callback': function (code) {
+            el.dataset.uiCaptchaState = 'error';
+            el.dataset.uiCaptchaError = turnstileErrorMessage(code);
             if (form) status(form, turnstileErrorMessage(code), 'error');
             return false;
           }
@@ -689,6 +697,7 @@
   }
 
   function initRoot(root) {
+    if (!window.HMDIA_Login_Frontend || !HMDIA_Login_Frontend.ajaxUrl || !HMDIA_Login_Frontend.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
     root.addEventListener('click', function (e) {
       var passwordToggle = e.target.closest('[data-ui-password-toggle]');
       if (passwordToggle) {
@@ -959,6 +968,7 @@
           status(form, message, 'error');
         });
       });
+      HMDIA_Registration_Compat.formReady(form);
     });
 
     var initialLoginMethod = root.querySelector('[data-ui-form="login"] [data-ui-auth-method]');

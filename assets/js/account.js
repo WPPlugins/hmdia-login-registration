@@ -1,7 +1,7 @@
 (function () {
     'use strict';
     document.addEventListener('DOMContentLoaded', function () {
-        if (!window.HMDIA_Login_Account) return;
+        if (!window.HMDIA_Login_Account || !HMDIA_Login_Account.ajaxUrl || !HMDIA_Login_Account.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
         var roots = document.querySelectorAll('[data-ui-account]');
         if (!roots.length) return;
         function message(el, text, ok) {
@@ -245,6 +245,7 @@
                         btn.textContent = old;
                     });
                 });
+                HMDIA_Registration_Compat.formReady(profileForm);
             });
             var passwordForms = root.querySelectorAll('[data-ui-account-password-form]');
             passwordForms.forEach(function (passwordForm) {
@@ -286,6 +287,7 @@
                         btn.textContent = old;
                     });
                 });
+                HMDIA_Registration_Compat.formReady(passwordForm);
             });
             var logoutButtons = root.querySelectorAll('[data-ui-account-logout-others]');
             logoutButtons.forEach(function (logoutOthers) {

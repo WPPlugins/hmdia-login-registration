@@ -284,6 +284,38 @@ class HMDIA_Registration_Registration_Fields {
         return isset( $countries[ $iso ] ) ? $iso : 'US';
     }
 
+    /** Address controls share the same saved visibility map in both form builders. */
+    public static function address_part_labels() {
+        return array(
+            'line1'   => __( 'Address line 1', 'hmdia-login-registration' ),
+            'line2'   => __( 'Address line 2', 'hmdia-login-registration' ),
+            'city'    => __( 'City', 'hmdia-login-registration' ),
+            'state'   => __( 'State / Province', 'hmdia-login-registration' ),
+            'postal'  => __( 'Postal / ZIP code', 'hmdia-login-registration' ),
+            'country' => __( 'Country', 'hmdia-login-registration' ),
+        );
+    }
+
+    public static function address_parts( $field ) {
+        $parts = array_fill_keys( array_keys( self::address_part_labels() ), 1 );
+        if ( ! is_array( $field ) || ! array_key_exists( 'address_parts', $field ) || ! is_array( $field['address_parts'] ) ) {
+            return $parts;
+        }
+        foreach ( $parts as $part => $enabled ) {
+            $parts[ $part ] = isset( $field['address_parts'][ $part ] ) && in_array( $field['address_parts'][ $part ], array( 1, '1', true ), true ) ? 1 : 0;
+        }
+        return $parts;
+    }
+
+    /** An unset address default stays empty, preserving existing address forms. */
+    public static function address_default_country( $field ) {
+        if ( ! is_array( $field ) || ! isset( $field['address_default_country'] ) || ! is_string( $field['address_default_country'] ) ) {
+            return '';
+        }
+        $country = strtoupper( trim( $field['address_default_country'] ) );
+        return isset( self::countries()[ $country ] ) ? $country : '';
+    }
+
     public static function country_options() {
         $options = array();
         foreach ( self::countries() as $iso => $country ) {
@@ -462,6 +494,8 @@ class HMDIA_Registration_Registration_Fields {
                 'step'            => $step,
                 'default_value'   => $default_value,
                 'default_country' => $default_country,
+                'address_parts' => self::address_parts( $field ),
+                'address_default_country' => self::address_default_country( $field ),
             );
         }
         return $clean;
@@ -1063,6 +1097,8 @@ class HMDIA_Registration_Registration_Fields {
         $step = isset( $field['step'] ) ? $field['step'] : '';
         $default_value = isset( $field['default_value'] ) ? $field['default_value'] : '';
         $default_country = self::normalize_country( isset( $field['default_country'] ) && $field['default_country'] ? $field['default_country'] : self::default_country() );
+        $address_parts = self::address_parts( $field );
+        $address_default_country = self::address_default_country( $field );
         ?>
         <div class="ui-custom-field-row ui-registration-field-row" draggable="false" data-ui-custom-field-row data-ui-registration-field-row data-index="<?php echo esc_attr( $index_attr ); ?>">
             <input type="hidden" name="sav[reg_field_order][]" value="<?php echo esc_attr( $order_token ); ?>" data-ui-field-order>
@@ -1094,7 +1130,14 @@ class HMDIA_Registration_Registration_Fields {
                 <label class="ui-field ui-custom-hidden-settings" data-ui-cf-hidden-settings <?php echo 'hidden' === $field['type'] ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default value', 'hmdia-login-registration' ); ?></span><input type="text" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][default_value]" value="<?php echo esc_attr( $default_value ); ?>" maxlength="500" placeholder="<?php esc_attr_e( 'Stored with the registration', 'hmdia-login-registration' ); ?>" data-ui-cf-default></label>
                 <label class="ui-field ui-custom-country-default" data-ui-cf-country-default <?php echo in_array( $field['type'], array( 'phone', 'country' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][default_country]" data-ui-cf-default-country><?php foreach ( self::countries() as $country_iso => $country_item ) : ?><option value="<?php echo esc_attr( $country_iso ); ?>" <?php selected( $default_country, $country_iso ); ?>><?php echo esc_html( self::flag( $country_iso ) . ' ' . $country_item['name'] . ' (' . $country_item['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
                 <div class="ui-custom-file-note" data-ui-cf-file-note <?php echo 'file' === $field['type'] ? '' : 'hidden'; ?>><span class="dashicons dashicons-lock" aria-hidden="true"></span><span><?php esc_html_e( 'Allowed: JPG, PNG, WebP, PDF, DOCX, TXT. Maximum 5 MB.', 'hmdia-login-registration' ); ?></span></div>
-                <div class="ui-custom-address-note" data-ui-cf-address-note <?php echo 'address' === $field['type'] ? '' : 'hidden'; ?>><span class="dashicons dashicons-location" aria-hidden="true"></span><span><?php esc_html_e( 'Address includes line 1, line 2, city, state/province, postal/ZIP code, and country.', 'hmdia-login-registration' ); ?></span></div>
+                <div class="ui-custom-address-settings" data-ui-cf-address-settings <?php echo 'address' === $field['type'] ? '' : 'hidden'; ?>>
+                    <div class="ui-custom-field-grid">
+                        <?php foreach ( self::address_part_labels() as $part => $part_label ) : ?>
+                            <label class="ui-field ui-custom-required-field"><span><?php echo esc_html( $part_label ); ?></span><span class="ui-custom-required-control"><input type="hidden" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][address_parts][<?php echo esc_attr( $part ); ?>]" value="0"><span class="sav-switch"><input type="checkbox" name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][address_parts][<?php echo esc_attr( $part ); ?>]" value="1" <?php checked( ! empty( $address_parts[ $part ] ) ); ?> data-ui-cf-address-part="<?php echo esc_attr( $part ); ?>" data-ui-cf-address-label="<?php echo esc_attr( $part_label ); ?>"><i></i></span></span></label>
+                        <?php endforeach; ?>
+                    </div>
+                    <label class="ui-field ui-custom-country-default" data-ui-cf-address-country-default <?php echo ! empty( $address_parts['country'] ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="sav[reg_custom_fields][<?php echo esc_attr( $index_attr ); ?>][address_default_country]" data-ui-cf-address-default-country data-sav-country-searchable data-sav-search-placeholder="<?php esc_attr_e( 'Search country or calling code', 'hmdia-login-registration' ); ?>" data-sav-search-empty="<?php esc_attr_e( 'No countries found.', 'hmdia-login-registration' ); ?>"><option value=""><?php esc_html_e( 'Select a country', 'hmdia-login-registration' ); ?></option><?php foreach ( self::countries() as $country_iso => $country_item ) : ?><option value="<?php echo esc_attr( $country_iso ); ?>" data-country-flag="<?php echo esc_attr( self::flag( $country_iso ) ); ?>" data-country-dial="<?php echo esc_attr( $country_item['dial'] ); ?>" data-country-name="<?php echo esc_attr( $country_item['name'] ); ?>" <?php selected( $address_default_country, $country_iso ); ?>><?php echo esc_html( self::flag( $country_iso ) . ' ' . $country_item['name'] . ' (' . $country_item['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
+                </div>
             </div>
         </div>
         <?php
@@ -1108,6 +1151,10 @@ class HMDIA_Registration_Registration_Fields {
 
     private static function render_admin_preview_field( $field ) {
         if ( 'hidden' === $field['type'] ) {
+            return;
+        }
+        if ( 'address' === $field['type'] ) {
+            self::render_address_preview( $field );
             return;
         }
         if ( in_array( $field['type'], array( 'select', 'multiselect', 'checkbox', 'radio' ), true ) ) {
@@ -1145,6 +1192,25 @@ class HMDIA_Registration_Registration_Fields {
                     <div class="ui-preview-custom-control"><?php echo esc_html( 'email' === $field['type'] ? ( $field['placeholder'] ?: 'name@example.com' ) : ( 'url' === $field['type'] ? ( $field['placeholder'] ?: 'https://example.com' ) : $placeholder ) ); ?></div>
                 <?php endif; ?>
             <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    public static function render_address_preview( $field ) {
+        $parts = self::address_parts( $field );
+        if ( ! array_filter( $parts ) ) {
+            return;
+        }
+        $countries = self::countries();
+        $country = self::address_default_country( $field );
+        ?>
+        <div class="ui-preview-custom-field ui-preview-custom-type-address" data-preview-custom-key="<?php echo esc_attr( $field['key'] ); ?>">
+            <span class="ui-preview-custom-label"><?php echo esc_html( $field['label'] ); ?><?php if ( ! empty( $field['required'] ) ) : ?><i class="ui-required-marker">*</i><?php endif; ?></span>
+            <div class="ui-preview-address-grid">
+                <?php foreach ( self::address_part_labels() as $part => $part_label ) : if ( empty( $parts[ $part ] ) ) { continue; } ?>
+                    <div class="ui-preview-custom-control<?php echo in_array( $part, array( 'line1', 'line2' ), true ) ? ' is-full' : ''; ?><?php echo 'country' === $part ? ' is-select' : ''; ?>"><?php if ( 'country' === $part ) : ?><span><?php echo esc_html( $country ? $countries[ $country ]['name'] : __( 'Select a country', 'hmdia-login-registration' ) ); ?></span><i aria-hidden="true"></i><?php else : echo esc_html( $part_label ); endif; ?></div>
+                <?php endforeach; ?>
+            </div>
         </div>
         <?php
     }

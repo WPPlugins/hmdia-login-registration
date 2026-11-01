@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.8
+Stable tag: 2.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,13 @@ Build custom registration, login, account and contact forms with free Email OTP 
 HMDIA Registration & Login helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
 The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
+
+= Video tutorials =
+
+https://www.youtube.com/watch?v=s42ikKZQ6iQ
+
+[Watch all video tutorials](https://hmdia.com/wp-login-registration/video-tutorials/)
+
 
 = Free features =
 
@@ -116,6 +123,14 @@ Visit our [complete FAQ](https://hmdia.com/wp-login-registration/faq/) for more 
 
 
 == Changelog ==
+
+= 2.1.9 =
+* Improve Google sign-in and registration.
+* Add address field visibility controls and a default country option.
+* Improve contact form email layout and styling.
+* Improve compatibility with caching plugins.
+* Improve sign-in activity records and Diagnostics.
+* General security and stability improvements.
 
 = 2.1.8 =
 * Add Multi-select, Radio, Country, Address, Upload and Hidden contact fields.

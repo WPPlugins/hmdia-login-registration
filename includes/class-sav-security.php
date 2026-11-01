@@ -406,6 +406,20 @@ final class HMDIA_Registration_Security {
         }
     }
 
+    /** Hidden during normal loading, with a JavaScript-disabled fallback. */
+    public static function form_script_notice( $surface = 'frontend' ) {
+        $classes = array(
+            'frontend' => 'ui-notice ui-notice-info',
+            'account' => 'ui-account-message is-error',
+            'admin' => 'sav-user-modal-message is-error',
+        );
+        $class = isset( $classes[ $surface ] ) ? $classes[ $surface ] : $classes['frontend'];
+        $message = esc_html__( 'If this form stays unavailable, enable JavaScript and reload this page.', 'hmdia-login-registration' );
+        return '<div class="hmdia-form-script-notice ' . esc_attr( $class ) . '" data-hmdia-form-script-notice hidden role="status">'
+            . $message . '</div><noscript><div class="hmdia-form-noscript-notice ' . esc_attr( $class ) . '" role="status">'
+            . $message . '</div></noscript>';
+    }
+
     /**
      * HTML permitted in the plugin's own forms and icon renderers. Unlike the
      * post-content allowlist, this preserves controls, nonce fields and SVG icons.
@@ -458,6 +472,7 @@ final class HMDIA_Registration_Security {
         foreach ( array( 'div', 'span', 'main', 'section', 'nav', 'a', 'p', 'ul', 'li' ) as $tag ) {
             $allowed[ $tag ] = array_merge( isset( $allowed[ $tag ] ) ? $allowed[ $tag ] : array(), $common );
         }
+        $allowed['noscript'] = array();
         // Do not inherit active-content extensions from a post-content filter.
         unset( $allowed['script'], $allowed['style'], $allowed['iframe'], $allowed['object'], $allowed['embed'], $allowed['foreignobject'] );
         foreach ( $allowed as $tag => $attributes ) {

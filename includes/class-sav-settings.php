@@ -17,6 +17,7 @@ class HMDIA_Registration_Settings {
     const GENERAL_SETTINGS_SIGNIN_SLOT_VERSION = 1;
     /** Shared registry fields participate in Core's own settings dirty tracker. */
     const SETTINGS_DIRTY_SOURCE_API_VERSION = 1;
+    const CACHE_NOTICE_DISMISSED_META = 'hmdia_registration_cache_notice_dismissed';
     use HMDIA_Registration_Settings_Migrations;
     use HMDIA_Registration_Settings_Pages;
     use HMDIA_Registration_Settings_Wizard;
@@ -406,6 +407,46 @@ class HMDIA_Registration_Settings {
         add_action( 'wp_ajax_hmdia_registration_test_captcha', array( $this, 'test_captcha_connection' ) );
         add_action( 'wp_ajax_hmdia_registration_test_sms', array( $this, 'test_sms_connection' ) );
         add_action( 'wp_ajax_hmdia_registration_set_uninstall_cleanup', array( $this, 'set_uninstall_cleanup_preference' ) );
+        add_action( 'wp_ajax_hmdia_registration_dismiss_cache_notice', array( $this, 'dismiss_cache_notice' ) );
+    }
+
+    /** Save only the current administrator's cache-guidance dismissal. */
+    public function dismiss_cache_notice() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array( 'message' => __( 'You are not allowed to dismiss this notice.', 'hmdia-login-registration' ) ), 403 );
+        }
+        if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+            wp_send_json_error( array( 'message' => __( 'Use a POST request to dismiss this notice.', 'hmdia-login-registration' ) ), 405 );
+        }
+        if ( ! wp_verify_nonce( HMDIA_Registration_Security::post_scalar( 'nonce', 128 ), 'hmdia_registration_dismiss_cache_notice' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
+        }
+        $user_id = get_current_user_id();
+        $saved = update_user_meta( $user_id, self::CACHE_NOTICE_DISMISSED_META, '1' );
+        if ( false === $saved && '1' !== get_user_meta( $user_id, self::CACHE_NOTICE_DISMISSED_META, true ) ) {
+            wp_send_json_error( array( 'message' => __( 'The notice could not be dismissed. Please try again.', 'hmdia-login-registration' ) ), 500 );
+        }
+        wp_send_json_success();
+    }
+
+    /** Informational popup, independent of settings saving and setup onboarding. */
+    public function render_cache_notice( $wizard_open = false ) {
+        if ( $wizard_open || ! current_user_can( 'manage_options' ) || '1' === get_user_meta( get_current_user_id(), self::CACHE_NOTICE_DISMISSED_META, true ) ) {
+            return;
+        }
+        ?>
+        <aside class="hmdia-registration-cache-notice" data-hmdia-cache-notice hidden role="region" aria-labelledby="hmdia-registration-cache-notice-title" aria-live="polite" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'hmdia_registration_dismiss_cache_notice' ) ); ?>" data-dismiss-error="<?php esc_attr_e( 'The notice could not be dismissed. Please try again, or refresh the page if your session has expired.', 'hmdia-login-registration' ); ?>">
+            <button type="button" data-hmdia-cache-notice-dismiss aria-label="<?php esc_attr_e( 'Dismiss cache guidance', 'hmdia-login-registration' ); ?>"><span aria-hidden="true">&times;</span></button>
+            <div class="hmdia-registration-cache-notice-welcome"><strong><?php esc_html_e( 'Welcome to HMDIA!', 'hmdia-login-registration' ); ?></strong><p><?php esc_html_e( 'Thank you for trying HMDIA Login & Registration.', 'hmdia-login-registration' ); ?></p></div>
+            <header class="hmdia-registration-cache-notice-heading">
+                <svg class="hmdia-registration-cache-notice-info" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+                <div><span class="hmdia-registration-cache-notice-eyebrow"><?php esc_html_e( 'Important setup step', 'hmdia-login-registration' ); ?></span><h2 id="hmdia-registration-cache-notice-title"><?php esc_html_e( 'Check your cache settings', 'hmdia-login-registration' ); ?></h2></div>
+            </header>
+            <p><?php echo wp_kses( __( 'Exclude your <strong>login, registration, password reset, account and protected pages</strong> from caching, then clear your cache.', 'hmdia-login-registration' ), array( 'strong' => array() ) ); ?></p>
+            <a data-hmdia-cache-notice-guidance href="<?php echo esc_url( admin_url( 'admin.php?page=hmdia-registration-settings&cache_guidance=1' ) . '#tools-diagnostics' ); ?>"><?php esc_html_e( 'Review cache setup', 'hmdia-login-registration' ); ?></a>
+            <p data-hmdia-cache-notice-error role="alert" hidden></p>
+        </aside>
+        <?php
     }
 
     /**
@@ -2350,6 +2391,10 @@ SVG;
         $sav_admin_dependencies[] = 'hmdia-registration-settings-save-bar';
         $sav_admin_dependencies[] = 'hmdia-registration-settings-view';
         wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, $admin_js_version, true );
+        $cache_notice_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/cache-notice.css' ), 0, 12 );
+        $cache_notice_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/cache-notice.js' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-cache-notice', HMDIA_REGISTRATION_URL . 'assets/css/cache-notice.css', array( 'hmdia-registration-admin-components' ), $cache_notice_css_version );
+        wp_enqueue_script( 'hmdia-registration-cache-notice', HMDIA_REGISTRATION_URL . 'assets/js/cache-notice.js', array( 'hmdia-registration-admin' ), $cache_notice_js_version, true );
         $fields_admin_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/registration-fields-admin.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-registration-fields-admin', apply_filters( 'hmdia_registration_builder_script', HMDIA_REGISTRATION_URL . 'assets/js/registration-fields-admin.js' ), array( 'hmdia-registration-admin' ), $fields_admin_js_version, true );
         $two_factor_usage = $this->two_factor_method_usage();
@@ -4738,6 +4783,7 @@ SVG;
                                 <span class="hmdia-registration-header-version"><?php echo esc_html( sprintf( /* translators: %s: plugin version. */ __( 'Version %s', 'hmdia-login-registration' ), HMDIA_REGISTRATION_VERSION ) ); ?></span>
                             </div>
                         </nav>
+                        <?php $this->render_cache_notice( $show_setup_wizard ); ?>
                         <div class="sav-settings-save-bar" data-sav-settings-save-bar hidden style="display:none!important" role="group" aria-label="<?php esc_attr_e( 'Save settings', 'hmdia-login-registration' ); ?>">
                             <button type="button" class="button" data-sav-settings-cancel><?php esc_html_e( 'Cancel', 'hmdia-login-registration' ); ?></button>
                             <button type="submit" class="button button-primary sav-settings-save" data-sav-save-settings><span data-sav-save-label><?php esc_html_e( 'Save Changes', 'hmdia-login-registration' ); ?></span></button>
@@ -6100,7 +6146,7 @@ SVG;
                                 <div class="sav-settings-sidebar sav-general-settings-sidebar sav-tools-settings-sidebar">
                                     <nav class="sav-general-settings-nav sav-tools-settings-nav" aria-label="<?php esc_attr_e( 'Tools sections', 'hmdia-login-registration' ); ?>">
                                         <button type="button" class="active" data-tools-settings-tab="shortcodes" aria-selected="true"><span class="dashicons dashicons-editor-code" aria-hidden="true"></span><span><?php esc_html_e( 'Shortcodes', 'hmdia-login-registration' ); ?></span></button>
-                                        <button type="button" data-tools-settings-tab="import-export" aria-selected="false"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><span><?php esc_html_e( 'Import & Export', 'hmdia-login-registration' ); ?></span><?php if ( ! $is_pro ) : ?><span class="sav-pro-badge sav-tools-nav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Import & Export', 'hmdia-login-registration' ); ?>">PRO</span><?php endif; ?></button>
+                                        <button type="button" data-tools-settings-tab="import-export" aria-selected="false"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><span><?php esc_html_e( 'Import & Export', 'hmdia-login-registration' ); ?></span></button>
                                         <button type="button" data-tools-settings-tab="reset-cleanup" aria-selected="false"><span class="dashicons dashicons-update" aria-hidden="true"></span><span><?php esc_html_e( 'Reset & Cleanup', 'hmdia-login-registration' ); ?></span></button>
                                         <button type="button" data-tools-settings-tab="diagnostics" aria-selected="false"><span class="dashicons dashicons-admin-tools" aria-hidden="true"></span><span><?php esc_html_e( 'Diagnostics & Recovery', 'hmdia-login-registration' ); ?></span></button>
                                         <?php if ( false === has_action( 'hmdia_registration_tools_nav_items', array( 'HMDIA_Login_Pro_Webhooks_Admin', 'navigation' ) ) ) : ?>
@@ -6197,12 +6243,14 @@ SVG;
                                             </div>
                                         </div>
                                         <?php HMDIA_Registration_Security::render_proxy_settings(); HMDIA_Registration_Private_Files::render_tools(); ?>
+                                        <?php HMDIA_Registration_Diagnostics::render_cache_compatibility(); ?>
                                         <div class="sav-general-block sav-diagnostics-section sav-diagnostics-checks">
                                             <h3><?php esc_html_e( 'Environment checks', 'hmdia-login-registration' ); ?></h3>
                                         <div class="sav-diagnostics-grid">
                                             <?php foreach ( class_exists( 'HMDIA_Registration_Diagnostics' ) ? HMDIA_Registration_Diagnostics::checks() : array() as $diagnostic ) : ?>
+                                                <?php if ( in_array( $diagnostic['key'], array( 'recovery_mode', 'activity' ), true ) ) { continue; } ?>
                                                 <article class="sav-diagnostic-card is-<?php echo esc_attr( $diagnostic['status'] ); ?>">
-                                                    <span class="dashicons <?php echo 'good' === $diagnostic['status'] ? 'dashicons-yes-alt' : ( 'bad' === $diagnostic['status'] ? 'dashicons-dismiss' : 'dashicons-warning' ); ?>" aria-hidden="true"></span>
+                                                    <span class="dashicons <?php echo 'good' === $diagnostic['status'] ? 'dashicons-yes-alt' : ( 'bad' === $diagnostic['status'] ? 'dashicons-dismiss' : ( 'neutral' === $diagnostic['status'] ? 'dashicons-minus' : 'dashicons-warning' ) ); ?>" aria-hidden="true"></span>
                                                     <div><h3 class="sav-option-heading-line"><span><?php echo esc_html( $diagnostic['label'] ); ?></span><?php $this->info_help( 'diagnostic_' . $diagnostic['key'], $diagnostic['label'], array( isset( $diagnostic['help'] ) ? $diagnostic['help'] : $diagnostic['message'] ) ); ?></h3><p><?php echo esc_html( $diagnostic['message'] ); ?></p></div>
                                                 </article>
                                             <?php endforeach; ?>
@@ -6647,7 +6695,8 @@ SVG;
 
         <div class="sav-user-modal-message" data-sav-user-modal-message hidden></div>
 
-        <form class="sav-user-modal-form" data-sav-user-modal-form>
+        <form class="sav-user-modal-form" method="post" data-hmdia-form-guard data-sav-user-modal-form>
+            <?php echo HMDIA_Registration_Security::form_script_notice( 'admin' ); ?>
             <input type="hidden" name="user_id" value="<?php echo esc_attr( $user_id ); ?>">
             <div class="sav-user-modal-tabs" role="tablist" aria-label="<?php esc_attr_e( 'User details sections', 'hmdia-login-registration' ); ?>">
                 <button type="button" class="active" data-sav-user-modal-tab="profile" role="tab" aria-selected="true"><span class="dashicons dashicons-id" aria-hidden="true"></span><span><?php esc_html_e( 'Profile', 'hmdia-login-registration' ); ?></span></button>
@@ -6750,7 +6799,7 @@ SVG;
 
             <div class="sav-user-modal-footer">
                 <div><?php if ( $advanced_url ) : ?><a class="sav-user-advanced-profile" href="<?php echo esc_url( $advanced_url ); ?>" target="_blank" rel="noopener noreferrer"><span><?php esc_html_e( 'Open advanced WordPress profile', 'hmdia-login-registration' ); ?></span><span class="dashicons dashicons-external" aria-hidden="true"></span></a><?php endif; ?></div>
-                <div class="sav-user-modal-footer-actions"><button type="button" class="button" data-sav-user-modal-close><?php esc_html_e( 'Cancel', 'hmdia-login-registration' ); ?></button><?php if ( $can_edit ) : ?><button type="submit" class="button button-primary" data-sav-user-modal-save><span class="dashicons dashicons-saved" aria-hidden="true"></span><span><?php esc_html_e( 'Save changes', 'hmdia-login-registration' ); ?></span></button><?php endif; ?></div>
+                <div class="sav-user-modal-footer-actions"><button type="button" class="button" data-sav-user-modal-close><?php esc_html_e( 'Cancel', 'hmdia-login-registration' ); ?></button><?php if ( $can_edit ) : ?><button type="submit" class="button button-primary" data-sav-user-modal-save disabled data-hmdia-await-handler><span class="dashicons dashicons-saved" aria-hidden="true"></span><span><?php esc_html_e( 'Save changes', 'hmdia-login-registration' ); ?></span></button><?php endif; ?></div>
             </div>
         </form>
         <?php
@@ -6766,10 +6815,11 @@ SVG;
             wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'minimum_score', 'nonce', 'provider', 'secret', 'token' ), array() );
+        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'minimum_score', 'nonce', 'provider', 'secret', 'site_key', 'token' ), array() );
 
 
         $provider = isset( $_POST['provider'] ) ? sanitize_key( wp_unslash( $_POST['provider'] ) ) : '';
+        $site_key = trim( sanitize_text_field( HMDIA_Registration_Security::post_scalar( 'site_key', 2048 ) ) );
         $token    = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
         $secret   = isset( $_POST['secret'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['secret'] ) ) ) : '';
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Explicit float conversion; the connection-test handler clamps the threshold to 0.1..0.9 before comparing provider scores.
@@ -6781,6 +6831,10 @@ SVG;
         if ( '' === $secret || '' === $token ) {
             wp_send_json_error( array( 'message' => __( 'The provider did not return a verification token. Check the configured keys and try again.', 'hmdia-login-registration' ) ), 400 );
         }
+
+        $record_test = static function ( $success ) use ( $provider, $secret, $site_key, $score ) {
+            HMDIA_Registration_Connection_Status::record_captcha( $provider, $secret, $site_key, $score, $success );
+        };
 
         $endpoint = 'recaptcha_v3' === $provider
             ? 'https://www.google.com/recaptcha/api/siteverify'
@@ -6802,6 +6856,7 @@ SVG;
             )
         );
         if ( is_wp_error( $response ) ) {
+            $record_test( false );
             wp_send_json_error(
                 array( 'message' => sprintf( /* translators: 1: formatted value; 2: connection error message. */ __( 'Could not connect to %1$s: %2$s', 'hmdia-login-registration' ), 'recaptcha_v3' === $provider ? 'Google reCAPTCHA' : 'Cloudflare Turnstile', $response->get_error_message() ) ),
                 502
@@ -6811,10 +6866,12 @@ SVG;
         $http_code = (int) wp_remote_retrieve_response_code( $response );
         $data      = json_decode( wp_remote_retrieve_body( $response ), true );
         if ( ! is_array( $data ) ) {
+            $record_test( false );
             wp_send_json_error( array( 'message' => __( 'The provider returned an unreadable response. Please try again.', 'hmdia-login-registration' ) ), 502 );
         }
 
         if ( empty( $data['success'] ) ) {
+            $record_test( false );
             $codes = ! empty( $data['error-codes'] ) && is_array( $data['error-codes'] ) ? array_map( 'sanitize_text_field', $data['error-codes'] ) : array();
             $message = $this->captcha_test_error_message( $provider, $codes );
             if ( $http_code >= 400 ) {
@@ -6826,11 +6883,13 @@ SVG;
         $expected_action = 'sav_admin_test';
         $actual_action   = isset( $data['action'] ) ? sanitize_key( $data['action'] ) : '';
         if ( $expected_action !== $actual_action ) {
+            $record_test( false );
             wp_send_json_error( array( 'message' => __( 'The provider responded, but the verification action did not match this connection test.', 'hmdia-login-registration' ) ), 400 );
         }
 
         $hostname = isset( $data['hostname'] ) ? strtolower( trim( (string) $data['hostname'] ) ) : '';
         if ( '' === $hostname || ! $this->captcha_test_hostname_allowed( $hostname ) ) {
+            $record_test( false );
             wp_send_json_error(
                 array(
                     'message' => sprintf(
@@ -6847,6 +6906,7 @@ SVG;
             $provider_score = isset( $data['score'] ) ? (float) $data['score'] : 0.0;
             $score          = min( 0.9, max( 0.1, $score ) );
             if ( $provider_score < $score ) {
+                $record_test( false );
                 wp_send_json_error(
                     array(
                         'message' => sprintf(
@@ -6863,6 +6923,7 @@ SVG;
             $extra['score'] = $provider_score;
         }
 
+        $record_test( true );
         wp_send_json_success(
             array_merge(
                 array(
@@ -6907,6 +6968,7 @@ SVG;
         }
 
         $result = HMDIA_Registration_SMS::test_connection( $sid, $token, $from );
+        HMDIA_Registration_Connection_Status::record_sms( $sid, $token, $from, ! is_wp_error( $result ) );
         if ( is_wp_error( $result ) ) {
             wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
         }
@@ -7883,6 +7945,18 @@ SVG;
                     return false;
                 }
                 foreach ( $item as $property => $property_value ) {
+                    if ( 'reg_custom_fields' === $key && 'address_parts' === (string) $property ) {
+                        $address_keys = array( 'line1', 'line2', 'city', 'state', 'postal', 'country' );
+                        if ( ! is_array( $property_value ) || array_diff( array_keys( $property_value ), $address_keys ) ) {
+                            return false;
+                        }
+                        foreach ( $property_value as $part_visible ) {
+                            if ( ! in_array( $part_visible, array( 0, '0', false, 1, '1', true ), true ) ) {
+                                return false;
+                            }
+                        }
+                        continue;
+                    }
                     if ( is_array( $property_value ) ) {
                         if ( 'reg_custom_fields' !== $key || 'options' !== (string) $property ) {
                             return false;

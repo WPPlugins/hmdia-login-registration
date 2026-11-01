@@ -160,10 +160,12 @@ class HMDIA_Registration_Account {
 
         hmdia_registration_enqueue_browser_compat();
         wp_enqueue_style( 'dashicons' );
-        wp_enqueue_style( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array(), HMDIA_REGISTRATION_VERSION );
+        $account_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/account.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array(), $account_css_version );
         $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
-        wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), HMDIA_REGISTRATION_VERSION, true );
+        $account_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/account.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), $account_js_version, true );
         wp_localize_script(
             'hmdia-registration-account',
             'HMDIA_Login_Account',
@@ -735,7 +737,8 @@ class HMDIA_Registration_Account {
         $requires_password = empty( $settings['passwordless_enabled'] ) && ! get_user_meta( $user->ID, 'hmdia_registration_passwordless_account', true );
         ?>
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_profile_label'] ); ?></h3></div>
-        <form class="ui-account-form" data-ui-account-profile-form>
+        <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-profile-form>
+            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
             <div class="ui-account-grid two">
                 <label><span><?php esc_html_e( 'First name', 'hmdia-login-registration' ); ?></span><input type="text" name="first_name" value="<?php echo esc_attr( $user->first_name ); ?>" autocomplete="given-name"></label>
                 <label><span><?php esc_html_e( 'Last name', 'hmdia-login-registration' ); ?></span><input type="text" name="last_name" value="<?php echo esc_attr( $user->last_name ); ?>" autocomplete="family-name"></label>
@@ -744,7 +747,7 @@ class HMDIA_Registration_Account {
             <label><span><?php esc_html_e( 'Email', 'hmdia-login-registration' ); ?></span><input type="email" name="user_email" value="<?php echo esc_attr( $user->user_email ); ?>" autocomplete="email" required></label>
             <?php if ( $requires_password ) : ?><label data-ui-password-option><span><?php esc_html_e( 'Current password (required only to change email)', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password' ); ?></label><?php endif; ?>
             <label><span><?php esc_html_e( 'Username', 'hmdia-login-registration' ); ?></span><input type="text" value="<?php echo esc_attr( $user->user_login ); ?>" disabled></label>
-            <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary"><?php echo esc_html( $settings['account_update_profile_label'] ); ?></button></div>
+            <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary" disabled data-hmdia-await-handler><?php echo esc_html( $settings['account_update_profile_label'] ); ?></button></div>
             <p class="ui-account-message" data-ui-account-profile-message hidden></p>
         </form>
         <?php
@@ -757,14 +760,15 @@ class HMDIA_Registration_Account {
         $setting_initial_password = get_user_meta( get_current_user_id(), 'hmdia_registration_passwordless_account', true );
         ?>
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_password_label'] ); ?></h3></div>
-        <form class="ui-account-form" data-ui-account-password-form>
+        <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-password-form>
+            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
             <?php if ( ! $setting_initial_password ) : ?>
                 <label><span><?php esc_html_e( 'Current password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password', '', true ); ?></label>
             <?php endif; ?>
             <label><span><?php echo esc_html( $setting_initial_password ? __( 'Create password', 'hmdia-login-registration' ) : __( 'New password', 'hmdia-login-registration' ) ); ?></span><?php $this->render_password_field( 'new_password', 'new-password', '', true, $password_min_length, true ); ?></label>
             <div class="ui-password-strength" data-ui-password-strength><span></span></div>
             <label><span><?php esc_html_e( 'Confirm password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'confirm_password', 'new-password', '', true, $password_min_length ); ?></label>
-            <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary"><?php echo esc_html( $setting_initial_password ? __( 'Set password', 'hmdia-login-registration' ) : $settings['account_change_password_label'] ); ?></button></div>
+            <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary" disabled data-hmdia-await-handler><?php echo esc_html( $setting_initial_password ? __( 'Set password', 'hmdia-login-registration' ) : $settings['account_change_password_label'] ); ?></button></div>
             <p class="ui-account-message" data-ui-account-password-message hidden></p>
         </form>
         <?php
@@ -1154,7 +1158,10 @@ class HMDIA_Registration_Account {
         // blocks this session. The password has already changed at this point.
         $cookie_allowed = null;
         $new_token      = '';
-        $observe_cookie = static function ( $send, $expire, $expiration, $user_id, $scheme, $token ) use ( &$cookie_allowed, &$new_token, $user ) {
+        $observe_cookie = static function ( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) use ( &$cookie_allowed, &$new_token, $user ) {
+            if ( func_num_args() < 6 ) {
+                return $send;
+            }
             if ( (int) $user_id === $user->ID && $expiration > 0 ) {
                 $cookie_allowed = (bool) $send;
                 $new_token      = is_string( $token ) ? $token : '';

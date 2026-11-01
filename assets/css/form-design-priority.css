@@ -820,6 +820,9 @@
 .ui-wrap[style*="--ui-submit-hover-border:"] .ui-submit-spacing>.ui-submit:not(:disabled):not(.is-loading):focus-visible:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   border-color: var(--ui-submit-hover-border) !important;
 }
+.ui-wrap .hmdia-form-script-notice[hidden]:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  display: none !important;
+}
 /* registration-fields.css */
 .ui-phone-country:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   border-style: solid !important;
@@ -3171,6 +3174,9 @@
   background: var(--ui-account-error-bg,#fef2f2) !important;
   color: var(--ui-account-error-text,#b91c1c) !important;
   border-color: var(--ui-account-error-border,transparent) !important;
+}
+.ui-account-shell .hmdia-form-script-notice[hidden]:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  display: none !important;
 }
 /* date-picker.css */
 .ui-wrap .ui-date-control:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {

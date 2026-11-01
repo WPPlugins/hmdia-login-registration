@@ -382,7 +382,7 @@ class HMDIA_Registration_Mailer {
             : '';
         $button_style = 'display:inline-block;background:' . $button_bg . ';color:' . $button_text . '!important;text-decoration:none;padding:' . implode( 'px ', $button_padding ) . 'px;border-radius:' . implode( 'px ', $button_radius ) . 'px;font-weight:700;max-width:100%;box-sizing:border-box';
         $code_style = 'font-size:34px;letter-spacing:8px;font-weight:800;background:' . $code_bg . ';padding:' . implode( 'px ', $code_padding ) . 'px;border-radius:' . implode( 'px ', $code_radius ) . 'px;text-align:center;color:' . $code_text . ';margin:20px 0;overflow-wrap:anywhere;box-sizing:border-box;max-width:100%';
-        $body_html = self::inline_message_styles( wp_kses_post( wpautop( $body ) ), $button_style, $code_style );
+        $body_html = self::inline_message_styles( wp_kses_post( wpautop( $body ) ), $button_style, $code_style, false, $button_bg );
         $footer_html = $footer_enabled
             ? '<div class="sav-email-card sav-footer-card" style="' . esc_attr( $footer_style ) . '">' . self::inline_message_styles( wp_kses_post( wpautop( $footer ) ), $button_style, $code_style, true ) . '</div>'
             : '';
@@ -398,7 +398,7 @@ class HMDIA_Registration_Mailer {
     }
 
     /** Apply the fixed email design to sanitized markup without a stylesheet tag. */
-    private static function inline_message_styles( $html, $button_style, $code_style, $footer = false ) {
+    private static function inline_message_styles( $html, $button_style, $code_style, $footer = false, $contact_label_color = '' ) {
         $processor = new WP_HTML_Tag_Processor( $html );
         while ( $processor->next_tag() ) {
             $tag = $processor->get_tag();
@@ -412,6 +412,9 @@ class HMDIA_Registration_Mailer {
             }
             $class = $processor->get_attribute( 'class' );
             $classes = is_string( $class ) ? preg_split( '/\s+/', trim( $class ) ) : array();
+            if ( 'DIV' === $tag && in_array( 'hmdia-contact-email-label', $classes, true ) && sanitize_hex_color( $contact_label_color ) ) {
+                $processor->set_attribute( 'style', 'display:block;margin:0 0 4px;font-weight:700;color:' . $contact_label_color );
+            }
             if ( in_array( 'sav-button', $classes, true ) ) {
                 $style .= $button_style . ';';
             }

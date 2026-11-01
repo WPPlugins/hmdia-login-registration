@@ -228,7 +228,12 @@ final class HMDIA_Registration_Registration_Access {
         return is_wp_error( $error ) ? $error : $user;
     }
 
-    public function block_unapproved_auth_cookies( $send, $expire, $expiration, $user_id, $scheme, $token ) {
+    public function block_unapproved_auth_cookies( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) {
+        // Third-party probes may omit WordPress's cookie context. They must not
+        // grant a session or consume a one-use authorization for the real call.
+        if ( func_num_args() < 6 ) {
+            return $send;
+        }
         if ( self::recovery_mode() ) {
             return $send;
         }

@@ -207,7 +207,8 @@ class HMDIA_Registration_Frontend {
             return;
         }
         self::$assets_loaded = true;
-        wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), HMDIA_REGISTRATION_VERSION );
+        $frontend_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/frontend.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), $frontend_css_version );
         $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
         $fields_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ), 0, 12 );
@@ -782,6 +783,11 @@ class HMDIA_Registration_Frontend {
         }
 
         $provider = true === $security_provider ? 'turnstile' : ( $security_provider ?: sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) ) );
+        // Installed identity providers may exempt only a server-verified request.
+        // The honeypot above and all other registration/authentication checks remain required.
+        if ( 'turnstile' === $provider && true === apply_filters( 'hmdia_registration_skip_turnstile', false, $scope ) ) {
+            return true;
+        }
         if ( ! $this->captcha_is_configured( $provider ) ) {
             return $security_provider ? new WP_Error( 'captcha_unavailable' ) : true;
         }
@@ -1423,7 +1429,8 @@ class HMDIA_Registration_Frontend {
                 <?php endif; ?>
                 <div class="ui-view <?php echo $approval_pending ? '' : 'active'; ?>" data-view="register">
                     <div class="ui-head"><h2><?php echo esc_html( HMDIA_Registration_Settings::get( 'reg_title' ) ); ?></h2><p><?php echo esc_html( HMDIA_Registration_Settings::get( 'reg_subtitle' ) ); ?></p></div>
-                    <form class="ui-form" data-ui-form="register" novalidate>
+                    <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="register" novalidate>
+                        <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                         <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_form" value="registration"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
@@ -1454,7 +1461,7 @@ class HMDIA_Registration_Frontend {
                         <?php if ( $passwordless_copy['note'] ) : ?><div class="ui-passwordless-note" role="note"><?php echo esc_html( $passwordless_copy['note'] ); ?></div><?php endif; ?>
                         <?php echo wp_kses( $this->captcha_widget( $popup ? 'popup_registration' : ( $auth_context ? $auth_context . '_registration' : 'registration' ) ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                         <div class="ui-status" role="status" aria-live="polite"></div>
-                        <div class="ui-submit-spacing"><button class="ui-submit" type="submit"><span><?php echo esc_html( $submit_text ); ?></span><i class="ui-spinner"></i></button></div>
+                        <div class="ui-submit-spacing"><button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php echo esc_html( $submit_text ); ?></span><i class="ui-spinner"></i></button></div>
                     </form>
                     <?php do_action( 'hmdia_registration_registration_provider_controls', array( 'surface' => 'registration', 'auth_context' => $auth_context, 'popup' => (bool) $popup ) ); ?>
                     <?php echo wp_kses( $this->account_prompt( 'registration', $auth_mode ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
@@ -1544,7 +1551,8 @@ class HMDIA_Registration_Frontend {
                         <div class="ui-notice ui-notice-info"><?php esc_html_e( 'For your security, complete authentication on this secure sign-in page.', 'hmdia-login-registration' ); ?></div>
                     <?php endif; ?>
                     <div class="ui-head"><h2><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_title' ) ); ?></h2><p><?php echo esc_html( HMDIA_Registration_Settings::get( 'login_subtitle' ) ); ?></p></div>
-                    <form id="<?php echo esc_attr( $login_form_id ); ?>" name="<?php echo esc_attr( $login_form_id ); ?>" class="ui-form hmdia-login-form" method="post" autocomplete="on" aria-label="<?php esc_attr_e( 'Sign in', 'hmdia-login-registration' ); ?>" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
+                    <form id="<?php echo esc_attr( $login_form_id ); ?>" name="<?php echo esc_attr( $login_form_id ); ?>" class="ui-form hmdia-login-form" method="post" data-hmdia-form-guard autocomplete="on" aria-label="<?php esc_attr_e( 'Sign in', 'hmdia-login-registration' ); ?>" data-ui-form="login" data-ui-login-identity-mode="<?php echo esc_attr( $identity_mode ); ?>" novalidate>
+                        <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                         <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_login" value="1"><input type="hidden" name="sav_popup_form" value="login"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
@@ -1598,6 +1606,7 @@ class HMDIA_Registration_Frontend {
                             <button
                                 class="ui-submit"
                                 type="submit"
+                                disabled data-hmdia-await-handler
                                 data-ui-auth-submit
                                 data-ui-label-password="<?php echo esc_attr( $this->signin_submit_label( 'password' ) ); ?>"
                                 data-ui-label-email-code="<?php echo esc_attr( $this->signin_submit_label( 'email_code' ) ); ?>"
@@ -1710,7 +1719,8 @@ class HMDIA_Registration_Frontend {
         ?>
         <div class="ui-view <?php echo $active ? 'active' : ''; ?>" data-view="two-factor" data-ui-initial-2fa-token="<?php echo esc_attr( $token ); ?>" data-ui-initial-2fa-methods="<?php echo esc_attr( implode( ',', $methods ) ); ?>">
             <div class="ui-head"><h2><?php esc_html_e( 'Two-factor authentication', 'hmdia-login-registration' ); ?></h2><p><?php esc_html_e( 'Complete one more security step to sign in.', 'hmdia-login-registration' ); ?></p></div>
-            <form class="ui-form" data-ui-form="two-factor" novalidate>
+            <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="two-factor" novalidate>
+                <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                 <input type="hidden" name="flow_token" value="<?php echo esc_attr( $token ); ?>">
                 <div class="ui-2fa-method-chooser" data-ui-2fa-method-chooser></div>
                 <div data-ui-2fa-code-wrap hidden>
@@ -1718,7 +1728,7 @@ class HMDIA_Registration_Frontend {
                         <span data-ui-2fa-code-label><?php esc_html_e( 'Verification code', 'hmdia-login-registration' ); ?></span>
                         <input class="ui-auth-challenge-input" type="text" name="code" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="<?php esc_attr_e( '6-digit code or recovery code', 'hmdia-login-registration' ); ?>">
                     </label>
-                    <div class="ui-submit-spacing"><button class="ui-submit" type="submit"><span><?php esc_html_e( 'Verify', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button></div>
+                    <div class="ui-submit-spacing"><button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php esc_html_e( 'Verify', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button></div>
                 </div>
                     <div class="ui-status" role="status" aria-live="polite"></div>
                     <button type="button" class="ui-link ui-2fa-sms-resend" data-ui-2fa-sms-resend hidden><?php esc_html_e( 'Resend code', 'hmdia-login-registration' ); ?></button>
@@ -1911,11 +1921,12 @@ class HMDIA_Registration_Frontend {
         ob_start(); ?>
         <div class="ui-view" data-view="verify">
             <div class="ui-head"><div class="ui-icon">✉</div><h2 data-ui-verification-title><?php esc_html_e( 'Enter Email OTP', 'hmdia-login-registration' ); ?></h2><p><span data-ui-verification-copy><?php esc_html_e( 'Enter the Email OTP sent to', 'hmdia-login-registration' ); ?></span> <strong data-ui-email></strong>.</p></div>
-            <form class="ui-form" data-ui-form="verify" novalidate>
+            <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="verify" novalidate>
+                <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                 <input type="hidden" name="flow_token" value="">
                 <label class="ui-field-front"><span data-ui-verification-label><?php esc_html_e( 'Email OTP', 'hmdia-login-registration' ); ?></span><input class="ui-code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" name="code" required></label>
                 <div class="ui-status" role="status" aria-live="polite"></div>
-                <button class="ui-submit" type="submit"><span><?php esc_html_e( 'Verify and continue', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
+                <button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php esc_html_e( 'Verify and continue', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
                 <div class="ui-center"><button type="button" class="ui-link" data-ui-resend data-ui-email-label="<?php esc_attr_e( 'Resend Email OTP', 'hmdia-login-registration' ); ?>" data-ui-sms-label="<?php esc_attr_e( 'Resend SMS OTP', 'hmdia-login-registration' ); ?>"><?php esc_html_e( 'Resend Email OTP', 'hmdia-login-registration' ); ?></button></div>
                 <div class="ui-center" data-ui-verification-restart-wrap hidden><button type="button" class="ui-link" data-ui-verification-restart><?php esc_html_e( 'Start again', 'hmdia-login-registration' ); ?></button></div>
                 <div class="ui-center"><button type="button" class="ui-link" data-ui-verification-back data-ui-login-label="<?php esc_attr_e( '← Back to login', 'hmdia-login-registration' ); ?>" data-ui-registration-label="<?php esc_attr_e( '← Back to registration', 'hmdia-login-registration' ); ?>"><?php esc_html_e( '← Back to login', 'hmdia-login-registration' ); ?></button></div>
@@ -1950,21 +1961,23 @@ class HMDIA_Registration_Frontend {
         <?php if ( HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_reset_invalid', 'sav_reset_invalid' ) ) ) : ?><div class="ui-notice ui-notice-error"><?php esc_html_e( 'This password reset link is invalid or has expired. Request a new link.', 'hmdia-login-registration' ); ?></div><?php endif; ?>
         <div class="ui-view <?php echo $active_request ? 'active' : ''; ?>" data-view="reset-request">
             <div class="ui-head"><h2><?php esc_html_e( 'Reset password', 'hmdia-login-registration' ); ?></h2><p><?php esc_html_e( 'Enter your username or email and we will send a secure reset link.', 'hmdia-login-registration' ); ?></p></div>
-            <form class="ui-form" data-ui-form="reset-request" novalidate>
+            <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="reset-request" novalidate>
+                <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                 <?php $this->input( 'login', __( 'Username or email', 'hmdia-login-registration' ), 'text', 'username', 1 ); ?>
                 <?php echo wp_kses( $this->captcha_widget( 'reset' ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                 <div class="ui-status" role="status" aria-live="polite"></div>
-                <button class="ui-submit" type="submit"><span><?php esc_html_e( 'Send reset link', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
+                <button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php esc_html_e( 'Send reset link', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
                 <?php if ( ! $standalone ) : ?><div class="ui-center"><button type="button" class="ui-link" data-ui-switch="login"><?php esc_html_e( 'Back to sign in', 'hmdia-login-registration' ); ?></button></div><?php endif; ?>
             </form>
         </div>
         <div class="ui-view <?php echo $active_new ? 'active' : ''; ?>" data-view="reset-new">
             <div class="ui-head"><h2><?php esc_html_e( 'Choose a new password', 'hmdia-login-registration' ); ?></h2><p><?php printf( /* translators: %d: minimum password length. */ esc_html__( 'Use at least %d characters and avoid reusing an old password.', 'hmdia-login-registration' ), absint( $password_min_length ) ); ?></p></div>
-            <form class="ui-form" data-ui-form="reset-new" novalidate>
+            <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="reset-new" novalidate>
+                <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
                 <?php $this->input( 'password', __( 'New password', 'hmdia-login-registration' ), 'password', 'new-password', 1, $password_min_length ); ?>
                 <?php $this->input( 'password_confirm', __( 'Confirm new password', 'hmdia-login-registration' ), 'password', 'new-password', 1, $password_min_length ); ?>
                 <div class="ui-status" role="status" aria-live="polite"></div>
-                <button class="ui-submit" type="submit"><span><?php esc_html_e( 'Update password', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
+                <button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php esc_html_e( 'Update password', 'hmdia-login-registration' ); ?></span><i class="ui-spinner"></i></button>
             </form>
         </div>
         <?php return ob_get_clean();
@@ -2976,7 +2989,7 @@ class HMDIA_Registration_Frontend {
             }
         }
 
-        $this->complete_login( $user, ! empty( $flow['remember'] ) );
+        $this->complete_login( $user, ! empty( $flow['remember'] ), false, 'magic_link' );
 
 
         $popup_result = $popup_origin ? HMDIA_Registration_Settings::popup_login_redirect_result( $popup_origin ) : array( 'handled' => false );
@@ -3072,7 +3085,7 @@ class HMDIA_Registration_Frontend {
                     wp_send_json_success( $two_factor );
                 }
             }
-            $this->complete_login( $user, ! empty( $flow['remember'] ) );
+            $this->complete_login( $user, ! empty( $flow['remember'] ), false, 'login_sms' === $flow['purpose'] ? 'sms_code' : 'email_code' );
             $popup_origin = ! empty( $flow['popup_origin'] ) ? wp_validate_redirect( $flow['popup_origin'], '' ) : '';
             $response = $this->login_success_response( __( 'Verification successful. You are signed in.', 'hmdia-login-registration' ), $requested_redirect, $auth_context, $popup_origin );
             HMDIA_Registration_OTP::mark_completion( $token, $response );
@@ -3265,8 +3278,8 @@ class HMDIA_Registration_Frontend {
         return class_exists( 'HMDIA_Registration_Registration_Access' ) ? HMDIA_Registration_Registration_Access::authentication_error( $user ) : null;
     }
 
-    private function complete_login( WP_User $user, $remember, $password_authenticated = false ) {
-        $this->set_auth( $user, $remember, $password_authenticated );
+    private function complete_login( WP_User $user, $remember, $password_authenticated = false, $verified_method = '' ) {
+        $this->set_auth( $user, $remember, $password_authenticated, false, $password_authenticated ? 'password' : $verified_method );
         do_action( 'hmdia_login_completed', $user, (bool) $remember );
     }
 
@@ -3290,7 +3303,7 @@ class HMDIA_Registration_Frontend {
         return null;
     }
 
-    private function set_auth( WP_User $user, $remember, $password_authenticated = false, $registration_auto_login = false ) {
+    private function set_auth( WP_User $user, $remember, $password_authenticated = false, $registration_auto_login = false, $verified_method = '' ) {
         $fresh = get_user_by( 'id', $user->ID );
         $error = null;
         if ( ! ( $fresh instanceof WP_User ) || ! $fresh->exists() || ( is_multisite() && ( ! empty( $fresh->spam ) || ! empty( $fresh->deleted ) ) ) ) {
@@ -3328,7 +3341,10 @@ class HMDIA_Registration_Frontend {
         // sign-in without this request reporting a session that was never sent.
         $cookie_allowed = null;
         $new_token = '';
-        $observe_cookie = static function ( $send, $expire, $expiration, $user_id, $scheme, $token ) use ( &$cookie_allowed, &$new_token, $user ) {
+        $observe_cookie = static function ( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) use ( &$cookie_allowed, &$new_token, $user ) {
+            if ( func_num_args() < 6 ) {
+                return $send;
+            }
             if ( (int) $user_id === $user->ID && $expiration > 0 ) {
                 $cookie_allowed = (bool) $send;
                 $new_token = is_string( $token ) ? $token : '';
@@ -3360,8 +3376,13 @@ class HMDIA_Registration_Frontend {
             wp_die( esc_html( $error->get_error_message() ), '', array( 'response' => 403 ) );
         }
         // Use Core session APIs and emit Core's wp_login hook for compatibility.
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Invoke the documented WordPress hook under its original name for Core compatibility.
-        do_action( 'wp_login', $user->user_login, $user );
+        if ( in_array( $verified_method, array( 'password', 'email_code', 'sms_code', 'magic_link' ), true ) ) {
+            // The optional method is supplied by the completed server-side proof,
+            // after all account, security and cookie checks have succeeded.
+            do_action( 'wp_login', $user->user_login, $user, $verified_method ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Documented native WordPress login hook.
+        } else {
+            do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Documented native WordPress login hook.
+        }
     }
 
     /** An explicit form marker may change navigation only after authentication. */

@@ -1,3 +1,18 @@
+# 2.1.9 - 2026-10-30
+
+- Skip Turnstile only for server-verified Google sign-in and registration while preserving other authentication checks.
+- Include verified sign-in methods in future activity records.
+- Add individual address-part visibility and a default country to registration and contact form fields.
+- Prevent the form-script notice from flashing during normal page loads while retaining guidance for unavailable scripts.
+- Use POST and guard form submission until scripts are ready to prevent form values appearing in URLs when JavaScript is unavailable.
+- Remove the duplicate Import & Export Pro badge from the sidebar.
+- List pages containing HMDIA authentication or account shortcodes, with protected pages shown separately and simple cache setup guidance.
+- Improve the welcome popup and simplify Diagnostics with clearer connection states.
+- Add a dismissible cache-setup popup in settings, separate from the Setup Wizard.
+- Fix Breeze cookie-hook compatibility while preserving registration approval and two-factor checks.
+- Protect sensitive authentication and account responses from full-page caching, with cache-provider guidance in Diagnostics.
+- Display contact email labels above full-width values using the selected email button color.
+
 # 2.1.8 - 2026-10-29
 
 - Keep form label typography and spacing consistent when themes or page builders apply global styles.

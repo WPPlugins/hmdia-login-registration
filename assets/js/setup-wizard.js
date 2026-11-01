@@ -432,6 +432,7 @@
     data.set('action', 'hmdia_registration_test_captcha');
     data.set('nonce', nonce);
     data.set('provider', provider);
+    data.set('site_key', captchaField(provider, 'site'));
     data.set('secret', secret);
     data.set('token', token || '');
     data.set('minimum_score', '0.5');

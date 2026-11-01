@@ -535,3 +535,5 @@ html.ui-woo-popup-open{overflow:hidden}
   border-color:var(--ui-submit-hover-border)!important;
 }
 .ui-wrap [data-hmdia-design-examples]{display:grid;gap:8px;margin-top:8px}
+
+.ui-wrap .hmdia-form-script-notice[hidden]{display:none!important}

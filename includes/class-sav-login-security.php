@@ -63,6 +63,13 @@ final class HMDIA_Registration_Login_Security {
         if ( ! self::available() ) { return true; }
         do_action( 'hmdia_before_login_attempt', $context );
         $decision = apply_filters( 'hmdia_login_security_check', array( 'action' => 'allow' ), $context );
+        // A verified Google identity replaces only the Turnstile challenge.
+        // Never mark an omitted CAPTCHA as passed or override a block/throttle.
+        if ( is_array( $decision ) && 'challenge' === ( $decision['action'] ?? '' )
+            && 'google' === ( $context['method'] ?? '' ) && true === ( $context['google_identity_verified'] ?? false )
+            && 'turnstile' === self::challenge_configuration()['type'] ) {
+            $decision = array( 'action' => 'allow' );
+        }
         if ( is_array( $decision ) && isset( $decision['action'] ) && 'challenge' === $decision['action'] ) {
             $captcha = self::challenge_configuration();
             $context['captcha_provider'] = $captcha['type'];

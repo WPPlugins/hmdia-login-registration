@@ -2932,6 +2932,7 @@
       data.set('action', 'hmdia_registration_test_captcha');
       data.set('nonce', HMDIA_Registration_Admin.captchaTestNonce);
       data.set('provider', provider);
+      data.set('site_key', savCaptchaField(provider === 'recaptcha_v3' ? 'recaptcha_site_key' : 'turnstile_site_key'));
       data.set('secret', savCaptchaField(secretName));
       data.set('token', token || '');
       data.set('minimum_score', savCaptchaField('recaptcha_v3_score') || '0.5');
@@ -4334,6 +4335,7 @@
     var savUserModalCloseTimer = 0;
     var savUserModalFocusTimer = 0;
     var savUserModalGeneration = 0;
+    var savUserModalSubmitReady = false;
     var savUserModalBackground = [];
 
     // A profile form cannot be inserted inside the page's settings form.
@@ -4504,6 +4506,9 @@
           if (generation !== savUserModalGeneration) return;
           savUserModalBody.innerHTML = data.html || '';
           savActivateUserModalTab('profile');
+          if (savUserModalSubmitReady && window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.ajaxUrl && HMDIA_Registration_Admin.userManagerNonce && window.HMDIA_Registration_Compat && typeof HMDIA_Registration_Compat.formReady === 'function') {
+            HMDIA_Registration_Compat.formReady(savUserModalBody.querySelector('[data-sav-user-modal-form]'));
+          }
         })
         .catch(function (error) {
           if (generation !== savUserModalGeneration) return;
@@ -4732,6 +4737,7 @@
             savUserModalMessage(error.message || HMDIA_Registration_Admin.userManagerError || 'The user could not be updated.', 'error');
           });
       });
+      savUserModalSubmitReady = true;
     }
 
     document.addEventListener('keydown', function (event) {
@@ -6841,6 +6847,11 @@
         });
       };
 
+      function contactAddressPartVisible(row, part) {
+        var control = row.querySelector('[data-sav-contact-address-part="' + part + '"]');
+        return !control || control.checked;
+      }
+
       function refreshContactRow(row) {
         if (!row) return;
         var label = row.querySelector('[data-sav-contact-field-label]');
@@ -6850,6 +6861,8 @@
         var options = row.querySelector('[data-sav-contact-options]');
         var optionsLayout = row.querySelector('[data-sav-contact-options-layout]');
         var countryDefault = row.querySelector('[data-sav-contact-country-default]');
+        var addressParts = row.querySelector('[data-sav-contact-address-parts]');
+        var addressCountryDefault = row.querySelector('[data-sav-contact-address-country-default]');
         var defaultValue = row.querySelector('[data-sav-contact-default-value]');
         var placeholder = row.querySelector('[data-sav-contact-placeholder]');
         var requiredSetting = row.querySelector('.sav-contact-required-toggle');
@@ -6860,6 +6873,8 @@
         if (options) options.hidden = !type || ['select', 'multiselect', 'radio', 'checkbox'].indexOf(type.value) === -1;
         if (optionsLayout) optionsLayout.hidden = !type || ['checkbox', 'radio'].indexOf(type.value) === -1;
         if (countryDefault) countryDefault.hidden = !type || ['tel', 'country'].indexOf(type.value) === -1;
+        if (addressParts) addressParts.hidden = !type || type.value !== 'address';
+        if (addressCountryDefault) addressCountryDefault.hidden = !type || type.value !== 'address' || !contactAddressPartVisible(row, 'country');
         if (defaultValue) defaultValue.hidden = !type || type.value !== 'hidden';
         if (placeholder) placeholder.hidden = type && ['hidden', 'address', 'file'].indexOf(type.value) !== -1;
         if (requiredSetting) requiredSetting.hidden = type && type.value === 'hidden';
@@ -7082,8 +7097,8 @@
         var fieldsTarget = preview.querySelector('[data-contact-preview-fields]');
         if (fieldsTarget && contactList) {
           fieldsTarget.innerHTML = '';
-          function buildContactCountryPreview(row, labelId, placeholder, useDefault, required) {
-            var countryControl = row.querySelector('[data-sav-contact-field-country]');
+          function buildContactCountryPreview(row, labelId, placeholder, useDefault, required, address) {
+            var countryControl = row.querySelector(address ? '[data-sav-contact-address-country]' : '[data-sav-contact-field-country]');
             var selected = useDefault && countryControl ? countryControl.value : '';
             var listId = 'hmdia-contact-preview-countries-' + (++contactMultiPreviewId);
             var root = document.createElement('div');
@@ -7108,6 +7123,7 @@
             var options = document.createElement('div'); options.className = 'ui-enhanced-select-options'; options.id = listId;
             options.setAttribute('role', 'listbox'); options.setAttribute('aria-labelledby', labelId); options.setAttribute('data-ui-enhanced-options', '');
             Array.prototype.forEach.call(countryControl ? countryControl.options : [], function (source) {
+              if (!source.value) return;
               var countryName = source.getAttribute('data-country-name') || source.textContent;
               var option = document.createElement('option'); option.value = source.value; option.textContent = countryName; option.selected = selected === source.value; native.appendChild(option);
               var button = document.createElement('button'); button.type = 'button'; button.disabled = true; button.className = 'ui-enhanced-select-option';
@@ -7131,6 +7147,7 @@
             var fieldLabel = labelControl ? labelControl.value : 'Field';
             var placeholder = placeholderControl ? placeholderControl.value : '';
             var required = type !== 'hidden' && !!(requiredControl && requiredControl.checked);
+            if (type === 'address' && !['line1', 'line2', 'city', 'state', 'postal', 'country'].some(function (part) { return contactAddressPartVisible(row, part); })) return document.createDocumentFragment();
             if (type === 'hidden') {
               var hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.disabled = true;
               var defaultValue = row.querySelector('[data-sav-contact-field-default-value]'); hidden.value = defaultValue ? defaultValue.value : '';
@@ -7165,10 +7182,14 @@
                 label.classList.add('ui-custom-address-field');
                 var addressGrid = document.createElement('div'); addressGrid.className = 'ui-custom-address-grid';
                 [['line1', contactFieldText.addressLine1 || 'Address line 1', 'address-line1', 160, true], ['line2', contactFieldText.addressLine2 || 'Address line 2 (optional)', 'address-line2', 160, false], ['city', contactFieldText.city || 'City', 'address-level2', 100, true], ['state', contactFieldText.state || 'State / Province', 'address-level1', 100, false], ['postal', contactFieldText.postal || 'Postal / ZIP code', 'postal-code', 30, false]].forEach(function (part) {
+                  if (!contactAddressPartVisible(row, part[0])) return;
                   var input = document.createElement('input'); input.type = 'text'; input.disabled = true; input.placeholder = part[1]; input.autocomplete = part[2]; input.maxLength = part[3]; input.required = required && part[4];
                   input.setAttribute('aria-label', fieldLabel + ': ' + part[1]); if (part[0] === 'line1' || part[0] === 'line2') input.className = 'is-full'; addressGrid.appendChild(input);
                 });
-                var addressCountry = document.createElement('div'); addressCountry.className = 'ui-address-country'; addressCountry.appendChild(buildContactCountryPreview(row, labelText.id, '', false, required)); addressGrid.appendChild(addressCountry); label.appendChild(addressGrid);
+                if (contactAddressPartVisible(row, 'country')) {
+                  var addressCountry = document.createElement('div'); addressCountry.className = 'ui-address-country'; addressCountry.appendChild(buildContactCountryPreview(row, labelText.id, '', true, required, true)); addressGrid.appendChild(addressCountry);
+                }
+                label.appendChild(addressGrid);
               }
             } else if (type === 'file') {
               labelText.id = 'hmdia-contact-preview-upload-' + (++contactMultiPreviewId);

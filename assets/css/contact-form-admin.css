@@ -70,6 +70,10 @@
 .sav-admin-wrap .sav-contact-builder-row [data-sav-contact-country-default][hidden]{display:none!important}
 .sav-admin-wrap .sav-contact-builder-row [data-sav-contact-options-layout][hidden]{display:none!important}
 .sav-admin-wrap .sav-contact-builder-row [data-sav-contact-default-value][hidden],.sav-admin-wrap .sav-contact-builder-row [data-sav-contact-placeholder][hidden],.sav-admin-wrap .sav-contact-builder-row .sav-contact-required-toggle[hidden]{display:none!important}
+/* Address visibility uses the same responsive controls as other field settings. */
+.sav-admin-wrap .sav-contact-builder-row [data-sav-contact-address-parts][hidden],
+.sav-admin-wrap .sav-contact-builder-row [data-sav-contact-address-country-default][hidden]{display:none!important}
+.sav-admin-wrap .sav-contact-builder-row [data-sav-contact-address-parts]>.sav-toggle-row{min-width:0;margin:0;padding:6px 0;border:0}
 /* Contact settings remain saved while their disabled form hides its controls. */
 .sav-admin-wrap .sav-contact-general-options{display:grid;gap:18px;min-width:0}
 .sav-admin-wrap .sav-contact-general-options>.description{margin:0}

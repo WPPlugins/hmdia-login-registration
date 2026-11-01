@@ -715,3 +715,5 @@
 }
 .ui-account-shell .ui-account-choice a{color:var(--ui-account-choice-link,#4f46e5)}
 .ui-account-shell .ui-account-form :is(.required,.ui-required-marker){color:var(--ui-account-required-color,#fd0000)}
+
+.ui-account-shell .hmdia-form-script-notice[hidden]{display:none!important}

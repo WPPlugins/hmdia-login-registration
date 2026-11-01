@@ -257,9 +257,22 @@
     return params;
   }
 
+  // Called by the owning form only after its submit listener is installed.
+  function formReady(form) {
+    if (!form || !form.hasAttribute('data-hmdia-form-guard') || String(form.method).toLowerCase() !== 'post' || typeof window.fetch !== 'function') return false;
+    form.setAttribute('data-hmdia-form-ready', '1');
+    form.querySelectorAll('[data-hmdia-await-handler]').forEach(function (button) {
+      button.disabled = false;
+      button.removeAttribute('data-hmdia-await-handler');
+    });
+    form.querySelectorAll('[data-hmdia-form-script-notice]').forEach(function (notice) { notice.hidden = true; });
+    return true;
+  }
+
   window.HMDIA_Registration_Compat = window.HMDIA_Registration_Compat || {};
   window.HMDIA_Registration_Compat.queryParam = queryParam;
   window.HMDIA_Registration_Compat.updateQuery = updateQuery;
   window.HMDIA_Registration_Compat.appendFormToParams = appendFormToParams;
+  window.HMDIA_Registration_Compat.formReady = formReady;
 })(window, document);
 

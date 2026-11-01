@@ -110,7 +110,9 @@
             var numberSettings = row.querySelector('[data-ui-cf-number-settings]');
             var hiddenSettings = row.querySelector('[data-ui-cf-hidden-settings]');
             var fileNote = row.querySelector('[data-ui-cf-file-note]');
-            var addressNote = row.querySelector('[data-ui-cf-address-note]');
+            var addressSettings = row.querySelector('[data-ui-cf-address-settings]');
+            var addressCountryDefault = row.querySelector('[data-ui-cf-address-country-default]');
+            var addressCountryPart = row.querySelector('[data-ui-cf-address-part="country"]');
             var countryDefault = row.querySelector('[data-ui-cf-country-default]');
             if (optionsWrap) optionsWrap.hidden = !choice;
             if (layoutWrap) layoutWrap.hidden = type.value !== 'checkbox' && type.value !== 'radio';
@@ -120,7 +122,8 @@
             if (numberSettings) numberSettings.hidden = type.value !== 'number';
             if (hiddenSettings) hiddenSettings.hidden = type.value !== 'hidden';
             if (fileNote) fileNote.hidden = type.value !== 'file';
-            if (addressNote) addressNote.hidden = type.value !== 'address';
+            if (addressSettings) addressSettings.hidden = type.value !== 'address';
+            if (addressCountryDefault) addressCountryDefault.hidden = type.value !== 'address' || !!(addressCountryPart && !addressCountryPart.checked);
             if (countryDefault) countryDefault.hidden = type.value !== 'phone' && type.value !== 'country';
             if (choice && type.value !== 'checkbox') {
                 var options = row.querySelector('[data-ui-cf-options]');
@@ -154,6 +157,27 @@
             add.disabled = !!(addCustom && addCustom.disabled);
         }
 
+        function addressPreviewMarkup(row) {
+            var controls = Array.prototype.slice.call(row.querySelectorAll('[data-ui-cf-address-part]'));
+            if (!controls.length) return null;
+            var html = '';
+            controls.forEach(function (control) {
+                if (!control.checked) return;
+                var part = control.getAttribute('data-ui-cf-address-part');
+                var label = control.getAttribute('data-ui-cf-address-label') || '';
+                var full = part === 'line1' || part === 'line2';
+                if (part === 'country') {
+                    var country = row.querySelector('[data-ui-cf-address-default-country]');
+                    var option = country && country.options[country.selectedIndex];
+                    label = option ? (option.getAttribute('data-country-name') || option.textContent) : label;
+                    html += '<div class="ui-preview-custom-control is-select"><span>' + esc(label) + '</span><i aria-hidden="true"></i></div>';
+                } else {
+                    html += '<div class="ui-preview-custom-control' + (full ? ' is-full' : '') + '">' + esc(label) + '</div>';
+                }
+            });
+            return html ? '<div class="ui-preview-address-grid">' + html + '</div>' : '';
+        }
+
         function syncPreview() {
             document.dispatchEvent(new CustomEvent('sav:registration-fields-updated'));
             if (!preview) return;
@@ -168,6 +192,8 @@
                 if (!label) return;
                 var type = typeEl ? typeEl.value : 'text';
                 if (type === 'hidden') return;
+                var addressMarkup = type === 'address' ? addressPreviewMarkup(row) : null;
+                if (type === 'address' && addressMarkup === '') return;
                 var placeholder = placeholderEl ? placeholderEl.value.trim() : '';
                 var options = parseOptions(optionsEl ? optionsEl.value : '');
                 if (!options.length && type !== 'checkbox') options = ['Option 1', 'Option 2'];
@@ -195,7 +221,7 @@
                     } else if (type === 'date' || type === 'datetime') {
                         html += '<div class="ui-preview-custom-control is-date"><span>' + esc(placeholder || (type === 'datetime' ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD')) + '</span><b aria-hidden="true">▦</b></div>';
                     } else if (type === 'address') {
-                        html += '<div class="ui-preview-address-grid"><div class="ui-preview-custom-control">Address line 1</div><div class="ui-preview-custom-control">City</div><div class="ui-preview-custom-control is-select"><span>Country</span><i aria-hidden="true"></i></div></div>';
+                        html += addressMarkup === null ? '<div class="ui-preview-address-grid"><div class="ui-preview-custom-control is-full">Address line 1</div><div class="ui-preview-custom-control">City</div><div class="ui-preview-custom-control is-select"><span>Country</span><i aria-hidden="true"></i></div></div>' : addressMarkup;
                     } else if (type === 'file') {
                         html += '<div class="ui-preview-custom-control is-file"><span>Choose file</span><b aria-hidden="true">↑</b></div>';
                     } else if (type === 'phone') {

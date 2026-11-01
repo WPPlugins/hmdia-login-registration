@@ -18,37 +18,44 @@ final class HMDIA_Registration_Diagnostics {
      * request while the Diagnostics screen is loading.
      */
     public static function spam_protection_check() {
-        $provider = class_exists( 'HMDIA_Registration_Settings' ) ? sanitize_key( (string) HMDIA_Registration_Settings::get_saved( 'captcha_provider' ) ) : 'none';
+        $provider = sanitize_key( (string) HMDIA_Registration_Settings::get_saved( 'captcha_provider' ) );
         $provider = in_array( $provider, array( 'recaptcha_v3', 'turnstile' ), true ) ? $provider : 'none';
-        $honeypot = class_exists( 'HMDIA_Registration_Settings' ) && (bool) HMDIA_Registration_Settings::get_saved( 'honeypot_enabled' );
-        $help     = __( 'Checks the selected provider and its required saved keys. This status does not contact Google or Cloudflare; use Test connection in General → Spam Protection for a live check.', 'hmdia-login-registration' );
-
+        $honeypot = (bool) HMDIA_Registration_Settings::get_saved( 'honeypot_enabled' );
+        $check = array(
+            'key' => 'spam_protection',
+            'label' => __( 'Spam protection', 'hmdia-login-registration' ),
+            'status' => $honeypot ? 'good' : 'neutral',
+            'message' => $honeypot ? __( 'Honeypot enabled.', 'hmdia-login-registration' ) : __( 'Not in use.', 'hmdia-login-registration' ),
+            'help' => __( 'Use Test connection in General → Spam Protection to check your saved keys.', 'hmdia-login-registration' ),
+        );
         if ( 'none' === $provider ) {
-            return array(
-                'key'     => 'spam_protection',
-                'label'   => __( 'Spam Protection connection', 'hmdia-login-registration' ),
-                'status'  => $honeypot ? 'good' : 'warning',
-                'message' => $honeypot
-                    ? __( 'The built-in honeypot is enabled. No external CAPTCHA provider is selected.', 'hmdia-login-registration' )
-                    : __( 'No provider is selected and the built-in honeypot is disabled.', 'hmdia-login-registration' ),
-                'help'    => $help,
-            );
+            $check['help'] = $honeypot ? __( 'Honeypot works automatically and does not need connection keys.', 'hmdia-login-registration' ) : __( 'Choose spam protection in General → Spam Protection.', 'hmdia-login-registration' );
+            return $check;
         }
+        $prefix = 'recaptcha_v3' === $provider ? 'recaptcha' : 'turnstile';
+        $name = 'recaptcha_v3' === $provider ? 'Google reCAPTCHA v3' : 'Cloudflare Turnstile';
+        $configured = '' !== trim( (string) HMDIA_Registration_Settings::get_saved( $prefix . '_site_key' ) ) && '' !== trim( (string) HMDIA_Registration_Settings::get_saved( $prefix . '_secret_key' ) );
+        $result = class_exists( 'HMDIA_Registration_Connection_Status' ) ? HMDIA_Registration_Connection_Status::result( $provider ) : '';
+        $check['status'] = ! $configured ? 'warning' : ( 'failed' === $result ? 'bad' : 'good' );
+        $message = ! $configured ? __( 'Required keys are missing.', 'hmdia-login-registration' ) : ( 'passed' === $result ? __( 'Connection verified.', 'hmdia-login-registration' ) : ( 'failed' === $result ? __( 'Connection test failed. Please test again.', 'hmdia-login-registration' ) : __( 'Configured. Use Test connection to verify.', 'hmdia-login-registration' ) ) );
+        /* translators: 1: spam protection provider, 2: connection status. */
+        $check['message'] = sprintf( __( '%1$s: %2$s', 'hmdia-login-registration' ), $name, $message );
+        return $check;
+    }
 
-        $is_recaptcha = 'recaptcha_v3' === $provider;
-        $name         = $is_recaptcha ? 'Google reCAPTCHA v3' : 'Cloudflare Turnstile';
-        $site_key     = class_exists( 'HMDIA_Registration_Settings' ) ? trim( (string) HMDIA_Registration_Settings::get_saved( $is_recaptcha ? 'recaptcha_site_key' : 'turnstile_site_key' ) ) : '';
-        $secret_key   = class_exists( 'HMDIA_Registration_Settings' ) ? trim( (string) HMDIA_Registration_Settings::get_saved( $is_recaptcha ? 'recaptcha_secret_key' : 'turnstile_secret_key' ) ) : '';
-        $configured   = '' !== $site_key && '' !== $secret_key;
-
+    public static function sms_connection_check() {
+        $needed = 'sms_otp' === HMDIA_Registration_Settings::get( 'registration_verification_method' )
+            || 'sms_code' === HMDIA_Registration_Settings::get( 'registration_method' )
+            || HMDIA_Registration_Settings::get( 'signin_sms_enabled' )
+            || ( HMDIA_Registration_Settings::get( 'two_factor_enabled' ) && HMDIA_Registration_Settings::get( 'two_factor_sms_enabled' ) );
+        $configured = class_exists( 'HMDIA_Registration_SMS' ) && HMDIA_Registration_SMS::configured();
+        $result = class_exists( 'HMDIA_Registration_Connection_Status' ) ? HMDIA_Registration_Connection_Status::result( 'sms' ) : '';
         return array(
-            'key'     => 'spam_protection',
-            'label'   => __( 'Spam Protection connection', 'hmdia-login-registration' ),
-            'status'  => $configured ? 'good' : 'bad',
-            'message' => $configured
-                ? sprintf( /* translators: 1: name. */ __( '%s credentials are complete. Use Test connection for a live check.', 'hmdia-login-registration' ), $name )
-                : sprintf( /* translators: 1: name. */ __( '%s is selected, but its site key or secret key is missing.', 'hmdia-login-registration' ), $name ),
-            'help'    => $help,
+            'key' => 'sms',
+            'label' => __( 'SMS connection', 'hmdia-login-registration' ),
+            'status' => ! $needed ? 'neutral' : ( ! $configured ? 'warning' : ( 'failed' === $result ? 'bad' : 'good' ) ),
+            'message' => ! $needed ? __( 'Not in use.', 'hmdia-login-registration' ) : ( ! $configured ? __( 'SMS setup is incomplete.', 'hmdia-login-registration' ) : ( 'passed' === $result ? __( 'Connection verified.', 'hmdia-login-registration' ) : ( 'failed' === $result ? __( 'Connection test failed. Please test again.', 'hmdia-login-registration' ) : __( 'Configured. Use Test connection to verify.', 'hmdia-login-registration' ) ) ) ),
+            'help' => __( 'Use Test connection in General → SMS to check your saved Twilio details. This does not send a text message.', 'hmdia-login-registration' ),
         );
     }
 
@@ -93,15 +100,7 @@ final class HMDIA_Registration_Diagnostics {
             'help'    => __( 'Checks only the independently selected destination for ordinary wp-login.php requests. Login, Registration, Password Reset, and Account page assignments are optional.', 'hmdia-login-registration' ),
         );
         $checks[] = self::spam_protection_check();
-        $sms_needed = class_exists( 'HMDIA_Registration_Settings' ) && ( 'sms_otp' === HMDIA_Registration_Settings::get_saved( 'registration_verification_method' ) || HMDIA_Registration_Settings::get_saved( 'two_factor_sms_enabled' ) );
-        $sms_ready  = class_exists( 'HMDIA_Registration_SMS' ) && HMDIA_Registration_SMS::configured();
-        $checks[] = array(
-            'key'     => 'sms',
-            'label'   => __( 'SMS connection', 'hmdia-login-registration' ),
-            'status'  => ! $sms_needed || $sms_ready ? 'good' : 'bad',
-            'message' => $sms_ready ? __( 'Twilio credentials are complete.', 'hmdia-login-registration' ) : ( $sms_needed ? __( 'An enabled SMS authentication method does not have a complete Twilio configuration.', 'hmdia-login-registration' ) : __( 'SMS is not configured and no active authentication policy requires it.', 'hmdia-login-registration' ) ),
-            'help'    => __( 'Checks whether the Twilio Account SID, Auth Token, and sender are available when an SMS authentication method needs them. It does not send a test message.', 'hmdia-login-registration' ),
-        );
+        $checks[] = self::sms_connection_check();
         $activity_retention = class_exists( 'HMDIA_Registration_Settings' ) ? absint( HMDIA_Registration_Settings::get_saved( 'activity_retention_days' ) ) : 0;
         $activity_ready     = class_exists( HMDIA_Registration_Features::pro_class( 'activity' ) ) && HMDIA_Registration_Features::pro_class( 'activity' )::table_exists();
         $checks[] = array(
@@ -144,6 +143,63 @@ final class HMDIA_Registration_Diagnostics {
         );
     }
 
+    /** Cache setup guidance; does not test or change another cache's settings. */
+    public static function render_cache_compatibility() {
+        if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'HMDIA_Registration_Cache_Compatibility' ) || ! class_exists( 'HMDIA_Registration_Cache_Guidance' ) ) {
+            return;
+        }
+        $status = HMDIA_Registration_Cache_Compatibility::status();
+        $groups = HMDIA_Registration_Cache_Guidance::pages();
+        ?>
+        <div class="sav-general-block sav-diagnostics-section sav-cache-compatibility">
+            <h3 class="sav-option-heading-line"><span><?php esc_html_e( 'Cache compatibility', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'cache_compatibility', __( 'Cache compatibility', 'hmdia-login-registration' ), array( __( 'Add these URLs to your cache exclusions.', 'hmdia-login-registration' ) ) ); ?></h3>
+            <p class="sav-section-help"><?php esc_html_e( 'Exclude the pages listed below from caching, then clear your cache.', 'hmdia-login-registration' ); ?></p>
+            <?php if ( $status['layers'] ) : ?>
+                <p class="sav-section-help"><?php echo esc_html( sprintf( /* translators: %s: detected cache plugin names. */ __( 'Cache plugins found: %s', 'hmdia-login-registration' ), implode( ', ', wp_list_pluck( $status['layers'], 'name' ) ) ) ); ?></p>
+            <?php endif; ?>
+            <?php foreach ( array( 'forms' => __( 'HMDIA form pages', 'hmdia-login-registration' ), 'protected' => __( 'Protected pages', 'hmdia-login-registration' ) ) as $group => $heading ) : ?>
+            <?php if ( 'protected' === $group && ! $groups[ $group ] ) { continue; } ?>
+            <div class="sav-cache-exclusion-pages" data-hmdia-cache-page-group="<?php echo esc_attr( $group ); ?>">
+                <h4><?php echo esc_html( $heading ); ?></h4>
+                <?php if ( $groups[ $group ] ) : ?>
+                    <ul>
+                        <?php foreach ( $groups[ $group ] as $page ) : ?>
+                            <li class="hmdia-cache-guidance-page">
+                                <span class="hmdia-cache-guidance-title"><strong><?php echo esc_html( $page['title'] ); ?></strong><?php if ( $page['label'] ) : ?><span><?php echo esc_html( $page['label'] ); ?></span><?php endif; ?></span>
+                                <code><?php echo esc_html( $page['url'] ); ?></code>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else : ?>
+                    <p class="sav-section-help"><?php esc_html_e( 'No published HMDIA form pages found.', 'hmdia-login-registration' ); ?></p>
+                <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php
+    }
+
+    /** Report cache support without exporting page URLs or request tokens. */
+    private static function cache_report() {
+        if ( ! class_exists( 'HMDIA_Registration_Cache_Compatibility' ) ) {
+            return array();
+        }
+        $status = HMDIA_Registration_Cache_Compatibility::status();
+        $layers = array();
+        foreach ( $status['layers'] as $layer ) {
+            $layers[] = array(
+                'id' => sanitize_key( $layer['id'] ),
+                'name' => sanitize_text_field( $layer['name'] ),
+                'automatic_hook' => (bool) $layer['automatic'],
+            );
+        }
+        return array(
+            'origin_protection' => true,
+            'configured_page_count' => count( $status['pages'] ),
+            'layers' => $layers,
+        );
+    }
+
     public static function redacted_report() {
         $settings = class_exists( 'HMDIA_Registration_Settings' ) ? HMDIA_Registration_Settings::get_saved() : array();
         return array(
@@ -155,6 +211,7 @@ final class HMDIA_Registration_Diagnostics {
             'multisite'         => is_multisite(),
             'site_scheme'       => (string) wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ),
             'checks'            => self::checks(),
+            'cache_compatibility' => self::cache_report(),
             'configuration'     => array(
                 'primary_authentication'       => isset( $settings['primary_authentication'] ) ? sanitize_key( $settings['primary_authentication'] ) : '',
                 'registration_method'          => isset( $settings['registration_method'] ) ? sanitize_key( $settings['registration_method'] ) : 'password',

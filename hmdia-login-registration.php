@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.1.8
+ * Version: 2.1.9
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.1.8' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.1.9' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -66,7 +66,10 @@ HMDIA_Registration_Admin_Routes::bootstrap();
  */
 
 function hmdia_registration_enqueue_browser_compat() {
-    wp_enqueue_script( 'hmdia-registration-browser-compat', HMDIA_REGISTRATION_URL . 'assets/js/compat.js', array( 'wp-polyfill' ), HMDIA_REGISTRATION_VERSION, true );
+    $notice_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/form-notice.js' ), 0, 12 );
+    wp_enqueue_script( 'hmdia-registration-form-notice', HMDIA_REGISTRATION_URL . 'assets/js/form-notice.js', array(), $notice_version, true );
+    $version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/compat.js' ), 0, 12 );
+    wp_enqueue_script( 'hmdia-registration-browser-compat', HMDIA_REGISTRATION_URL . 'assets/js/compat.js', array( 'wp-polyfill' ), $version, true );
 }
 
 /** Shared calendar labels for public forms and isolated builder previews. */
@@ -138,6 +141,9 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-submissions.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account-icons.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-addons-admin.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-auth-pages.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-cache-compatibility.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-cache-guidance.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-connection-status.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-migrations.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-pages.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-wizard.php';
@@ -172,6 +178,7 @@ function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Sensitive_Actions::bootstrap();
     HMDIA_Registration_Privacy::bootstrap();
     HMDIA_Registration_Auth_Pages::bootstrap();
+    HMDIA_Registration_Cache_Compatibility::bootstrap();
     HMDIA_Registration_Form_Design_Templates::bootstrap();
 }
 add_action( 'plugins_loaded', 'hmdia_login_registration_services_boot', 5 );
