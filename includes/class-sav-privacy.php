@@ -39,6 +39,9 @@ final class HMDIA_Registration_Privacy {
                     $items[] = array( 'name' => $key, 'value' => is_scalar( $value ) ? (string) $value : wp_json_encode( $value ) );
                 }
             }
+            if ( class_exists( 'HMDIA_Registration_Profile_Image' ) && HMDIA_Registration_Profile_Image::has_custom( $user->ID ) ) {
+                $items[] = array( 'name' => __( 'Profile image', 'hmdia-login-registration' ), 'value' => HMDIA_Registration_Profile_Image::url( $user->ID ) );
+            }
             if ( $items ) {
                 $data[] = array( 'group_id' => 'hmdia-account-security', 'group_label' => __( 'HMDIA account and security data', 'hmdia-login-registration' ), 'item_id' => 'hmdia-user-' . $user->ID, 'data' => $items );
             }
@@ -55,11 +58,22 @@ final class HMDIA_Registration_Privacy {
     public static function erase( $email, $page = 1 ) {
         $user = get_user_by( 'email', sanitize_email( $email ) );
         $removed = false;
+        $retained = false;
+        $messages = array();
         if ( $user instanceof WP_User ) {
             foreach ( array( 'hmdia_registration_phone', 'hmdia_registration_last_activity' ) as $key ) {
                 if ( metadata_exists( 'user', $user->ID, $key ) ) {
                     delete_user_meta( $user->ID, $key );
                     $removed = true;
+                }
+            }
+            if ( class_exists( 'HMDIA_Registration_Profile_Image' ) ) {
+                $image_result = HMDIA_Registration_Profile_Image::erase_user( $user->ID );
+                if ( is_wp_error( $image_result ) ) {
+                    $retained = true;
+                    $messages[] = __( 'The profile image could not be removed. Please retry the erasure request.', 'hmdia-login-registration' );
+                } else {
+                    $removed = $image_result || $removed;
                 }
             }
         }
@@ -69,14 +83,14 @@ final class HMDIA_Registration_Privacy {
         if ( 1 === absint( $page ) && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
             $removed = HMDIA_Registration_Form_Submissions::privacy_erase_rows( $email ) || $removed;
         }
-        return array( 'items_removed' => $removed, 'items_retained' => false, 'messages' => array(), 'done' => true );
+        return array( 'items_removed' => $removed, 'items_retained' => $retained, 'messages' => $messages, 'done' => true );
     }
 
     public static function policy_text() {
         if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
             wp_add_privacy_policy_content(
                 'HMDIA Login & Registration',
-                wp_kses_post( __( '<p>HMDIA Login & Registration may store authentication, registration, account-security, session, anti-abuse, and Contact Form submission data required to provide the features enabled by the site administrator. Contact submissions may include the visitor-provided name, email address, subject, message, custom fields, and submission time. Contact uploads are stored as encrypted private files with filename, type and size metadata; downloads require administrator access. Files follow the configured Contact retention period and verified privacy-erasure requests. Authentication activity may include a masked IP address, a one-way IP hash, browser/user-agent information, timestamps, and authentication event details.</p>', 'hmdia-login-registration' ) )
+                wp_kses_post( __( '<p>HMDIA Login & Registration may store authentication, registration, account-security, session, anti-abuse, and Contact Form submission data required to provide the features enabled by the site administrator. Contact submissions may include the visitor-provided name, email address, subject, message, custom fields, and submission time. Contact uploads are stored as encrypted private files with filename, type and size metadata; downloads require administrator access. Files follow the configured Contact retention period and verified privacy-erasure requests. Authentication activity may include a masked IP address, a one-way IP hash, browser/user-agent information, timestamps, and authentication event details.</p><p>Profile images uploaded from the Account page are stored locally as resized images. They remain until replaced, removed, or erased with the account. HMDIA displays them on its Account pages.</p>', 'hmdia-login-registration' ) )
             );
         }
     }

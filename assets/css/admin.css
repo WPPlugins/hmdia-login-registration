@@ -9512,8 +9512,56 @@ body.sav-account-preview-modal-open{overflow:hidden!important}
   backdrop-filter:blur(7px);
 }
 .sav-user-modal-footer-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.sav-user-modal-footer-actions{flex-wrap:wrap}
+.sav-user-modal-footer .sav-user-modal-remove{color:#dc2626!important;border-color:#fecaca!important;background:#fff7f7!important}
+.sav-user-modal-footer .sav-user-modal-remove:hover{color:#b91c1c!important;border-color:#fca5a5!important;background:#fee2e2!important}
+.sav-user-modal-footer .sav-user-modal-remove .dashicons{color:inherit!important}
+.hmdia-user-remove-confirm{position:fixed;inset:0;z-index:100103;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;color:#111827;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:start}
+.hmdia-user-remove-confirm *{box-sizing:border-box}
+.hmdia-user-remove-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.68)}
+.hmdia-user-remove-dialog{position:relative;display:flex;flex-direction:column;width:min(480px,100%);max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);margin:0;padding:0;overflow:auto;border:1px solid #4f46e5;border-radius:14px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.3);color:inherit;font:inherit;overscroll-behavior:contain}
+.hmdia-user-remove-dialog>header{padding:18px 22px;background:#eef2ff;border-bottom:1px solid #dbe4ff}
+.hmdia-user-remove-dialog>header h2{margin:0;padding:0;color:#111827;font:700 20px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.hmdia-user-remove-content{padding:20px 22px}
+.hmdia-user-remove-content p{margin:0;padding:0;color:#475569;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.hmdia-user-remove-content .hmdia-user-remove-target{margin-bottom:14px}
+.hmdia-user-remove-target strong{display:block;color:#111827;font-weight:700}
+.hmdia-user-remove-target span{display:block;color:#64748b}
+.hmdia-user-remove-target [hidden]{display:none!important}
+.hmdia-user-remove-dialog>footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px;border-top:1px solid #dbe4ff;background:#fff}
+.hmdia-user-remove-dialog .button{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;width:auto;min-height:38px!important;margin:0!important;padding:8px 14px!important;border:1px solid #dbe4ff!important;border-radius:8px!important;background:#fff!important;color:#4f46e5!important;box-shadow:none!important;font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-decoration:none;text-shadow:none;cursor:pointer}
+.hmdia-user-remove-dialog .button.sav-danger-action{border-color:#dc2626!important;background:#dc2626!important;color:#fff!important}
+.hmdia-user-remove-dialog .button.sav-danger-action:hover{border-color:#b91c1c!important;background:#b91c1c!important}
+.hmdia-user-remove-dialog .button .dashicons{width:16px;height:16px;font-size:16px;line-height:1;color:inherit!important}
+.hmdia-user-remove-dialog .button:focus-visible{outline:2px solid #6366f1;outline-offset:3px}
+@media(max-width:600px){.hmdia-user-remove-confirm{padding:12px}.hmdia-user-remove-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}.hmdia-user-remove-dialog>header{padding:15px 16px}.hmdia-user-remove-content{padding:16px}.hmdia-user-remove-dialog>footer{padding:14px 16px}.hmdia-user-remove-dialog .button{flex:1 1 0}}
 .sav-user-modal-footer .button{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:38px!important;margin:0!important;padding:0 14px!important;border-radius:9px!important;font-size:12px!important;font-weight:650!important}
+.sav-user-modal .sav-user-modal-footer [data-sav-user-profile-only][hidden]{display:none!important}
 .sav-user-modal-footer .button .dashicons{width:16px;height:16px;font-size:16px;line-height:16px}
+.sav-user-modal [data-sav-user-modal-save]>.dashicons{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 16px;
+  color:#fff!important;
+  line-height:1!important;
+}
+.sav-user-modal [data-sav-user-modal-save]>.dashicons::before{color:inherit!important;line-height:1!important}
+.sav-user-modal .sav-user-security-auth{margin:12px 0 0;padding:16px;border:1px solid #dbe4ff;border-radius:10px;background:#f8faff;color:#374151;font-family:inherit;font-size:13px;line-height:1.45;box-sizing:border-box}
+.sav-user-modal .sav-user-security-auth[hidden]{display:none!important}
+.sav-user-modal .sav-user-security-auth h4{margin:0 0 8px;color:#111827;font-family:inherit;font-size:14px;font-weight:700;line-height:1.3}
+.sav-user-modal .sav-user-security-auth p{margin:0 0 12px;font-size:12px;line-height:1.45}
+.sav-user-modal .sav-user-security-auth label{display:grid;gap:6px;margin:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;color:#374151}
+.sav-user-modal .sav-user-security-auth input{box-sizing:border-box;width:100%;max-width:100%;min-height:36px;margin:0;padding:5px 9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#263244;font-family:inherit;font-size:13px;line-height:1.3}
+.sav-user-modal .sav-user-security-auth input:focus{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1;outline:0}
+.sav-user-modal .sav-user-security-auth .button{font-family:inherit;line-height:1.3;box-shadow:none}
+.sav-user-modal .sav-user-security-auth .button-primary{border:1px solid #4f46e5!important;background:#4f46e5!important;color:#fff!important}
+.sav-user-modal .sav-user-security-auth .button-primary:hover,
+.sav-user-modal .sav-user-security-auth .button-primary:focus{border-color:#4338ca!important;background:#4338ca!important;color:#fff!important}
+.sav-user-modal .sav-user-security-auth .button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}
+.sav-user-modal .sav-user-security-auth .button:disabled{cursor:default;opacity:.65}
+.sav-user-modal .sav-user-security-auth .sav-user-modal-action-row{margin-top:12px;justify-content:flex-start}
+.sav-user-modal .sav-user-security-auth-error{color:#b91c1c}
 .sav-user-advanced-profile{display:inline-flex;align-items:center;gap:4px;color:#4f46e5!important;font-size:11px;font-weight:650;text-decoration:none!important}
 .sav-user-advanced-profile:hover{text-decoration:underline!important;text-underline-offset:2px}
 .sav-user-advanced-profile .dashicons{width:14px;height:14px;font-size:14px;line-height:14px}
@@ -10086,6 +10134,7 @@ body.sav-account-preview-modal-open{overflow:hidden!important}
   max-width:none!important;
   margin:0!important;
 }
+.sav-admin-wrap .sav-alternate-signin-methods-settings{margin-top:12px;min-width:0}
 @media(max-width:760px){
   .sav-admin-wrap .sav-signin-methods-layout{
     grid-template-columns:1fr!important;
@@ -12823,16 +12872,20 @@ html.sav-design-confirm-open{overflow:hidden!important}
 }
 .sav-admin-wrap .sav-diagnostics-section .sav-section-help{display:block!important;margin:0!important;color:#64748b;font-size:12px;line-height:1.55}
 .sav-admin-wrap .sav-diagnostics-section .sav-field{margin:0!important}
-.sav-admin-wrap .sav-cache-exclusion-pages{min-width:0;display:grid;gap:10px}
+.sav-admin-wrap .sav-tools-settings-panel[data-tools-settings-panel="diagnostics"] .sav-cache-compatibility{gap:8px}
+.sav-admin-wrap .sav-cache-exclusion-pages{min-width:0;display:grid;gap:6px}
 .sav-admin-wrap .sav-cache-exclusion-pages h4{margin:0!important;font-size:13px!important;font-weight:600!important}
-.sav-admin-wrap .sav-cache-exclusion-pages ul{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.sav-admin-wrap .sav-cache-exclusion-pages ul{display:grid;gap:0;list-style:none;margin:0;padding:0}
 .sav-admin-wrap .sav-cache-exclusion-pages li{margin:0;min-width:0}
 .sav-admin-wrap .sav-cache-exclusion-pages code{white-space:normal;overflow-wrap:anywhere;user-select:text}
-.sav-admin-wrap .sav-cache-exclusion-pages .hmdia-cache-guidance-page{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid #eef0f3}
+.sav-admin-wrap .sav-cache-exclusion-pages .hmdia-cache-guidance-page{display:grid;grid-template-columns:minmax(140px,200px) minmax(0,1fr);align-items:center;gap:4px 14px;padding:7px 0;border-bottom:1px solid #eef0f3}
 .sav-admin-wrap .hmdia-cache-guidance-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .sav-admin-wrap .hmdia-cache-guidance-title>strong{font-weight:600;color:#0f172a}
 .sav-admin-wrap .hmdia-cache-guidance-title>span{font-size:11px;color:#64748b}
-.sav-admin-wrap .hmdia-cache-guidance-page>code{min-width:0;width:fit-content;font-size:12px;line-height:1.6;text-align:start}
+.sav-admin-wrap .hmdia-cache-guidance-page>code{min-width:0;max-width:100%;width:fit-content;margin:0;padding:3px 6px;border-radius:4px;background:#f8fafc;font-size:11px;line-height:1.45;text-align:start}
+.sav-admin-wrap .sav-alternate-signin-methods-settings input[type="text"]{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important}
+.sav-admin-wrap .sav-alternate-signin-methods-settings input:disabled{background:#f1f5f9;color:#64748b;border-color:#d9dee7;cursor:not-allowed}
+@media(max-width:600px){.sav-admin-wrap .sav-cache-exclusion-pages .hmdia-cache-guidance-page{grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 0}}
 .sav-admin-wrap .sav-diagnostic-card.is-neutral>.dashicons{background:#f1f5f9;color:#64748b}
 .sav-admin-wrap .sav-diagnostics-section .sav-proxy-mode-field{width:calc(50% - 10px);min-width:0}
 .sav-admin-wrap [data-sav-proxy-ranges]{display:grid;gap:8px;min-width:0}
@@ -12976,3 +13029,61 @@ html.sav-design-confirm-open{overflow:hidden!important}
   .sav-admin-wrap .sav-account-general-panel>.sav-account-heading-fields,
   .sav-admin-wrap .sav-account-general-panel>.sav-account-layout-fields{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* Administrator account creation. */
+.sav-admin-wrap .hmdia-user-create-open{display:inline-flex;align-items:center;gap:7px;margin-inline-start:auto;flex-shrink:0}
+.sav-admin-wrap .sav-directory-toolbar .button.button-primary{border-color:#4f46e5!important;background:#4f46e5!important;color:#fff!important;box-shadow:none!important}
+.sav-admin-wrap .sav-directory-toolbar .button.button-primary:hover,
+.sav-admin-wrap .sav-directory-toolbar .button.button-primary:focus{border-color:#4338ca!important;background:#4338ca!important;color:#fff!important}
+.sav-admin-wrap .hmdia-user-create-open .dashicons{color:#fff!important;width:17px;height:17px;font-size:17px;line-height:1!important}
+.hmdia-user-create[hidden],.hmdia-user-create [hidden]{display:none!important}
+html.hmdia-user-create-open{overflow:hidden}
+.hmdia-user-create{position:fixed;inset:0;z-index:100101;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;text-align:start}
+.hmdia-user-create *{box-sizing:border-box}
+.hmdia-user-create-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.68);backdrop-filter:blur(3px)}
+.hmdia-user-create-dialog{position:relative;display:flex;flex-direction:column;width:min(720px,100%);max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:hidden;margin:0;padding:0;background:#fff;border:1px solid #4f46e5;border-radius:18px;box-shadow:0 24px 80px rgba(0,0,0,.3);color:#111827;font:inherit}
+.hmdia-user-create-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:0 0 auto;padding:18px 22px;border-bottom:1px solid #dbe4ff;background:#eef2ff}
+.hmdia-user-create-dialog>header h2{padding:0;margin:0;color:#111827;font:700 20px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.hmdia-user-create .hmdia-user-create-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;min-height:38px;margin:0;padding:0;border:1px solid #dbe4ff;border-radius:9px;background:#fff;color:#4f46e5;cursor:pointer;box-shadow:none}
+.hmdia-user-create-close .dashicons{width:20px;height:20px;font-size:20px;line-height:1}
+.hmdia-user-create-dialog form{display:flex;flex-direction:column;min-height:0;margin:0;padding:0;border:0;background:#fff;color:inherit;font:inherit}
+.hmdia-user-create-fields{overflow:auto;min-height:0;padding:22px;overscroll-behavior:contain}
+.hmdia-user-create .hmdia-user-create-description{margin:0 0 18px;padding:0;color:#64748b;font:400 12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.hmdia-user-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.hmdia-user-create label{display:grid;gap:6px;margin:0 0 14px;padding:0;border:0;background:transparent;box-shadow:none;color:#374151;font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:start}
+.hmdia-user-create label b{color:#dc2626;font-weight:600}
+.hmdia-user-create input,.hmdia-user-create select{display:block;appearance:auto;width:100%;min-width:0;height:38px;min-height:38px;margin:0;padding:7px 10px;border:1px solid #cfd6e1;border-radius:8px;background:#fff;color:#263244;box-shadow:none;font:400 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:start}
+.hmdia-user-create select,.hmdia-user-create select:disabled{appearance:none;padding-inline-end:36px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px 16px}
+.hmdia-user-create:dir(rtl) select,.hmdia-user-create:dir(rtl) select:disabled{background-position:left 10px center}
+.hmdia-user-create input:focus,.hmdia-user-create select:focus{outline:0;border-color:#6366f1;box-shadow:0 0 0 1px #6366f1}
+.hmdia-user-create input[aria-invalid=true],.hmdia-user-create select[aria-invalid=true]{border-color:#dc2626;box-shadow:0 0 0 1px #dc2626}
+.hmdia-user-create .hmdia-user-create-password{position:relative;display:block}
+.hmdia-user-create-password input{padding-inline-end:44px}
+.hmdia-user-create-password button{position:absolute;inset-inline-end:1px;top:1px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:7px;background:#fff;color:#64748b;cursor:pointer}
+.hmdia-user-create-password button .dashicons{font-size:18px;width:18px;height:18px;line-height:1}
+.hmdia-user-create .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;height:auto;min-height:36px;margin:0;padding:8px 14px;border:1px solid #dbe4ff;border-radius:8px;background:#fff;color:#4f46e5;box-shadow:none;font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;text-shadow:none;cursor:pointer;white-space:normal}
+.hmdia-user-create .button:hover,.hmdia-user-create .button:focus{border-color:#c7d2fe;background:#eef2ff;color:#4338ca}
+.hmdia-user-create .button.button-primary{border-color:#4f46e5;background:#4f46e5;color:#fff}
+.hmdia-user-create .button.button-primary:hover,.hmdia-user-create .button.button-primary:focus{border-color:#4338ca;background:#4338ca;color:#fff}
+.hmdia-user-create .button.button-primary .dashicons{width:16px;height:16px;font-size:16px;line-height:1!important;color:#fff!important}
+.hmdia-user-create button:focus-visible{outline:2px solid #6366f1;outline-offset:3px}
+.hmdia-user-create button:disabled,.hmdia-user-create input:disabled,.hmdia-user-create select:disabled{opacity:.6;cursor:wait}
+.hmdia-user-create footer{display:flex;flex:0 0 auto;justify-content:flex-end;gap:10px;padding:16px 22px;border-top:1px solid #dbe4ff;background:#fff}
+.hmdia-user-create .hmdia-user-create-message{margin:16px 0 0;padding:10px 12px;border:1px solid #bbf7d0;border-radius:9px;background:#f0fdf4;color:#15803d;font:500 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.hmdia-user-create .hmdia-user-create-message.is-error{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+.hmdia-user-create-notification{display:flex;align-items:center;gap:7px;margin:16px 0 0}
+.hmdia-user-create .hmdia-user-create-notification>label{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer}
+.hmdia-user-create .hmdia-user-create-notification input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 16px;width:16px;height:16px;min-height:16px;margin:0;padding:0;border-radius:4px;accent-color:#4f46e5}
+.hmdia-user-create .hmdia-user-create-notification .sav-info-icon{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;min-width:23px;min-height:23px;margin:0;padding:0;border:1px solid #c7d2fe;border-radius:50%;background:#f5f6ff;color:#4f46e5;box-shadow:none;cursor:pointer}
+.hmdia-user-create .hmdia-user-create-notification .sav-info-icon .dashicons{width:15px;height:15px;font-size:15px;line-height:1}
+.hmdia-user-create>.sav-info-popover{z-index:100102;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(max-width:600px){.hmdia-user-create{padding:12px}.hmdia-user-create-dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}.hmdia-user-create-dialog>header{padding:15px 16px}.hmdia-user-create-fields{padding:16px}.hmdia-user-create-grid{grid-template-columns:1fr}.hmdia-user-create footer{padding:14px 16px}.hmdia-user-create footer .button{flex:1}.sav-admin-wrap .sav-directory-toolbar{flex-wrap:wrap;gap:12px}}
+@media(forced-colors:active){.hmdia-user-create-dialog,.hmdia-user-create .button,.hmdia-user-create input,.hmdia-user-create select{border-color:ButtonText}.hmdia-user-create-backdrop{background:Canvas;opacity:.8}}
+
+/* User role fields use the shared HMDIA dropdown inside their modal owner. */
+.hmdia-user-create .sav-user-role-select,.sav-user-modal .sav-user-role-select{--sav-ui-text:13px;--sav-ui-control-height:38px;width:100%;min-width:0}
+.hmdia-user-create .sav-user-role-select select.sav-admin-native-select,.sav-user-modal .sav-user-role-select select.sav-admin-native-select{display:none!important}
+.hmdia-user-create .sav-user-role-select .sav-admin-select-trigger,.sav-user-modal .sav-user-role-select .sav-admin-select-trigger{background-image:none!important;background-repeat:no-repeat!important;text-transform:none!important;letter-spacing:normal!important}
+.hmdia-user-create .sav-user-role-select .sav-admin-select-trigger[aria-invalid=true],.sav-user-modal .sav-user-role-select .sav-admin-select-trigger[aria-invalid=true]{border-color:#dc2626!important;box-shadow:0 0 0 1px #dc2626!important}
+
+.sav-admin-select-menu.sav-user-role-menu .sav-admin-select-option{text-transform:none!important;letter-spacing:normal!important;text-decoration:none!important;text-align:start!important}

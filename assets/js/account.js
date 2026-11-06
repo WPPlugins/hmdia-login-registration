@@ -1,6 +1,116 @@
 (function () {
     'use strict';
+    function initProfileImageHelp(scope) {
+        var entries = [];
+        var active = null;
+        function closeHelp(restoreFocus) {
+            if (!active) return;
+            var entry = active;
+            active = null;
+            entry.popup.hidden = true;
+            entry.toggle.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && entry.toggle.isConnected) entry.toggle.focus();
+        }
+        function positionHelp() {
+            if (!active) return;
+            if (!active.toggle.isConnected || !active.toggle.getClientRects().length) {
+                closeHelp(false);
+                return;
+            }
+            var popup = active.popup;
+            var anchor = active.toggle.getBoundingClientRect();
+            var viewport = window.visualViewport;
+            var leftEdge = viewport ? viewport.offsetLeft : 0;
+            var topEdge = viewport ? viewport.offsetTop : 0;
+            var width = viewport ? viewport.width : document.documentElement.clientWidth;
+            var height = viewport ? viewport.height : window.innerHeight;
+            var padding = 12;
+            popup.style.width = Math.max(1, Math.min(360, width - padding * 2)) + 'px';
+            popup.style.maxHeight = Math.max(1, height - padding * 2) + 'px';
+            var bounds = popup.getBoundingClientRect();
+            var preferredLeft = popup.dir === 'rtl' ? anchor.right - bounds.width : anchor.left;
+            var left = Math.min(Math.max(leftEdge + padding, preferredLeft), leftEdge + width - bounds.width - padding);
+            var top = anchor.bottom + 8;
+            if (top + bounds.height > topEdge + height - padding) top = anchor.top - bounds.height - 8;
+            top = Math.min(Math.max(topEdge + padding, top), topEdge + height - bounds.height - padding);
+            popup.style.left = Math.round(left) + 'px';
+            popup.style.top = Math.round(top) + 'px';
+        }
+        scope.querySelectorAll('[data-ui-account-image-help]').forEach(function (toggle, index) {
+            var wrapper = toggle.closest('.ui-account-avatar-label-row');
+            var popup = wrapper && wrapper.querySelector('[data-ui-account-image-help-popover]');
+            if (!popup) return;
+            var id = 'hmdia-account-image-help-live-' + index;
+            while (document.getElementById(id)) id += '-next';
+            popup.id = id;
+            popup.dir = window.getComputedStyle(toggle).direction === 'rtl' ? 'rtl' : 'ltr';
+            var title = popup.querySelector('strong');
+            var copy = popup.querySelector('span');
+            if (title) {
+                title.id = id + '-title';
+                popup.setAttribute('aria-labelledby', title.id);
+            }
+            if (copy) {
+                copy.id = id + '-text';
+                var controls = wrapper.closest('.ui-account-avatar-controls');
+                var input = controls && controls.querySelector('.ui-account-avatar-file');
+                if (input) input.setAttribute('aria-describedby', copy.id);
+                toggle.setAttribute('aria-describedby', copy.id);
+            }
+            toggle.setAttribute('aria-controls', popup.id);
+            toggle.setAttribute('aria-expanded', 'false');
+            popup.hidden = true;
+            document.body.appendChild(popup);
+            var entry = { toggle: toggle, popup: popup };
+            entries.push(entry);
+            toggle.addEventListener('click', function (event) {
+                event.preventDefault();
+                var opening = active !== entry;
+                closeHelp(false);
+                if (!opening) return;
+                active = entry;
+                popup.hidden = false;
+                toggle.setAttribute('aria-expanded', 'true');
+                toggle.focus({ preventScroll: true });
+                positionHelp();
+            });
+        });
+        if (!entries.length) return;
+        document.addEventListener('pointerdown', function (event) {
+            if (active && !active.toggle.contains(event.target) && !active.popup.contains(event.target)) closeHelp(false);
+        });
+        document.addEventListener('focusin', function (event) {
+            if (active && !active.toggle.contains(event.target) && !active.popup.contains(event.target)) closeHelp(false);
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && active) {
+                event.preventDefault();
+                closeHelp(true);
+            }
+        });
+        document.addEventListener('scroll', positionHelp, true);
+        window.addEventListener('resize', positionHelp);
+        window.addEventListener('pagehide', function () { closeHelp(false); });
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', positionHelp);
+            window.visualViewport.addEventListener('scroll', positionHelp);
+        }
+        if (window.MutationObserver) {
+            var observer = new MutationObserver(function () {
+                entries = entries.filter(function (entry) {
+                    if (entry.toggle.isConnected) return true;
+                    if (active === entry) closeHelp(false);
+                    entry.popup.remove();
+                    return false;
+                });
+                if (!entries.length) observer.disconnect();
+                positionHelp();
+            });
+            observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+        }
+    }
     document.addEventListener('DOMContentLoaded', function () {
+        initProfileImageHelp(document);
         if (!window.HMDIA_Login_Account || !HMDIA_Login_Account.ajaxUrl || !HMDIA_Login_Account.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
         var roots = document.querySelectorAll('[data-ui-account]');
         if (!roots.length) return;
@@ -172,7 +282,32 @@
                 setPasswordVisibility(button, false);
             });
         }
+        function safeImageUrl(value) {
+            if (typeof value !== 'string' || !value) return '';
+            var link = document.createElement('a');
+            link.href = value;
+            return link.protocol === 'https:' || link.protocol === 'http:' ? link.href: '';
+        }
+        function showAvatar(scope, url) {
+            scope.querySelectorAll('[data-ui-account-avatar]').forEach(function (image) {
+                if (url) image.src = url;
+                else image.removeAttribute('src');
+                image.hidden = !url;
+            });
+            scope.querySelectorAll('[data-ui-account-avatar-placeholder]').forEach(function (placeholder) {
+                placeholder.hidden = !!url;
+            });
+        }
         roots.forEach(function (root, rootIndex) {
+            root.querySelectorAll('[data-ui-account-avatar]').forEach(function (image) {
+                function unavailableImage() {
+                    image.hidden = true;
+                    var placeholder = image.parentNode && image.parentNode.querySelector('[data-ui-account-avatar-placeholder]');
+                    if (placeholder) placeholder.hidden = false;
+                }
+                image.addEventListener('error', unavailableImage);
+                if (image.getAttribute('src') && image.complete && image.naturalWidth === 0) unavailableImage();
+            });
             var tabs = root.querySelectorAll('[data-ui-account-tab]');
             var panels = root.querySelectorAll('[data-ui-account-panel]');
             function activate(name) {
@@ -217,6 +352,108 @@
                 } catch (e) {
                 }
             }
+            root.querySelectorAll('[data-ui-account-avatar-form]').forEach(function (avatarForm) {
+                if (typeof window.FormData !== 'function' || typeof window.fetch !== 'function') return;
+                var fileInput = avatarForm.querySelector('[data-ui-account-avatar-file]');
+                var saveButton = avatarForm.querySelector('[data-ui-account-avatar-save]');
+                var removeButton = avatarForm.querySelector('[data-ui-account-avatar-remove]');
+                var avatarMessage = avatarForm.querySelector('[data-ui-account-avatar-message]');
+                var savedImage = avatarForm.querySelector('[data-ui-account-avatar]');
+                var savedUrl = savedImage ? safeImageUrl(savedImage.getAttribute('src')): '';
+                var previewUrl = '';
+                var busy = false;
+                if (!fileInput || !saveButton || !removeButton) return;
+                function revokePreview() {
+                    if (previewUrl && window.URL && typeof window.URL.revokeObjectURL === 'function') window.URL.revokeObjectURL(previewUrl);
+                    previewUrl = '';
+                }
+                function selectedFile() {
+                    return fileInput.files && fileInput.files.length ? fileInput.files[0]: null;
+                }
+                function fileError(file) {
+                    if (!file) return HMDIA_Login_Account.strings.imageChoose;
+                    var allowedType = /^(image\/jpeg|image\/png|image\/webp)$/i.test(file.type || '');
+                    if (!allowedType && (file.type || !/\.(jpe?g|png|webp)$/i.test(file.name || ''))) return HMDIA_Login_Account.strings.imageType;
+                    if (!file.size || file.size > 2 * 1024 * 1024) return HMDIA_Login_Account.strings.imageSize;
+                    return '';
+                }
+                function showImageMessage(text, ok) {
+                    message(avatarMessage, text, ok);
+                }
+                fileInput.addEventListener('change', function () {
+                    if (busy) return;
+                    revokePreview();
+                    showAvatar(avatarForm, savedUrl);
+                    var file = selectedFile();
+                    if (!file) {
+                        message(avatarMessage, '', false);
+                        saveButton.disabled = true;
+                        return;
+                    }
+                    var error = fileError(file);
+                    if (error) {
+                        fileInput.value = '';
+                        saveButton.disabled = true;
+                        showImageMessage(error, false);
+                        return;
+                    }
+                    message(avatarMessage, '', false);
+                    if (window.URL && typeof window.URL.createObjectURL === 'function') {
+                        previewUrl = window.URL.createObjectURL(file);
+                        showAvatar(avatarForm, previewUrl);
+                    }
+                    saveButton.disabled = false;
+                });
+                function submitImage(remove) {
+                    if (busy) return;
+                    var file = selectedFile();
+                    var error = remove ? '': fileError(file);
+                    if (error) { showImageMessage(error, false); return; }
+                    var body = new FormData();
+                    body.append('action', remove ? 'hmdia_registration_account_avatar_remove': 'hmdia_registration_account_avatar_update');
+                    body.append('nonce', HMDIA_Login_Account.nonce);
+                    if (!remove) body.append('profile_image', file);
+                    var button = remove ? removeButton: saveButton;
+                    var label = button.textContent;
+                    busy = true;
+                    fileInput.disabled = true;
+                    saveButton.disabled = true;
+                    removeButton.disabled = true;
+                    avatarForm.setAttribute('aria-busy', 'true');
+                    button.textContent = HMDIA_Login_Account.strings.working;
+                    message(avatarMessage, '', false);
+                    var controller = typeof window.AbortController === 'function' ? new AbortController(): null;
+                    var timer = controller ? window.setTimeout(function () { controller.abort(); }, 30000): null;
+                    var options = { method: 'POST', credentials: 'same-origin', body: body };
+                    if (controller) options.signal = controller.signal;
+                    fetch(HMDIA_Login_Account.ajaxUrl, options).then(function (response) { return response.json(); }).then(function (res) {
+                        if (res && res.success && res.data) {
+                            savedUrl = safeImageUrl(res.data.avatar_url);
+                            revokePreview();
+                            showAvatar(root, savedUrl);
+                            fileInput.value = '';
+                            avatarForm.setAttribute('data-ui-has-custom-avatar', res.data.has_custom_avatar ? '1': '0');
+                            removeButton.hidden = !res.data.has_custom_avatar;
+                        }
+                        showImageMessage(res && res.data && res.data.message ? res.data.message: (res && res.success ? (remove ? HMDIA_Login_Account.strings.imageRemoved: HMDIA_Login_Account.strings.imageSaved): HMDIA_Login_Account.strings.generic), !!(res && res.success));
+                    }).catch(function () {
+                        showImageMessage(HMDIA_Login_Account.strings.generic, false);
+                    }).finally(function () {
+                        if (timer !== null) window.clearTimeout(timer);
+                        busy = false;
+                        fileInput.disabled = false;
+                        saveButton.disabled = !selectedFile();
+                        removeButton.disabled = false;
+                        button.textContent = label;
+                        avatarForm.removeAttribute('aria-busy');
+                    });
+                }
+                avatarForm.addEventListener('submit', function (event) { event.preventDefault(); submitImage(false); });
+                removeButton.addEventListener('click', function () { submitImage(true); });
+                window.addEventListener('pagehide', function () { showAvatar(avatarForm, savedUrl); revokePreview(); });
+                HMDIA_Registration_Compat.formReady(avatarForm);
+                saveButton.disabled = !selectedFile();
+            });
             var profileForms = root.querySelectorAll('[data-ui-account-profile-form]');
             profileForms.forEach(function (profileForm) {
                 profileForm.addEventListener('submit', function (e) {

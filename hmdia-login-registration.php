@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.1.9
+ * Version: 2.2.0
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.1.9' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.2.0' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -58,6 +58,9 @@ HMDIA_Registration_Compatibility::bootstrap();
 
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-admin-routes.php';
 HMDIA_Registration_Admin_Routes::bootstrap();
+
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-deactivation-feedback.php';
+HMDIA_Registration_Deactivation_Feedback::bootstrap();
 
 /**
  * Enqueue the small browser compatibility layer before any HMDIA JavaScript.
@@ -148,6 +151,9 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-migrations.ph
 require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-pages.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/trait-sav-settings-wizard.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-settings.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-import-export.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-user-create.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-profile-image.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-access-control.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-mailer.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-security.php';
@@ -170,6 +176,10 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-plugin.php';
  */
 function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Features::bootstrap();
+    HMDIA_Registration_Import_Export::bootstrap();
+    HMDIA_Registration_Mailer::bootstrap();
+    HMDIA_Registration_User_Create::bootstrap();
+    HMDIA_Registration_Profile_Image::bootstrap();
     HMDIA_Registration_Login_Security::init();
     HMDIA_Registration_Request_Limiter::bootstrap();
     HMDIA_Registration_Secrets::bootstrap();
@@ -215,6 +225,7 @@ if ( function_exists( 'get_option' ) && '1' === (string) get_option( 'hmdia_regi
 register_activation_hook( __FILE__, 'hmdia_login_registration_activate' );
 register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Plugin', 'deactivate' ) );
 register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Contact_Uploads', 'deactivate' ) );
+register_deactivation_hook( __FILE__, array( 'HMDIA_Registration_Profile_Image', 'deactivate' ) );
 
 /**
  * Boot the core after all plugin files have been included. Pro/add-ons can load

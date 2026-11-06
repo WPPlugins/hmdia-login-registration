@@ -123,19 +123,18 @@
   }
 
   function renderTurnstileWidgets() {
+    if (window.HMDIA_Registration_Turnstile) return window.HMDIA_Registration_Turnstile.render();
     if (!window.HMDIA_Login_Frontend || !window.turnstile || typeof window.turnstile.render !== 'function') return false;
     document.querySelectorAll('[data-ui-captcha="turnstile"]').forEach(function (el) {
       if (el.getAttribute('data-ui-widget-id')) return;
       var form = el.closest('form');
-      var view = form && form.closest('.ui-view');
-      var googleForm = view && view.querySelector('[data-hmdia-google-button]') && /^(login|register)$/.test(form.getAttribute('data-ui-form'));
       try {
         var id = window.turnstile.render(el, {
           sitekey: el.getAttribute('data-sitekey') || '',
           action: el.getAttribute('data-action') || 'sav_form',
           theme: 'auto',
           size: 'flexible',
-          appearance: googleForm ? 'interaction-only' : 'always',
+          appearance: 'always',
           retry: 'auto',
           'retry-interval': 8000,
           'refresh-expired': 'auto',
@@ -168,6 +167,10 @@
   }
 
   function scheduleTurnstileRender() {
+    if (window.HMDIA_Registration_Turnstile) {
+      window.HMDIA_Registration_Turnstile.render();
+      return;
+    }
     if (!window.HMDIA_Login_Frontend || (HMDIA_Login_Frontend.captchaProvider !== 'turnstile' && !document.querySelector('[data-ui-captcha="turnstile"]'))) return;
     var attempts = 0;
     var timer = setInterval(function () {
@@ -213,13 +216,25 @@
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(wrapper, anchor);
       else form.appendChild(wrapper);
     }
-    if (!window.turnstile && !document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]')) {
-      var script = document.createElement('script');
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.async = true;
-      script.onload = scheduleTurnstileRender;
-      script.onerror = function () { status(form, 'Security verification could not load. Please refresh and try again.', 'error'); };
-      document.head.appendChild(script);
+    if (!window.turnstile) {
+      var script = document.querySelector('script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+      }
+      if (!script.hmdiaFrontendTurnstileBound) {
+        script.hmdiaFrontendTurnstileBound = true;
+        // Another provider may own this tag; keep its callback and also resume
+        // our pending widgets even when the API arrives after the polling window.
+        script.addEventListener('load', scheduleTurnstileRender);
+        script.addEventListener('error', function () {
+          document.querySelectorAll('[data-ui-captcha="turnstile"]').forEach(function (pending) {
+            if (!pending.hasAttribute('data-ui-widget-id')) status(pending.closest('form'), 'Security verification could not load. Please refresh and try again.', 'error');
+          });
+        });
+      }
+      if (!script.isConnected) document.head.appendChild(script);
     }
     scheduleTurnstileRender();
   }
@@ -541,6 +556,68 @@
     }
   }
 
+  var alternateMethodsIdSequence = 0;
+
+  function alternateMethodsSwitcher(root) {
+    return root.matches('.ui-signin-method-switcher') ? root : root.querySelector('.ui-signin-method-switcher');
+  }
+
+  function setAlternateMethodsExpanded(root, expanded) {
+    var switcher = alternateMethodsSwitcher(root);
+    var scope = switcher || root;
+    var menu = scope.querySelector('[data-ui-auth-method-menu]');
+    var toggle = scope.querySelector('[data-ui-auth-method-toggle]');
+    if (menu) menu.hidden = !expanded;
+    if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+
+  function ensureAlternateMethodsId(el, base) {
+    if (!el) return '';
+    var duplicate = false;
+    if (el.id) document.querySelectorAll('[id]').forEach(function (candidate) {
+      if (candidate !== el && candidate.id === el.id) duplicate = true;
+    });
+    if (el.id && !duplicate) return el.id;
+    var id = base;
+    while (document.getElementById(id)) id = base + '-' + (++alternateMethodsIdSequence);
+    el.id = id;
+    return id;
+  }
+
+  function initializeAlternateMethods(root) {
+    var switcher = alternateMethodsSwitcher(root);
+    if (!switcher || switcher.hmdiaAlternateMethodsBound) return;
+    var mode = switcher.getAttribute('data-ui-alternate-methods-display');
+    if (mode === 'always') mode = 'open';
+    if (mode !== 'open') mode = 'closed';
+    switcher.setAttribute('data-ui-alternate-methods-display', mode);
+    var menu = switcher.querySelector('[data-ui-auth-method-menu]');
+    var toggle = switcher.querySelector('[data-ui-auth-method-toggle]');
+    var heading = switcher.querySelector('[data-ui-auth-method-heading]');
+    if (!menu || !toggle) return;
+    var menuId = ensureAlternateMethodsId(menu, 'hmdia-alternate-methods');
+    var toggleId = ensureAlternateMethodsId(toggle, menuId + '-toggle');
+    ensureAlternateMethodsId(heading, menuId + '-heading');
+    toggle.setAttribute('aria-controls', menuId);
+    menu.setAttribute('aria-labelledby', toggleId);
+    if (toggle) toggle.hidden = false;
+    if (heading) heading.hidden = true;
+    setAlternateMethodsExpanded(switcher, mode !== 'closed');
+    switcher.hmdiaAlternateMethodsBound = true;
+    switcher.addEventListener('click', function (e) {
+      if (e.target.closest('[data-ui-auth-method-toggle]') !== toggle) return;
+      e.preventDefault();
+      setAlternateMethodsExpanded(switcher, menu.hidden);
+    });
+    switcher.addEventListener('keydown', function (e) {
+      if ((e.key !== 'Escape' && e.key !== 'Esc') || menu.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAlternateMethodsExpanded(switcher, false);
+      toggle.focus();
+    });
+  }
+
   function applyLoginAuthMethod(root, method) {
     var form = root.querySelector('[data-ui-form="login"]');
     if (!form || form.hasAttribute('data-ui-primary-passkey-pending')) return;
@@ -550,8 +627,6 @@
     var passwordInput = passwordWrap ? passwordWrap.querySelector('[name="password"]') : null;
     var submit = form.querySelector('[data-ui-auth-submit]');
     var note = root.querySelector('[data-ui-auth-method-note]');
-    var menu = root.querySelector('[data-ui-auth-method-menu]');
-    var toggle = root.querySelector('[data-ui-auth-method-toggle]');
     var identityGroups = form.querySelectorAll('[data-ui-login-identity-group]');
     var allowed = ['password', 'email_code', 'magic_link', 'sms_code', 'passkey'];
 
@@ -595,8 +670,7 @@
       button.hidden = button.getAttribute('data-ui-auth-method-value') === method;
     });
 
-    if (menu) menu.hidden = true;
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    setAlternateMethodsExpanded(root, false);
     status(form, '', '');
     passkeyStatus(root.querySelector('[data-ui-passkey-login-status]'), '', '');
     if (method === 'password' && passwordInput) window.setTimeout(function () { passwordInput.focus(); }, 30);
@@ -696,6 +770,33 @@
       });
   }
 
+  function completePasswordReset(root, form) {
+    form.setAttribute('data-ui-reset-complete', '1');
+    form.querySelectorAll('input[name="password"], input[name="password_confirm"]').forEach(function (input) {
+      input.value = '';
+      input.removeAttribute('value');
+      input.disabled = true;
+      input.required = false;
+      var field = input.closest('.ui-field-front');
+      if (field) field.hidden = true;
+    });
+    var submit = form.querySelector('[data-ui-reset-submit]');
+    if (submit) { submit.hidden = true; submit.disabled = true; }
+    var view = form.closest('[data-view="reset-new"]');
+    var title = view && view.querySelector('[data-ui-reset-title]');
+    var instructions = view && view.querySelector('[data-ui-reset-instructions]');
+    if (title) title.textContent = title.getAttribute('data-success-title') || title.textContent;
+    if (instructions) instructions.hidden = true;
+    var signIn = form.querySelector('[data-ui-reset-login]');
+    if (signIn) { signIn.hidden = false; signIn.focus(); }
+    try {
+      var cleanUrl = window.HMDIA_Registration_Compat && typeof HMDIA_Registration_Compat.updateQuery === 'function'
+        ? HMDIA_Registration_Compat.updateQuery(window.location.href, '', null, ['hmdia_registration_reset', 'sav_reset', 'key', 'login'])
+        : window.location.href;
+      window.history.replaceState({}, '', cleanUrl);
+    } catch (error) {}
+  }
+
   function initRoot(root) {
     if (!window.HMDIA_Login_Frontend || !HMDIA_Login_Frontend.ajaxUrl || !HMDIA_Login_Frontend.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
     root.addEventListener('click', function (e) {
@@ -716,16 +817,10 @@
       if (switcher) {
         e.preventDefault();
         switchView(root, switcher.getAttribute('data-ui-switch'));
-        return;
-      }
-      var authMethodToggle = e.target.closest('[data-ui-auth-method-toggle]');
-      if (authMethodToggle) {
-        e.preventDefault();
-        var authMethodMenu = root.querySelector('[data-ui-auth-method-menu]');
-        if (!authMethodMenu) return;
-        var opening = authMethodMenu.hidden;
-        authMethodMenu.hidden = !opening;
-        authMethodToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (switcher.hasAttribute('data-ui-reset-login')) {
+          var loginInput = root.querySelector('[data-view="login"] input:not([type="hidden"]):not(:disabled)');
+          if (loginInput) loginInput.focus();
+        }
         return;
       }
 
@@ -876,6 +971,7 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var kind = form.getAttribute('data-ui-form');
+        if (kind === 'reset-new' && form.hasAttribute('data-ui-reset-complete')) return;
         if (kind === 'register' && termsControl && !termsControl.checked) {
           termsControl.setAttribute('aria-invalid', 'true');
           status(form, (HMDIA_Login_Frontend.strings && HMDIA_Login_Frontend.strings.termsRequired) || 'Please accept the Terms & Conditions to continue.', 'error');
@@ -946,18 +1042,7 @@
           if (kind === 'register' || kind === 'login' || kind === 'verify' || kind === 'two-factor') {
             setTimeout(function () { finish(res.data || {}); }, 400);
           } else if (kind === 'reset-new' && res.data && res.data.reset_done) {
-            var loginView = root.querySelector('[data-view="login"]');
-            if (loginView) {
-              setTimeout(function () {
-                switchView(root, 'login');
-                var loginForm = loginView.querySelector('form');
-                status(loginForm, res.data.message, 'success');
-                var cleanUrl = window.HMDIA_Registration_Compat && typeof HMDIA_Registration_Compat.updateQuery === 'function'
-                  ? HMDIA_Registration_Compat.updateQuery(window.location.href, '', null, ['hmdia_registration_reset', 'sav_reset', 'key', 'login'])
-                  : window.location.href;
-                window.history.replaceState({}, '', cleanUrl);
-              }, 350);
-            }
+            completePasswordReset(root, form);
           }
         }).catch(function (error) {
           loading(form, false);
@@ -975,6 +1060,8 @@
     if (initialLoginMethod && initialLoginMethod.value) {
       applyLoginAuthMethod(root, initialLoginMethod.value);
     }
+    // Enhance only after the existing default-method presentation has settled.
+    initializeAlternateMethods(root);
 
     var initialTwoFactorView = root.querySelector('[data-view="two-factor"][data-ui-initial-2fa-token]');
     if (initialTwoFactorView && initialTwoFactorView.getAttribute('data-ui-initial-2fa-token')) {
@@ -1231,9 +1318,10 @@
     ensureWooNativeCaptchaFallbacks();
     initNativeCaptchaForms();
     renderTurnstileWidgets();
+    document.querySelectorAll('[data-ui-root] .ui-signin-method-switcher').forEach(initializeAlternateMethods);
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function initializeFrontend() {
     document.querySelectorAll('[data-ui-root]').forEach(initRoot);
     rescanCaptchaBindings();
     initWooPopup();
@@ -1248,5 +1336,7 @@
       });
       savCaptchaObserver.observe(document.body, { childList: true, subtree: true });
     }
-  });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeFrontend, { once: true });
+  else initializeFrontend();
 })();

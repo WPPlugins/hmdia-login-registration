@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.1.9
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,18 +16,13 @@ HMDIA Registration & Login helps you create a sign-in and account experience tha
 
 The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
-= Video tutorials =
-
-https://www.youtube.com/watch?v=s42ikKZQ6iQ
-
-[Watch all video tutorials](https://hmdia.com/wp-login-registration/video-tutorials/)
-
 
 = Free features =
 
 * Custom login, registration, password reset and account pages.
 * Centralized form design templates with form selection and live previews.
 * Customizable email templates, branding, previews and test emails.
+* Settings import and export using portable JSON files.
 * Registration email verification using one-time codes or magic links.
 * Email OTP two-factor authentication with recovery codes, required roles and an enrollment grace period.
 * Administrator approval for new registrations.
@@ -37,10 +32,9 @@ https://www.youtube.com/watch?v=s42ikKZQ6iQ
 * Custom redirects after login, registration and logout.
 * Restrict selected pages by login status and user role.
 * Hide the WordPress admin bar and restrict dashboard access by role.
-* Frontend profile editing and password management.
+* Frontend profile editing, profile images and password management.
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
-* Contact phone fields with country flags, dialing codes and a configurable default country.
 
 = Pro features =
 
@@ -51,6 +45,7 @@ https://www.youtube.com/watch?v=s42ikKZQ6iQ
 * Temporary Login Access.
 * Advanced session management for administrators and users.
 * Force user logout.
+* Monitor users’ online/offline status and last activity.
 * Role-based redirects.
 * Advanced login and registration fields.
 * Additional account and registration options.
@@ -66,14 +61,18 @@ All Pro plans include the following add-ons:
 
 Add-ons are installed as separate plugins. The free plugin works independently without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
 
-== External services ==
+= Video Tutorials =
 
-* Google reCAPTCHA v3: Optional spam checks send visitor IP and browser data to Google; verification also sends the challenge token and secret key.
-* Cloudflare Turnstile: Optional spam checks send visitor IP and browser data to Cloudflare; verification also sends the challenge token and secret key.
-* Twilio SMS (optional Pro add-on): When enabled, SMS delivery sends phone numbers, security-code messages and credentials to Twilio. Connection tests send credentials; SMS may incur charges.
-* Google Sign-In (optional Pro add-on): When enabled, sign-in and registration interfaces load Google Identity Services. Google processes the visitor's sign-in interaction, and the site receives a signed identity token containing Google identity and profile fields. Pro verifies the token locally using public certificates retrieved from Google.
+Explore HMDIA Login & Registration with these step-by-step video guides:
 
-CAPTCHA may also run for suspicious sign-ins when the optional Traffic & IP Security add-on is configured.
+* [Plugin Overview: Custom Forms & Sign-In Options](https://www.youtube.com/watch?v=s42ikKZQ6iQ)
+* [Quick Setup Guide](https://www.youtube.com/watch?v=8xfNMxiDwuo)
+* [Set Up Passkeys, Passwordless Login, 2FA & Google Sign-In](https://www.youtube.com/watch?v=Q-b1F1j8JLM)
+* [Customize Registration, Login, Popup & Contact Forms](https://www.youtube.com/watch?v=d6yj-hlX8oo)
+* [Customize Registration & Login Emails](https://www.youtube.com/watch?v=bhUnSM77kTU)
+
+[View all video tutorials](https://hmdia.com/wp-login-registration/video-tutorials/)
+
 
 == Installation ==
 
@@ -123,6 +122,14 @@ Visit our [complete FAQ](https://hmdia.com/wp-login-registration/faq/) for more 
 
 
 == Changelog ==
+
+= 2.2.0 =
+* Add security reset controls to the user editor.
+* Customize the alternative sign-in methods heading and expanded or collapsed display.
+* Make settings import and export available in the free plugin.
+* Add profile images to Account pages.
+* Add a popup for creating users in the All Users tab.
+* Add user removal with a confirmation popup in the user editor.
 
 = 2.1.9 =
 * Improve Google sign-in and registration.

@@ -1,3 +1,19 @@
+# 2.2.0 - 2026-11-04
+
+- Maintenance update for compatibility with HMDIA Pro.
+- Add optional deactivation feedback with clear submission and skip controls.
+- Add security reset controls to the user Security sidebar, using the existing identity and permission checks.
+- Keep the Save changes icon white across user sidebar tabs.
+- Start Turnstile loading earlier on forms that need it.
+- Customize the alternate sign-in heading and choose its initial Expanded or Collapsed state.
+- Simplify the optional deactivation feedback choices and refine its dialog layout.
+- Use the saved HMDIA reset email design and assigned password reset page for administrator-initiated reset emails.
+- Hide completed password-reset fields and provide a Sign in button after success.
+- Add an editable administrator password-change notification using the saved email design.
+- Include settings Import & Export in the free plugin.
+- Add Account profile-image uploads and display the image beside the account name.
+- Add a new-user popup to the All Users tab.
+
 # 2.1.9 - 2026-10-30
 
 - Skip Turnstile only for server-verified Google sign-in and registration while preserving other authentication checks.

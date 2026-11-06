@@ -10,6 +10,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 require_once __DIR__ . '/includes/class-hmdia-registration-compatibility.php';
 HMDIA_Registration_Compatibility::bootstrap( false );
+require_once __DIR__ . '/includes/class-sav-profile-image.php';
 
 /**
  * Remove site-scoped HMDIA options and transients when that site opted in.
@@ -22,6 +23,7 @@ function hmdia_login_uninstall_cleanup_site() {
     // legacy sav_activity_cleanup hook here; cleanup scheduling belongs to Security.
     HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_rate_limit_cleanup' );
     HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_contact_upload_cleanup' );
+    HMDIA_Registration_Profile_Image::deactivate();
 
     // Pending-registration notifications are single events with a user ID in
     // their arguments, so HMDIA_Registration_Compatibility::wp_clear_scheduled_hook() without the exact args is
@@ -54,6 +56,8 @@ function hmdia_login_uninstall_cleanup_site() {
     if ( '1' !== (string) $cleanup_flag ) {
         return false;
     }
+
+    HMDIA_Registration_Profile_Image::cleanup_owned();
 
     // Remove only private attachments explicitly created by Contact uploads.
     // Preserve unrelated media and registration uploads, including on multisite.

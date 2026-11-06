@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.1.9
+**Current version:** 2.2.0
 
 ## Form design templates
 
@@ -15,6 +15,10 @@ Design controls follow the template's selected forms. Account omits checkbox, re
 Existing custom templates, values and assignments remain in place. Popup inheritance keeps using each Login or Registration design until an explicit popup design is selected. The first central template save retains a recovery copy of the original design state and legacy presentation values. Template saves reject stale revisions and report storage failures. Selecting Delete for an assigned template explains how to clear Apply to, save the assignments, and then delete it. Save settings to apply changes. Applied form names appear as badges. The Heading group controls titles and subtitles. Margin controls for labels, fields, choices and submit buttons expose Top and Bottom; existing horizontal margins remain preserved. Submit buttons also support hover border color and Left, Center, Right or Full width alignment. Unchanged templates keep their existing button layout; an empty hover border color inherits the regular border color. Success and error examples appear only in Design previews. Actual Account message colors, typography and borders follow the same design controls.
 
 ## Account page content
+
+The Account header shows a circular profile image beside the user's display name. Users can add, replace or remove their image above the First name field in Profile. JPEG, PNG and WebP uploads up to 2 MB are validated and saved as a resized local image; the original upload is not retained. Existing WordPress avatars remain the fallback when enabled in WordPress. Custom Account subtitles and saved form design values are preserved.
+
+**Users → All Users → Add new user** opens a popup for the username, email, password, role and optional profile details. The action requires WordPress user-creation permissions and is available on single-site installations. Administrator-created accounts follow WordPress's active-account behavior and normal sign-in and two-factor policies. No notification email is sent automatically; administrators can send a password reset email from the existing user editor.
 
 In **Forms → Account → General**, edit **Account title** and **Subtitle** side by side. The subtitle supports **{display_name}** for the signed-in user's name; leave it empty to hide that line. **Layout** is in General, while Navigation manages the navigation items. Existing navigation widths are retained when settings are saved.
 
@@ -98,6 +102,8 @@ Use Core 2.1.9 and Pro 2.1.9 together for the default-method selector and coordi
 Core 2.0.96 changes the login markup and frontend method switching for email-first passkey submission and adds a display-only General settings slot beneath the native sign-in toggles. Pro owns the passkey setting, server verification and email binding. Core's PHP authentication and email handlers are unchanged. Existing login methods, their configured default and saved settings are retained. Ordinary controls use their configured form or Account main color, including hover, loading and disabled states.
 
 The Login and Registration settings include compact previews rendered from the real front-end forms so authentication changes can be checked without leaving the dashboard.
+
+Below **Default method** in **General → Authentication → Sign-in Methods**, choose whether alternate methods start **Expanded** or **Collapsed**. Users can open or close the list in either mode. The heading text is editable. Existing sites keep the collapsed layout until changed; these presentation settings do not enable or disable sign-in methods.
 
 ### Password and code controls
 
@@ -195,6 +201,16 @@ The Twilio Auth Token is handled as a secret setting and is excluded from portab
 
 All Users provides account-management actions, registration approval/rejection, security/session information, and Pro session controls.
 
+The user Security sidebar provides the existing administrator reset for another user's enrolled security methods. Pro resets 2FA, passkeys and recovery codes; free Core resets Email OTP and recovery codes when no premium credentials are stored. The action keeps the same permission, nonce and recent-identity checks used by the WordPress profile reset. Resetting security does not create a replacement sign-in method.
+
+**Send password reset email** in the user Account sidebar uses the active HMDIA password reset template and saved email design. Assign a published HMDIA password reset page in **General → Page Setup** before using it. The email links to that page, and WordPress still validates the reset key. An unavailable page, disabled template or blocked delivery produces an administrator error instead of a success message.
+
+After a successful password reset, the form clears and hides the password fields, keeps the confirmation message, and offers **Sign in**. Standalone reset pages link to the assigned login page, with the WordPress login page as a fallback. Embedded forms return to their existing login view when the button is selected.
+
+**Emails → Login & Registration → Admin emails → Password changed** edits the administrator confirmation sent after a successful password reset. It uses the saved HMDIA email design. This security notification remains automatically active, with WordPress controlling its recipient and trigger, including the existing exclusion when the reset account uses the site administration email address.
+
+The Plugins screen offers optional feedback when individually deactivating Core. Submit sends the selected reason, optional comments and plugin version to HMDIA; Skip deactivates without sending feedback. Feedback is kept for 90 days. Your site address, account details and license data are not added automatically. Please do not include personal or sensitive information in comments.
+
 **Online status tracking interval** controls how often an active logged-in user's `sav_last_activity` value may be updated:
 
 - Never
@@ -270,7 +286,7 @@ WP-CLI commands include:
 
 ## Settings import and export
 
-**Settings Import & Export transport is supplied by HMDIA Pro.** The Core owns the portable settings schema/validation so add-ons can use one safe format. Portable JSON exports intentionally exclude site-specific or sensitive values such as:
+**Settings Import & Export is included in Core.** Administrators can download and import portable JSON files without a Pro license. Portable JSON exports intentionally exclude site-specific or sensitive values such as:
 
 - License activation
 - Twilio credentials

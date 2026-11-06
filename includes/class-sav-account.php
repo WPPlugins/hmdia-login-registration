@@ -185,6 +185,11 @@ class HMDIA_Registration_Account {
                     'reauthCode'       => __( 'Verification code', 'hmdia-login-registration' ),
                     'reauthConfirm'    => __( 'Confirm', 'hmdia-login-registration' ),
                     'reauthCancel'     => __( 'Cancel', 'hmdia-login-registration' ),
+                    'imageSaved'       => __( 'Profile image updated.', 'hmdia-login-registration' ),
+                    'imageRemoved'     => __( 'Profile image removed.', 'hmdia-login-registration' ),
+                    'imageChoose'      => __( 'Choose a profile image first.', 'hmdia-login-registration' ),
+                    'imageType'        => __( 'Choose a JPG, PNG or WebP image.', 'hmdia-login-registration' ),
+                    'imageSize'        => __( 'Choose an image no larger than 2 MB.', 'hmdia-login-registration' ),
                 ),
             )
         );
@@ -532,8 +537,42 @@ class HMDIA_Registration_Account {
     private function account_subtitle( $settings, $display_name ) {
         $template = isset( $settings['account_subtitle'] ) && is_scalar( $settings['account_subtitle'] )
             ? (string) $settings['account_subtitle']
-            : sprintf( /* translators: %s: literal {display_name} placeholder, replaced with the signed-in user's name. */ __( 'Signed in as %s', 'hmdia-login-registration' ), '{display_name}' );
+            : '{display_name}';
+        $legacy_default = sprintf( /* translators: %s: literal {display_name} placeholder, replaced with the signed-in user's name. */ __( 'Signed in as %s', 'hmdia-login-registration' ), '{display_name}' );
+        if ( in_array( trim( $template ), array( '', '{display_name}', 'Signed in as {display_name}', $legacy_default ), true ) ) {
+            return '';
+        }
         return strtr( $template, array( '{display_name}' => (string) $display_name ) );
+    }
+
+    private function profile_image_url( $user_id, $size = 96 ) {
+        return class_exists( 'HMDIA_Registration_Profile_Image' )
+            ? HMDIA_Registration_Profile_Image::url( $user_id, $size )
+            : get_avatar_url( $user_id, array( 'size' => $size ) );
+    }
+
+    /** Decorative image: the adjacent name or Profile image label supplies its context. */
+    private function render_profile_image( $url = '' ) {
+        ?>
+        <img class="ui-account-avatar-image" data-ui-account-avatar<?php echo $url ? ' src="' . esc_url( $url ) . '"' : ''; ?> alt="" width="96" height="96" decoding="async"<?php echo $url ? '' : ' hidden'; ?>>
+        <span class="ui-account-avatar-placeholder" data-ui-account-avatar-placeholder aria-hidden="true"<?php echo $url ? ' hidden' : ''; ?>><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"></path></svg></span>
+        <?php
+    }
+
+    private function render_profile_image_help( $id ) {
+        ?>
+        <button type="button" class="ui-account-image-help-toggle" data-ui-account-image-help aria-label="<?php esc_attr_e( 'More information about Profile image', 'hmdia-login-registration' ); ?>" aria-expanded="false" aria-controls="<?php echo esc_attr( $id ); ?>"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"></circle><path d="M10 9v5"></path><circle class="ui-account-image-help-dot" cx="10" cy="6" r=".8"></circle></svg></button>
+        <span class="hmdia-account-image-help-popover" id="<?php echo esc_attr( $id ); ?>" data-ui-account-image-help-popover role="tooltip" aria-labelledby="<?php echo esc_attr( $id . '-title' ); ?>" hidden><strong id="<?php echo esc_attr( $id . '-title' ); ?>"><?php esc_html_e( 'Profile image', 'hmdia-login-registration' ); ?></strong><span id="<?php echo esc_attr( $id . '-text' ); ?>"><?php esc_html_e( 'JPG, PNG or WebP · Maximum 2 MB', 'hmdia-login-registration' ); ?></span></span>
+        <?php
+    }
+
+    private function render_account_identity( $display_name, $subtitle, $avatar_url = '' ) {
+        ?>
+        <div class="ui-account-identity">
+            <span class="ui-account-avatar ui-account-header-avatar"><?php $this->render_profile_image( $avatar_url ); ?></span>
+            <div class="ui-account-identity-copy"><span class="ui-account-display-name"><?php echo esc_html( $display_name ); ?></span><?php if ( '' !== trim( $subtitle ) ) : ?><p class="ui-account-custom-subtitle"><?php echo esc_html( $subtitle ); ?></p><?php endif; ?></div>
+        </div>
+        <?php
     }
 
     /**
@@ -564,7 +603,7 @@ class HMDIA_Registration_Account {
         <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout ); ?> ui-account-admin-preview-shell" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account-preview>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
-                <?php if ( '' !== trim( $subtitle ) ) : ?><p><?php echo esc_html( $subtitle ); ?></p><?php endif; ?>
+                <?php $this->render_account_identity( 'Alex Morgan', $subtitle ); ?>
             </div>
             <div class="ui-account-workspace">
                 <nav class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
@@ -586,6 +625,11 @@ class HMDIA_Registration_Account {
                         <section class="ui-account-panel <?php echo $first ? 'active' : ''; ?>" data-ui-account-preview-panel="<?php echo esc_attr( $key ); ?>" <?php echo $first ? '' : 'hidden'; ?>>
                             <div class="ui-account-section-heading"><h3><?php echo esc_html( $section['label'] ); ?></h3></div>
                             <?php if ( 'profile' === $section['type'] ) : ?>
+                                <?php $preview_image_id = wp_unique_id( 'hmdia-profile-image-preview-' ); ?>
+                                <div class="ui-account-avatar-form ui-account-avatar-preview-form">
+                                    <span class="ui-account-avatar ui-account-profile-avatar"><?php $this->render_profile_image(); ?></span>
+                                    <div class="ui-account-avatar-controls"><span class="ui-account-avatar-label-row"><label class="ui-account-avatar-label" for="<?php echo esc_attr( $preview_image_id ); ?>"><?php esc_html_e( 'Profile image', 'hmdia-login-registration' ); ?></label><?php $this->render_profile_image_help( $preview_image_id . '-help' ); ?></span><input class="ui-account-avatar-file" id="<?php echo esc_attr( $preview_image_id ); ?>" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="<?php echo esc_attr( $preview_image_id . '-help-text' ); ?>" disabled><div class="ui-account-avatar-actions"><button type="button" class="ui-account-button primary" disabled><?php esc_html_e( 'Save image', 'hmdia-login-registration' ); ?></button><button type="button" class="ui-account-button danger" disabled><?php esc_html_e( 'Remove image', 'hmdia-login-registration' ); ?></button></div></div>
+                                </div>
                                 <div class="ui-account-form">
                                     <div class="ui-account-grid two"><label><span><?php esc_html_e( 'First name', 'hmdia-login-registration' ); ?></span><input type="text" value="Alex" readonly></label><label><span><?php esc_html_e( 'Last name', 'hmdia-login-registration' ); ?></span><input type="text" value="Morgan" readonly></label></div>
                                     <label><span><?php esc_html_e( 'Display name', 'hmdia-login-registration' ); ?></span><input type="text" value="Alex Morgan" readonly></label>
@@ -639,13 +683,14 @@ class HMDIA_Registration_Account {
         }
 
         $layout = 'horizontal' === $settings['account_navigation_layout'] ? 'horizontal' : 'vertical';
-        $subtitle = $this->account_subtitle( $settings, $user->display_name ? $user->display_name : $user->user_login );
+        $display_name = $user->display_name ? $user->display_name : $user->user_login;
+        $subtitle = $this->account_subtitle( $settings, $display_name );
         ob_start();
         ?>
         <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
-                <?php if ( '' !== trim( $subtitle ) ) : ?><p><?php echo esc_html( $subtitle ); ?></p><?php endif; ?>
+                <?php $this->render_account_identity( $display_name, $subtitle, $this->profile_image_url( $user->ID ) ); ?>
             </div>
             <?php if ( $mandatory_enrollment ) : ?><div class="ui-account-enrollment-notice" role="alert"><strong><?php esc_html_e( 'Two-factor setup is required.', 'hmdia-login-registration' ); ?></strong> <?php esc_html_e( 'Your grace period has ended. Set up an authenticator app or passkey to restore normal account access.', 'hmdia-login-registration' ); ?></div><?php endif; ?>
             <div class="ui-account-workspace">
@@ -735,8 +780,24 @@ class HMDIA_Registration_Account {
 
     private function render_profile( WP_User $user, $settings ) {
         $requires_password = empty( $settings['passwordless_enabled'] ) && ! get_user_meta( $user->ID, 'hmdia_registration_passwordless_account', true );
+        $image_input_id = wp_unique_id( 'hmdia-profile-image-' );
+        $image_help_id = $image_input_id . '-help';
+        $has_custom_image = class_exists( 'HMDIA_Registration_Profile_Image' ) && HMDIA_Registration_Profile_Image::has_custom( $user->ID );
         ?>
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_profile_label'] ); ?></h3></div>
+        <form class="ui-account-avatar-form" method="post" enctype="multipart/form-data" data-hmdia-form-guard data-ui-account-avatar-form data-ui-has-custom-avatar="<?php echo $has_custom_image ? '1' : '0'; ?>">
+            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
+            <span class="ui-account-avatar ui-account-profile-avatar"><?php $this->render_profile_image( $this->profile_image_url( $user->ID ) ); ?></span>
+            <div class="ui-account-avatar-controls">
+                <span class="ui-account-avatar-label-row"><label class="ui-account-avatar-label" for="<?php echo esc_attr( $image_input_id ); ?>"><?php esc_html_e( 'Profile image', 'hmdia-login-registration' ); ?></label><?php $this->render_profile_image_help( $image_help_id ); ?></span>
+                <input class="ui-account-avatar-file" id="<?php echo esc_attr( $image_input_id ); ?>" type="file" name="profile_image" accept="image/jpeg,image/png,image/webp" aria-describedby="<?php echo esc_attr( $image_help_id . '-text' ); ?>" data-ui-account-avatar-file>
+                <div class="ui-account-avatar-actions">
+                    <button type="submit" class="ui-account-button primary" disabled data-hmdia-await-handler data-ui-account-avatar-save><?php esc_html_e( 'Save image', 'hmdia-login-registration' ); ?></button>
+                    <button type="button" class="ui-account-button danger" data-ui-account-avatar-remove<?php echo $has_custom_image ? '' : ' hidden'; ?>><?php esc_html_e( 'Remove image', 'hmdia-login-registration' ); ?></button>
+                </div>
+                <p class="ui-account-message" data-ui-account-avatar-message role="status" aria-live="polite" aria-atomic="true" hidden></p>
+            </div>
+        </form>
         <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-profile-form>
             <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
             <div class="ui-account-grid two">

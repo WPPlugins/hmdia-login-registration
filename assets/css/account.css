@@ -10,6 +10,38 @@
 .ui-account-header{margin-bottom:18px}
 .ui-account-header h2{margin:0;color:var(--ui-account-title-color,var(--ui-account-text,#111827));font:inherit;font-size:var(--ui-account-title-font-size,27px);font-weight:700;line-height:1.2}
 .ui-account-header p{margin:6px 0 0;color:var(--ui-account-muted,#64748b);font-size:var(--ui-account-field-font-size,13px)}
+/* Account identity and the owner's local profile image. */
+.ui-account-shell .ui-account-identity{display:flex;align-items:center;gap:11px;margin:10px 0 0;padding:0;min-width:0;text-align:start}
+.ui-account-shell .ui-account-identity-copy{display:block;min-width:0;max-width:100%;margin:0;padding:0}
+.ui-account-shell .ui-account-display-name{display:block;margin:0;padding:0;color:var(--ui-account-text,#111827);font-family:inherit;font-size:var(--ui-account-field-font-size,13px);font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.ui-account-shell .ui-account-identity-copy .ui-account-custom-subtitle{margin:3px 0 0;padding:0;color:var(--ui-account-muted,#64748b);font-family:inherit;font-size:var(--ui-account-field-font-size,13px);font-weight:400;line-height:1.45;overflow-wrap:anywhere}
+.ui-account-shell .ui-account-avatar{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;max-width:40px;margin:0;padding:0;overflow:hidden;border:1px solid var(--ui-account-border,#dbe4ff);border-radius:50%;background:var(--ui-account-field-background,#f8fafc);color:var(--ui-account-muted,#64748b);line-height:1;vertical-align:middle}
+.ui-account-shell .ui-account-avatar .ui-account-avatar-image{display:block;width:100%;height:100%;min-width:0;max-width:100%;margin:0;padding:0;border:0;border-radius:50%;box-shadow:none;object-fit:cover;object-position:center;aspect-ratio:1}
+.ui-account-shell .ui-account-avatar-placeholder{display:flex;align-items:center;justify-content:center;width:100%;height:100%;margin:0;padding:0;background:var(--ui-account-field-background,#f8fafc);color:var(--ui-account-muted,#64748b)}
+.ui-account-shell .ui-account-avatar-placeholder svg{display:block;width:62%;height:62%;margin:0;padding:0;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ui-account-shell .ui-account-avatar-form{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 22px;padding:0 0 22px;border:0;border-bottom:1px solid var(--ui-account-border,#dbe4ff);font-family:inherit;text-align:start}
+.ui-account-shell .ui-account-avatar-form [data-hmdia-form-script-notice]{align-self:stretch}
+.ui-account-shell .ui-account-profile-avatar{width:72px;height:72px;min-width:72px;max-width:72px}
+.ui-account-shell .ui-account-avatar-controls{display:flex;flex-direction:column;align-items:flex-start;gap:9px;width:320px;min-width:0;max-width:100%;margin:0;padding:0}
+.ui-account-shell .ui-account-avatar-label-row{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;margin:0;padding:0;border:0;line-height:1.4}
+.ui-account-shell .ui-account-avatar-label{display:block;margin:0;padding:0;color:var(--ui-account-field-label-color,#111827);font-family:inherit;font-size:var(--ui-account-field-label-font-size,13px);font-weight:var(--ui-account-field-label-font-weight,600);line-height:1.4;text-align:start}
+.ui-account-shell button.ui-account-image-help-toggle{appearance:none!important;display:inline-flex!important;flex:0 0 21px;align-items:center!important;justify-content:center!important;position:static!important;width:21px!important;min-width:21px!important;max-width:21px!important;height:21px!important;min-height:21px!important;margin:0!important;padding:0!important;border:1px solid #c7d2fe!important;border-radius:50%!important;background:#f5f6ff!important;color:#4f46e5!important;font:400 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-align:center!important;text-transform:none!important;text-decoration:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer}
+.ui-account-shell button.ui-account-image-help-toggle:hover,.ui-account-shell button.ui-account-image-help-toggle[aria-expanded=true]{border-color:#818cf8!important;background:#eef2ff!important;color:#4338ca!important}
+.ui-account-shell button.ui-account-image-help-toggle:focus-visible{outline:2px solid #6366f1!important;outline-offset:2px}
+.ui-account-shell .ui-account-image-help-toggle svg{display:block!important;width:13px!important;height:13px!important;margin:0!important;padding:0!important;fill:none!important;stroke:currentColor!important;stroke-width:1.5!important;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ui-account-shell .ui-account-image-help-toggle svg .ui-account-image-help-dot{fill:currentColor!important;stroke:none!important}
+.ui-account-shell .ui-account-avatar-file{display:block;position:static;width:100%;min-width:0;max-width:100%;height:auto;min-height:40px;margin:0;padding:6px;border:1px solid var(--ui-account-field-border,#d1d5db);border-radius:var(--ui-account-field-radius,9px);background:var(--ui-account-field-background,#fff);color:var(--ui-account-field-text,#111827);font-family:inherit;font-size:var(--ui-account-field-font-size,13px);font-weight:var(--ui-account-field-font-weight,400);line-height:1.4;box-shadow:none;text-align:start}
+.ui-account-shell .ui-account-avatar-file::file-selector-button{margin:0;margin-inline-end:10px;padding:7px 10px;border:1px solid var(--ui-account-border,#dbe4ff);border-radius:6px;background:var(--ui-account-secondary-background,#fff);color:var(--ui-account-secondary-text,#374151);font:inherit;line-height:1.2;cursor:pointer}
+.ui-account-shell .ui-account-avatar-file:focus-visible{outline:2px solid var(--ui-account-primary,#4f46e5);outline-offset:2px}
+.ui-account-shell .ui-account-avatar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0;padding:0}
+.ui-account-shell .ui-account-avatar-form .ui-account-message{width:100%;margin:0;overflow-wrap:anywhere;outline:0;box-shadow:none}
+.ui-account-shell .ui-account-avatar-image[hidden],.ui-account-shell .ui-account-avatar-placeholder[hidden],.ui-account-shell [data-ui-account-avatar-remove][hidden]{display:none!important}
+@media(max-width:560px){.ui-account-shell .ui-account-avatar-form{margin-bottom:18px;padding-bottom:18px}.ui-account-shell .ui-account-profile-avatar{width:64px;height:64px;min-width:64px;max-width:64px}.ui-account-shell .ui-account-avatar-file{font-size:16px}}
+/* The explanatory popup is portalled outside theme and builder containers. */
+body .hmdia-account-image-help-popover{box-sizing:border-box!important;display:block!important;position:fixed!important;right:auto!important;bottom:auto!important;z-index:100000!important;width:360px;max-width:calc(100vw - 24px)!important;max-height:calc(100vh - 24px);overflow:auto!important;overscroll-behavior:contain;margin:0!important;padding:19px 20px!important;border:1px solid #4f46e5!important;border-radius:10px!important;background:#fff!important;color:#475569!important;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-align:start!important;text-transform:none!important;text-decoration:none!important;letter-spacing:normal!important;box-shadow:0 12px 30px rgba(15,23,42,.14)!important;overflow-wrap:anywhere!important;white-space:normal!important}
+body .hmdia-account-image-help-popover[hidden]{display:none!important}
+body .hmdia-account-image-help-popover>strong{display:block!important;margin:0 0 8px!important;padding:0!important;border:0!important;color:#111827!important;font:700 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:normal!important;text-transform:none!important}
+body .hmdia-account-image-help-popover>span{display:block!important;margin:0!important;padding:0!important;border:0!important;color:#475569!important;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:normal!important;text-transform:none!important}
 .ui-account-workspace{display:grid;grid-template-columns:var(--ui-account-nav-width,220px) minmax(0,1fr);gap:var(--ui-account-gap,20px);align-items:start}
 .ui-account-nav{display:flex;flex-direction:column;gap:5px;padding:8px;background:var(--ui-account-nav-background,#fff);border:1px solid var(--ui-account-border,#dbe4ff);border-radius:calc(var(--ui-account-radius,16px) - 4px)}
 .ui-account-shell .ui-account-nav button{appearance:none!important;border:0!important;background:transparent!important;color:var(--ui-account-nav-text,#374151)!important;display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:var(--ui-account-nav-font-size,14px);font-weight:var(--ui-account-nav-font-weight,600);line-height:1.2;box-shadow:none!important;text-decoration:none!important}
@@ -642,6 +674,7 @@
 .ui-account-shell [data-hmdia-design-examples]{display:grid;gap:8px;margin-bottom:14px}
 .ui-account-shell [data-hmdia-design-examples] .ui-account-message{margin:0!important}
 .ui-account-shell [data-ui-account-profile-message],
+.ui-account-shell [data-ui-account-avatar-message],
 .ui-account-shell [data-ui-account-password-message],
 .ui-account-shell [data-ui-account-sessions-message],
 .ui-account-shell [data-hmdia-design-examples] .ui-account-message{
@@ -651,6 +684,7 @@
   border:var(--ui-account-message-border-width,0px) solid transparent!important;
 }
 .ui-account-shell [data-ui-account-profile-message].is-success,
+.ui-account-shell [data-ui-account-avatar-message].is-success,
 .ui-account-shell [data-ui-account-password-message].is-success,
 .ui-account-shell [data-ui-account-sessions-message].is-success,
 .ui-account-shell [data-hmdia-design-examples] .ui-account-message.is-success{
@@ -659,6 +693,7 @@
   border-color:var(--ui-account-success-border,transparent)!important;
 }
 .ui-account-shell [data-ui-account-profile-message].is-error,
+.ui-account-shell [data-ui-account-avatar-message].is-error,
 .ui-account-shell [data-ui-account-password-message].is-error,
 .ui-account-shell [data-ui-account-sessions-message].is-error,
 .ui-account-shell [data-hmdia-design-examples] .ui-account-message.is-error{

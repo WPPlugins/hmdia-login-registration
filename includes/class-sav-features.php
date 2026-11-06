@@ -68,7 +68,7 @@ final class HMDIA_Registration_Features {
                 'advanced-account-builder'     => array( 'label' => 'Advanced Account Builder', 'tier' => 'pro' ),
                 'contact-form'                 => array( 'label' => 'Contact Form', 'tier' => 'free' ),
                 'advanced-users'               => array( 'label' => 'Advanced User Controls', 'tier' => 'pro' ),
-                'import-export'                => array( 'label' => 'Import & Export', 'tier' => 'pro' ),
+                'import-export'                => array( 'label' => 'Import & Export', 'tier' => 'free' ),
             )
         );
         add_action( 'admin_notices', array( __CLASS__, 'legacy_pro_dependency_notice' ) );

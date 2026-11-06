@@ -166,9 +166,10 @@ final class HMDIA_Registration_Email_Two_Factor {
     private static function token( $value ) { return is_string( $value ) && preg_match( '/\A[A-Za-z0-9_-]{20,128}\z/', $value ) ? $value : ''; }
     private static function flow_key( $token ) { return 'sav_2fa_flow_' . $token; }
     private static function flow_ttl( array $flow ) { return max( 1, min( self::FLOW_TTL, absint( $flow['created_at'] ) + self::FLOW_TTL - time() ) ); }
-    public static function begin_2fa_flow( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $methods = array(), $popup_origin = '' ) {
+    public static function begin_2fa_flow( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $methods = array(), $popup_origin = '', $notification_method = '' ) {
         $token = rtrim( strtr( base64_encode( random_bytes( 24 ) ), '+/', '-_' ), '=' );
         $flow = array( 'user_id' => $user->ID, 'remember' => (bool) $remember, 'return_url' => wp_validate_redirect( $return_url, '' ), 'created_at' => time(), 'attempts' => 0, 'methods' => array_values( array_intersect( (array) $methods, array( 'email', 'recovery' ) ) ), 'selected_method' => '', 'auth_context' => class_exists( 'HMDIA_Registration_WooCommerce' ) ? HMDIA_Registration_WooCommerce::sanitize_context( $auth_context ) : '', 'popup_origin' => wp_validate_redirect( $popup_origin, '' ) );
+        $flow['notification_method'] = in_array( $notification_method, array( 'password', 'email_code', 'magic_link', 'sms_code' ), true ) ? $notification_method : '';
         return set_transient( self::flow_key( $token ), $flow, self::FLOW_TTL ) ? $token : '';
     }
     public static function get_2fa_flow( $token ) {
@@ -185,7 +186,7 @@ final class HMDIA_Registration_Email_Two_Factor {
         $methods = self::enrolled_methods( $user );
         if ( in_array( $primary_method, array( 'email_code', 'magic_link' ), true ) ) { $methods = array_values( array_diff( $methods, array( 'email' ) ) ); }
         if ( ! $methods ) { return new WP_Error( 'sav_2fa_not_configured', __( 'This account requires a security method that is unavailable. Activate HMDIA Pro to restore its enrolled methods or contact the site administrator.', 'hmdia-login-registration' ) ); }
-        $token = self::begin_2fa_flow( $user, $remember, $return_url, $auth_context, $methods, $popup_origin );
+        $token = self::begin_2fa_flow( $user, $remember, $return_url, $auth_context, $methods, $popup_origin, $primary_method );
         if ( ! $token ) { return new WP_Error( 'sav_2fa_flow_unavailable', __( 'The sign-in request could not be saved. Please try again.', 'hmdia-login-registration' ) ); }
         return array( 'two_factor' => true, 'token' => $token, 'methods' => $methods, 'message' => __( 'Choose a verification method to continue.', 'hmdia-login-registration' ) );
     }
@@ -301,7 +302,7 @@ final class HMDIA_Registration_Email_Two_Factor {
             return array( 'user' => $user, 'flow' => $flow );
         } );
         if ( is_wp_error( $result ) ) { self::send_result( $result ); }
-        $login = self::complete_login( $result['user'], ! empty( $result['flow']['remember'] ) );
+        $login = self::complete_login( $result['user'], ! empty( $result['flow']['remember'] ), isset( $result['flow']['notification_method'] ) ? $result['flow']['notification_method'] : 'two-factor' );
         if ( is_wp_error( $login ) ) { self::send_result( $login ); }
         self::send_result( self::login_redirect_response( $result['user'], __( 'Two-factor authentication verified.', 'hmdia-login-registration' ), $result['flow']['return_url'], $result['flow']['auth_context'], $result['flow']['popup_origin'] ) );
     }
@@ -325,7 +326,7 @@ final class HMDIA_Registration_Email_Two_Factor {
         self::$authorized_cookie_users[ absint( $user_id ) ] = true;
     }
 
-    private static function complete_login( WP_User $user, $remember = false ) {
+    private static function complete_login( WP_User $user, $remember = false, $notification_method = 'two-factor' ) {
         if ( class_exists( 'HMDIA_Registration_Registration_Access' ) ) {
             $access_error = HMDIA_Registration_Registration_Access::authentication_error( $user );
             if ( is_wp_error( $access_error ) ) {
@@ -363,7 +364,7 @@ final class HMDIA_Registration_Email_Two_Factor {
             return new WP_Error( 'sav_auth_cookie_rejected', __( 'Sign-in was blocked by the site security checks. Please try another sign-in method or contact the site administrator.', 'hmdia-login-registration' ) );
         }
         do_action( 'wp_login', $user->user_login, $user, 'two-factor' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Native WordPress hook name; the optional label follows successful verification and cookie checks.
-        do_action( 'hmdia_login_completed', $user, (bool) $remember );
+        do_action( 'hmdia_login_completed', $user, (bool) $remember, $notification_method );
         return true;
     }
 
@@ -475,7 +476,7 @@ final class HMDIA_Registration_Email_Two_Factor {
         // flow token identifies only this verified primary sign-in attempt.
         $redirect_raw = HMDIA_Registration_Security::post_scalar( 'redirect_to', 2048 );
         $return_url   = $redirect_raw ? wp_validate_redirect( esc_url_raw( $redirect_raw ), '' ) : '';
-        $flow_token = self::begin_2fa_flow( $user, HMDIA_Registration_Security::post_flag( 'rememberme' ), $return_url, '', $methods );
+        $flow_token = self::begin_2fa_flow( $user, HMDIA_Registration_Security::post_flag( 'rememberme' ), $return_url, '', $methods, '', 'password' );
         if ( ! $flow_token ) { return new WP_Error( 'sav_2fa_flow_unavailable', __( 'The sign-in request could not be saved. Please try again.', 'hmdia-login-registration' ) ); }
         // This is an internal second-factor endpoint, not a public sign-in link.
         // Build the native URL directly so a login-page URL filter cannot move a
@@ -870,6 +871,20 @@ final class HMDIA_Registration_Email_Two_Factor {
             <p><a href="<?php echo esc_url( wp_login_url() ); ?>"><?php esc_html_e( 'Back to sign in', 'hmdia-login-registration' ); ?></a></p>
         </div>
         <?php
+    }
+
+    /** The free provider resets only the Email OTP methods it can manage. */
+    public static function admin_reset_ui_config( $profile_user ) {
+        if ( ! ( $profile_user instanceof WP_User ) || ! self::two_factor_enabled() || get_current_user_id() === (int) $profile_user->ID
+            || ! current_user_can( 'edit_user', $profile_user->ID ) || self::stored_premium_credentials( $profile_user->ID )
+            || ( ! self::user_email_active( $profile_user->ID ) && ! self::recovery_codes_remaining( $profile_user->ID ) ) ) {
+            return array();
+        }
+        return array(
+            'nonce'   => wp_create_nonce( 'sav_strong_auth_profile' ),
+            'label'   => __( 'Reset Email OTP & recovery codes', 'hmdia-login-registration' ),
+            'confirm' => __( 'Reset this user’s Email OTP and recovery codes? They will need to set up security again. This cannot be undone.', 'hmdia-login-registration' ),
+        );
     }
 
     public function profile_ui( $profile_user ) {

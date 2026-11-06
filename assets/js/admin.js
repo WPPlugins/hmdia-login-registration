@@ -1747,6 +1747,7 @@
       if (name.indexOf('sav[' + prefix + '_') === 0) return true;
       return [
         'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+        'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
         'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
         'sav[passwordless_enabled]', 'sav[passwordless_method]',
         'sav[registration_verification]', 'sav[registration_verification_link]', 'sav[registration_verification_sms]',
@@ -3188,6 +3189,7 @@
         if (name.indexOf('sav[' + prefix + '_') === 0) return true;
         return [
           'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+          'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
           'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
           'sav[passwordless_enabled]', 'sav[passwordless_method]',
           'sav[registration_verification]', 'sav[registration_verification_link]',
@@ -3854,6 +3856,7 @@
         if (name.indexOf('sav[' + prefix + '_') === 0) return true;
         return [
           'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
+          'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
           'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
           'sav[passwordless_enabled]', 'sav[passwordless_method]',
           'sav[registration_verification]', 'sav[registration_verification_link]',
@@ -4326,6 +4329,196 @@
       });
     });
 
+    // Modal controls reuse the dropdown helpers initialized later in this scope.
+    var savUserRoleSelects = { close: function () {}, initialize: function () {} };
+
+    // The create form is rendered in the admin footer, outside settings.
+    var hmdiaCreateTemplate = document.querySelector('[data-hmdia-user-create-template]');
+    var hmdiaCreateModal = null;
+    if (hmdiaCreateTemplate && hmdiaCreateTemplate.content) {
+      hmdiaCreateModal = hmdiaCreateTemplate.content.firstElementChild.cloneNode(true);
+      document.body.appendChild(hmdiaCreateModal);
+    }
+    if (hmdiaCreateModal) {
+      var hmdiaCreateForm = hmdiaCreateModal.querySelector('[data-hmdia-user-create-form]');
+      var hmdiaCreateMessage = hmdiaCreateModal.querySelector('[data-hmdia-user-create-message]');
+      var hmdiaCreatePassword = hmdiaCreateForm.querySelector('[name="user_pass"]');
+      var hmdiaCreateReveal = hmdiaCreateForm.querySelector('[data-hmdia-user-create-reveal]');
+      var hmdiaCreateGenerate = hmdiaCreateForm.querySelector('[data-hmdia-user-create-generate]');
+      var hmdiaCreateTrigger = null;
+      var hmdiaCreateBackground = [];
+      var hmdiaCreateBusy = false;
+      var hmdiaCreateComplete = false;
+      var hmdiaCreateDisabled = [];
+      var hmdiaCreateText = window.HMDIA_Registration_Admin || {};
+      function hmdiaCreateNotice(message, error) {
+        hmdiaCreateMessage.textContent = message || '';
+        hmdiaCreateMessage.hidden = !message;
+        hmdiaCreateMessage.classList.toggle('is-error', !!error);
+        hmdiaCreateMessage.setAttribute('role', error ? 'alert' : 'status');
+      }
+      function hmdiaCreateHideHelp() {
+        hmdiaCreateModal.querySelectorAll('[data-sav-info-toggle]').forEach(function (toggle) { toggle.setAttribute('aria-expanded', 'false'); });
+        hmdiaCreateModal.querySelectorAll('[data-sav-info-popover]').forEach(function (popover) { popover.hidden = true; });
+      }
+      function hmdiaCreateSetBusy(busy) {
+        hmdiaCreateBusy = busy;
+        hmdiaCreateForm.setAttribute('aria-busy', busy ? 'true' : 'false');
+        if (busy) {
+          hmdiaCreateHideHelp();
+          savUserRoleSelects.close(hmdiaCreateModal);
+          hmdiaCreateDisabled = [];
+          hmdiaCreateModal.querySelectorAll('input,select,button').forEach(function (control) {
+            hmdiaCreateDisabled.push({ control: control, disabled: control.disabled });
+            control.disabled = true;
+          });
+        } else {
+          hmdiaCreateDisabled.forEach(function (state) { state.control.disabled = state.disabled; });
+          hmdiaCreateDisabled = [];
+        }
+      }
+      function hmdiaCreateClose() {
+        if (hmdiaCreateBusy) return;
+        if (hmdiaCreateComplete) { window.location.reload(); return; }
+        hmdiaCreateHideHelp();
+        savUserRoleSelects.close(hmdiaCreateModal);
+        hmdiaCreateModal.hidden = true;
+        hmdiaCreateModal.setAttribute('aria-hidden', 'true');
+        document.documentElement.classList.remove('hmdia-user-create-open');
+        hmdiaCreatePassword.value = '';
+        hmdiaCreatePassword.type = 'password';
+        hmdiaCreateReveal.setAttribute('aria-pressed', 'false');
+        hmdiaCreateReveal.setAttribute('aria-label', hmdiaCreateText.userCreateShowPassword || 'Show password');
+        hmdiaCreateBackground.forEach(function (state) { if (!state.inert) state.control.removeAttribute('inert'); });
+        hmdiaCreateBackground = [];
+        if (hmdiaCreateTrigger && hmdiaCreateTrigger.isConnected) hmdiaCreateTrigger.focus();
+      }
+      document.querySelectorAll('[data-hmdia-user-create-open]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          if (!hmdiaCreateModal.hidden) return;
+          hmdiaCreateTrigger = trigger;
+          hmdiaCreateNotice('', false);
+          hmdiaCreateForm.querySelectorAll('[aria-invalid]').forEach(function (input) { input.removeAttribute('aria-invalid'); });
+          hmdiaCreateModal.hidden = false;
+          hmdiaCreateModal.setAttribute('aria-hidden', 'false');
+          document.documentElement.classList.add('hmdia-user-create-open');
+          hmdiaCreateBackground = [];
+          Array.prototype.forEach.call(document.body.children, function (element) {
+            if (element === hmdiaCreateModal || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(element.tagName)) return;
+            hmdiaCreateBackground.push({ control: element, inert: element.hasAttribute('inert') });
+            element.setAttribute('inert', '');
+          });
+          hmdiaCreateForm.querySelector('[name="user_login"]').focus();
+        });
+      });
+      hmdiaCreateModal.querySelectorAll('[data-hmdia-user-create-close]').forEach(function (button) { button.addEventListener('click', hmdiaCreateClose); });
+      document.addEventListener('keydown', function (event) {
+        if (hmdiaCreateModal.hidden || event.defaultPrevented) return;
+        if (event.key === 'Escape') { event.preventDefault(); hmdiaCreateClose(); return; }
+        if (event.key !== 'Tab') return;
+        var controls = Array.prototype.filter.call(hmdiaCreateModal.querySelectorAll('button,input,select,a[href],[tabindex]'), function (control) {
+          return !control.disabled && control.tabIndex >= 0 && !control.hidden && control.getClientRects().length;
+        });
+        if (!controls.length) { event.preventDefault(); hmdiaCreateModal.querySelector('[role="dialog"]').focus(); return; }
+        var first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !hmdiaCreateModal.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && (document.activeElement === last || !hmdiaCreateModal.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+      });
+      hmdiaCreateReveal.addEventListener('click', function () {
+        var shown = hmdiaCreatePassword.type === 'password';
+        hmdiaCreatePassword.type = shown ? 'text' : 'password';
+        hmdiaCreateReveal.setAttribute('aria-pressed', shown ? 'true' : 'false');
+        hmdiaCreateReveal.setAttribute('aria-label', shown ? (hmdiaCreateText.userCreateHidePassword || 'Hide password') : (hmdiaCreateText.userCreateShowPassword || 'Show password'));
+        hmdiaCreatePassword.focus();
+      });
+      if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') hmdiaCreateGenerate.hidden = true;
+      hmdiaCreateGenerate.addEventListener('click', function () {
+        if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') return;
+        function pick(pool) {
+          var value = new Uint32Array(1), limit = Math.floor(4294967296 / pool.length) * pool.length;
+          do { window.crypto.getRandomValues(value); } while (value[0] >= limit);
+          return pool.charAt(value[0] % pool.length);
+        }
+        var lower = 'abcdefghijklmnopqrstuvwxyz', upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits = '0123456789', special = '!@#$%^&*()-_=+[]{}:,.?';
+        var alphabet = lower + upper + digits + special;
+        var password = pick(lower) + pick(upper) + pick(digits) + pick(special);
+        var length = Math.max(24, Number(hmdiaCreatePassword.minLength) || 8);
+        while (password.length < length) {
+          var next = pick(alphabet);
+          if (password.slice(-2) !== next + next) password += next;
+        }
+        hmdiaCreatePassword.value = password;
+        hmdiaCreatePassword.dispatchEvent(new Event('input', { bubbles: true }));
+        hmdiaCreatePassword.focus();
+      });
+      hmdiaCreateForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (hmdiaCreateBusy || hmdiaCreateComplete || !hmdiaCreateForm.reportValidity()) return;
+        if (!hmdiaCreateText.ajaxUrl || !hmdiaCreateText.userCreateNonce || typeof window.fetch !== 'function') {
+          hmdiaCreateNotice(hmdiaCreateText.userCreateError || 'The user could not be created.', true); return;
+        }
+        hmdiaCreateForm.querySelectorAll('[aria-invalid]').forEach(function (input) { input.removeAttribute('aria-invalid'); });
+        var body = new FormData(hmdiaCreateForm);
+        body.set('action', 'hmdia_registration_user_create');
+        body.set('nonce', hmdiaCreateText.userCreateNonce);
+        hmdiaCreateSetBusy(true);
+        hmdiaCreateNotice(hmdiaCreateText.userCreateWorking || 'Creating user…', false);
+        hmdiaCreateMessage.focus();
+        var abort = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = abort ? window.setTimeout(function () { abort.abort(); }, 30000) : 0;
+        fetch(hmdiaCreateText.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin', signal: abort ? abort.signal : undefined })
+          .then(function (response) {
+            return response.json().then(function (result) {
+              if (!response.ok && result && result.success) throw new Error('Unexpected user creation response');
+              return result;
+            });
+          })
+          .then(function (result) {
+            if (!result || !result.success) {
+              hmdiaCreateSetBusy(false);
+              var data = result && result.data ? result.data : {};
+              hmdiaCreateNotice(data.message || hmdiaCreateText.userCreateError || 'The user could not be created.', true);
+              if (data.created) {
+                hmdiaCreateComplete = true;
+                hmdiaCreatePassword.value = '';
+                hmdiaCreatePassword.type = 'password';
+                hmdiaCreateForm.querySelectorAll('input,select,[data-hmdia-user-create-generate],[data-hmdia-user-create-reveal],[data-hmdia-user-create-submit]').forEach(function (control) { control.disabled = true; });
+                hmdiaCreateMessage.focus();
+                return;
+              }
+              var field = typeof data.field === 'string' ? hmdiaCreateForm.elements.namedItem(data.field) : null;
+              if (field && field.focus) {
+                field.setAttribute('aria-invalid', 'true');
+                if (field._savAdminSelectTrigger) { field._savAdminSelectTrigger.setAttribute('aria-invalid', 'true'); field._savAdminSelectTrigger.focus(); }
+                else field.focus();
+              } else hmdiaCreateMessage.focus();
+              return;
+            }
+            hmdiaCreateComplete = true;
+            hmdiaCreatePassword.value = '';
+            hmdiaCreatePassword.type = 'password';
+            hmdiaCreateNotice(result.data && result.data.message ? result.data.message : '', false);
+            try { window.sessionStorage.setItem('sav_users_view', 'directory'); } catch (error) {}
+            if (userSearch) userSearch.value = '';
+            if (userFilter) userFilter.value = 'all';
+            window.setTimeout(function () { window.location.reload(); }, 600);
+          })
+          .catch(function () {
+            hmdiaCreateSetBusy(false);
+            hmdiaCreateNotice(hmdiaCreateText.userCreateError || 'The user could not be created.', true);
+            hmdiaCreateMessage.focus();
+          })
+          .then(function () { if (timer) window.clearTimeout(timer); });
+      });
+      window.addEventListener('pageshow', function () {
+        if (hmdiaCreateComplete) { window.location.reload(); return; }
+        if (hmdiaCreateBusy) {
+          hmdiaCreateSetBusy(false);
+          hmdiaCreateClose();
+        }
+      });
+    }
+
     // HMDIA User Details right-side drawer. Keep core profile/account editing inside User
     // Directory while leaving the full WordPress profile available as an
     // advanced fallback for third-party fields.
@@ -4337,6 +4530,8 @@
     var savUserModalGeneration = 0;
     var savUserModalSubmitReady = false;
     var savUserModalBackground = [];
+    var savUserRemoveConfirmation = null;
+    var savUserRemoveBusy = false;
 
     // A profile form cannot be inserted inside the page's settings form.
     if (savUserModal) document.body.appendChild(savUserModal);
@@ -4375,11 +4570,14 @@
       if (!notice) return;
       notice.hidden = !message;
       notice.className = 'sav-user-modal-message' + (type ? ' is-' + type : '');
+      notice.setAttribute('role', type === 'error' ? 'alert' : 'status');
       notice.textContent = message || '';
     }
 
     function savCloseUserModal() {
       if (!savUserModal || savUserModal.hidden) return;
+      if (savUserRemoveConfirmation) savUserRemoveConfirmation.close(false);
+      savUserRoleSelects.close(savUserModal);
       savUserModalGeneration += 1;
       window.clearTimeout(savUserModalCloseTimer);
       window.clearTimeout(savUserModalFocusTimer);
@@ -4401,6 +4599,45 @@
       } else {
         savUserModalCloseTimer = window.setTimeout(finishClose, 400);
       }
+    }
+
+    function savConfirmUserRemoval(button, confirmed) {
+      if (savUserRemoveBusy || savUserRemoveConfirmation || !button || button.disabled) return;
+      var generation = savUserModalGeneration;
+      var drawer = savUserModal.querySelector('.sav-user-modal-dialog');
+      if (!drawer) return;
+      var wasInert = drawer.hasAttribute('inert');
+      var root = document.createElement('div');
+      root.className = 'hmdia-user-remove-confirm';
+      root.setAttribute('data-hmdia-user-remove-confirm', '');
+      root.innerHTML = '<div class="hmdia-user-remove-backdrop" data-hmdia-user-remove-cancel></div><section class="hmdia-user-remove-dialog" data-hmdia-user-remove-dialog role="alertdialog" aria-modal="true" aria-labelledby="hmdia-user-remove-title" aria-describedby="hmdia-user-remove-description" tabindex="-1"><header><h2 id="hmdia-user-remove-title">Remove user?</h2></header><div class="hmdia-user-remove-content"><p class="hmdia-user-remove-target"><strong data-hmdia-user-remove-name></strong><span data-hmdia-user-remove-email></span></p><p id="hmdia-user-remove-description">This will permanently remove this user. Their WordPress content will be reassigned to your account. This cannot be undone.</p></div><footer><button type="button" class="button" data-hmdia-user-remove-cancel>Cancel</button><button type="button" class="button sav-danger-action" data-hmdia-user-remove-submit><span class="dashicons dashicons-trash" aria-hidden="true"></span><span>Remove user</span></button></footer></section>';
+      root.querySelector('[data-hmdia-user-remove-name]').textContent = button.getAttribute('data-user-name') || 'User';
+      var email = root.querySelector('[data-hmdia-user-remove-email]');
+      email.textContent = button.getAttribute('data-user-email') || '';
+      email.hidden = !email.textContent;
+      function close(restoreFocus) {
+        if (!root.isConnected) return;
+        root.remove();
+        if (!wasInert) drawer.removeAttribute('inert');
+        savUserRemoveConfirmation = null;
+        if (restoreFocus && button.isConnected && generation === savUserModalGeneration) savFocusWithoutScroll(button);
+      }
+      savUserRemoveConfirmation = { root: root, close: close };
+      drawer.setAttribute('inert', '');
+      savUserModal.appendChild(root);
+      root.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (event.target.closest('[data-hmdia-user-remove-cancel]')) {
+          event.preventDefault();
+          close(true);
+        } else if (event.target.closest('[data-hmdia-user-remove-submit]')) {
+          event.preventDefault();
+          if (generation !== savUserModalGeneration || !button.isConnected || savUserModal.hidden) { close(false); return; }
+          close(false);
+          confirmed();
+        }
+      });
+      savFocusWithoutScroll(root.querySelector('button[data-hmdia-user-remove-cancel]'));
     }
 
     function savUpdateUserDirectoryRow(user) {
@@ -4429,10 +4666,16 @@
       if (email) email.textContent = user.email || '';
       if (role) role.textContent = user.role || '';
       if (avatar && user.avatar_url) avatar.src = user.avatar_url;
+      var remove = savUserModalBody.querySelector('[data-sav-user-delete]');
+      if (remove) {
+        remove.setAttribute('data-user-name', user.display_name || user.username || '');
+        remove.setAttribute('data-user-email', user.email || '');
+      }
     }
 
     function savActivateUserModalTab(name) {
       if (!savUserModalBody) return;
+      savUserRoleSelects.close(savUserModal);
       var tabs = Array.prototype.slice.call(savUserModalBody.querySelectorAll('[data-sav-user-modal-tab]'));
       var panels = Array.prototype.slice.call(savUserModalBody.querySelectorAll('[data-sav-user-modal-panel]'));
       if (!savUserModalBody.querySelector('[data-sav-user-modal-panel="' + name + '"]')) name = 'profile';
@@ -4445,6 +4688,9 @@
         var active = panel.getAttribute('data-sav-user-modal-panel') === name;
         panel.classList.toggle('active', active);
         panel.hidden = !active;
+      });
+      savUserModalBody.querySelectorAll('[data-sav-user-profile-only]').forEach(function (control) {
+        control.hidden = name !== 'profile';
       });
     }
 
@@ -4468,8 +4714,148 @@
         });
     }
 
+    function savStartUserSecurityReset(button) {
+      if (button.disabled || !window.HMDIA_Registration_Admin) return;
+      var panel = button.closest('[data-sav-user-modal-panel="security"]');
+      var userId = button.getAttribute('data-user-id') || '';
+      var nonce = button.getAttribute('data-nonce') || '';
+      if (!panel || !userId || !nonce || !window.confirm(button.getAttribute('data-confirm') || '')) return;
+      var generation = savUserModalGeneration;
+      var auth = panel.querySelector('[data-sav-user-security-auth]');
+      var input = auth ? auth.querySelector('[data-sav-user-security-auth-value]') : null;
+      var confirm = auth ? auth.querySelector('[data-sav-user-security-auth-confirm]') : null;
+      var cancel = auth ? auth.querySelector('[data-sav-user-security-auth-cancel]') : null;
+      var errorBox = auth ? auth.querySelector('[data-sav-user-security-auth-error]') : null;
+      var label = button.querySelector('span:last-child');
+      var originalLabel = label ? label.textContent : '';
+      var confirmLabel = confirm ? confirm.textContent : '';
+      var cancelled = false;
+      var resetDone = false;
+      var working = HMDIA_Registration_Admin.userSecurityWorking || 'Please wait…';
+      var generic = HMDIA_Registration_Admin.userSecurityResetError || 'Security methods could not be reset. Please try again.';
+
+      function current() {
+        return !cancelled && generation === savUserModalGeneration && !savUserModal.hidden && savUserModal.getAttribute('aria-hidden') !== 'true' && savUserModalBody.contains(panel);
+      }
+      function request(action, values) {
+        if (!current()) return Promise.reject(new Error(generic));
+        var body = new FormData();
+        body.set('action', action);
+        body.set('nonce', nonce);
+        Object.keys(values || {}).forEach(function (key) { body.set(key, values[key]); });
+        return fetch(HMDIA_Registration_Admin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+          .then(function (response) { return response.json(); });
+      }
+      function restoreButton() {
+        button.disabled = resetDone;
+        button.classList.remove('is-loading');
+        button.removeAttribute('aria-busy');
+        if (label) label.textContent = originalLabel;
+      }
+      function failure(error) {
+        if (!current()) return;
+        restoreButton();
+        if (auth) auth.hidden = true;
+        if (input) input.value = '';
+        savUserModalMessage(error.message || generic, 'error');
+        savFocusWithoutScroll(button);
+      }
+      function finish(result) {
+        if (!current()) return;
+        if (!result || !result.success) throw new Error(result && result.data && result.data.message ? result.data.message : generic);
+        resetDone = true;
+        if (auth) auth.hidden = true;
+        if (input) input.value = '';
+        return savUserManagerRequest('hmdia_registration_user_details', { user_id: userId }).then(function (details) {
+          if (!current()) return;
+          var refreshed = document.createElement('div');
+          refreshed.innerHTML = details.html || '';
+          var security = refreshed.querySelector('[data-sav-user-modal-panel="security"]');
+          if (!security) throw new Error(generic);
+          // Refresh only this panel; retain unsaved Profile and Account edits.
+          panel.innerHTML = security.innerHTML;
+          savUserModalMessage(result.data && result.data.message ? result.data.message : HMDIA_Registration_Admin.userSecurityResetDone, 'success');
+          var tab = savUserModalBody.querySelector('[data-sav-user-modal-tab="security"]');
+          savFocusWithoutScroll(tab);
+        }).catch(function () {
+          if (!current()) return;
+          restoreButton();
+          savUserModalMessage(HMDIA_Registration_Admin.userSecurityRefreshError, 'error');
+        });
+      }
+      function showIdentity(info) {
+        if (!current()) return;
+        if (!auth || !input || !confirm || !cancel || !info || (info.method !== 'password' && info.method !== 'email')) throw new Error(generic);
+        var fieldLabel = auth.querySelector('[data-sav-user-security-auth-label]');
+        var copy = auth.querySelector('[data-sav-user-security-auth-copy]');
+        var password = info.method === 'password';
+        input.type = password ? 'password' : 'text';
+        input.inputMode = password ? 'text' : 'numeric';
+        input.autocomplete = password ? 'current-password' : 'one-time-code';
+        input.value = '';
+        fieldLabel.textContent = fieldLabel.getAttribute(password ? 'data-password-label' : 'data-code-label');
+        if (copy) copy.textContent = info.message || '';
+        if (errorBox) errorBox.hidden = true;
+        auth.hidden = false;
+        button.classList.remove('is-loading');
+        button.removeAttribute('aria-busy');
+        if (label) label.textContent = originalLabel;
+        cancel.onclick = function () {
+          cancelled = true;
+          auth.hidden = true;
+          input.value = '';
+          restoreButton();
+          savFocusWithoutScroll(button);
+        };
+        confirm.onclick = function () {
+          if (!current() || confirm.disabled) return;
+          var value = password ? input.value : input.value.trim();
+          if (!value) { input.focus(); return; }
+          confirm.disabled = true;
+          confirm.textContent = working;
+          if (errorBox) errorBox.hidden = true;
+          request('hmdia_registration_sensitive_auth_confirm', { method: info.method, token: info.token || '', value: value }).then(function (res) {
+            if (!current()) return;
+            if (!res || !res.success) throw new Error(res && res.data && res.data.message ? res.data.message : generic);
+            input.value = '';
+            return request('sav_strong_auth_admin_reset', { user_id: userId }).then(finish);
+          }).catch(function (error) {
+            if (!current()) return;
+            if (errorBox) { errorBox.textContent = error.message || generic; errorBox.hidden = false; }
+            input.value = '';
+            savFocusWithoutScroll(input);
+          }).then(function () {
+            confirm.disabled = false;
+            confirm.textContent = confirmLabel;
+          });
+        };
+        input.onkeydown = function (event) {
+          if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); confirm.click(); }
+        };
+        savFocusWithoutScroll(input);
+      }
+      button.disabled = true;
+      button.classList.add('is-loading');
+      button.setAttribute('aria-busy', 'true');
+      if (label) label.textContent = working;
+      savUserModalMessage('', '');
+      request('sav_strong_auth_admin_reset', { user_id: userId }).then(function (result) {
+        if (!current()) return;
+        if (result && !result.success && result.data && result.data.code === 'reauth_required') {
+          return request('hmdia_registration_sensitive_auth_begin', {}).then(function (res) {
+            if (!current()) return;
+            if (!res || !res.success) throw new Error(res && res.data && res.data.message ? res.data.message : generic);
+            showIdentity(res.data);
+          });
+        }
+        return finish(result);
+      }).catch(failure);
+    }
+
     function savOpenUserModal(userId, trigger) {
       if (!savUserModal || !savUserModalBody || !userId) return;
+      if (savUserRemoveConfirmation) savUserRemoveConfirmation.close(false);
+      savUserRoleSelects.close(savUserModal);
       var generation = ++savUserModalGeneration;
       savUserModalLastTrigger = trigger || document.activeElement;
       window.clearTimeout(savUserModalCloseTimer);
@@ -4505,6 +4891,7 @@
         .then(function (data) {
           if (generation !== savUserModalGeneration) return;
           savUserModalBody.innerHTML = data.html || '';
+          savUserRoleSelects.initialize(savUserModalBody);
           savActivateUserModalTab('profile');
           if (savUserModalSubmitReady && window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.ajaxUrl && HMDIA_Registration_Admin.userManagerNonce && window.HMDIA_Registration_Compat && typeof HMDIA_Registration_Compat.formReady === 'function') {
             HMDIA_Registration_Compat.formReady(savUserModalBody.querySelector('[data-sav-user-modal-form]'));
@@ -4526,6 +4913,12 @@
 
     if (savUserModal) {
       savUserModal.addEventListener('click', function (event) {
+        var securityReset = event.target.closest('[data-sav-user-security-reset]');
+        if (securityReset && savUserModalBody && savUserModalBody.contains(securityReset)) {
+          event.preventDefault();
+          savStartUserSecurityReset(securityReset);
+          return;
+        }
         var close = event.target.closest('[data-sav-user-modal-close]');
         if (close) {
           event.preventDefault();
@@ -4574,46 +4967,63 @@
         var deleteUser = event.target.closest('[data-sav-user-delete]');
         if (deleteUser && savUserModalBody && savUserModalBody.contains(deleteUser)) {
           event.preventDefault();
+          var deleteForm = deleteUser.closest('[data-sav-user-modal-form]');
+          if (savUserRemoveBusy || (deleteForm && deleteForm.getAttribute('aria-busy') === 'true')) return;
           var deleteUserId = deleteUser.getAttribute('data-user-id') || '0';
-          var deleteUserName = deleteUser.getAttribute('data-user-name') || 'this user';
-          var deleteMessage = (window.HMDIA_Registration_Admin && HMDIA_Registration_Admin.userDeleteConfirm) || 'Delete this user? Their WordPress content will be reassigned to your account. This cannot be undone.';
-          deleteMessage = deleteMessage.replace('this user', deleteUserName);
-          if (!window.confirm(deleteMessage)) return;
-          deleteUser.disabled = true;
-          deleteUser.classList.add('is-loading');
-          var deleteLabel = deleteUser.querySelector('span:last-child');
-          if (deleteLabel) deleteLabel.textContent = 'Deleting…';
-          var directoryRow = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(deleteUserId) + '"]');
-          var wasPending = directoryRow && directoryRow.getAttribute('data-sav-user-approval') === 'pending';
-          var wasOnline = directoryRow && Number(directoryRow.getAttribute('data-sav-sort-status') || 0) === 1;
-          savUserManagerRequest('hmdia_registration_user_delete', { user_id: String(deleteUserId) })
-            .then(function (data) {
-              if (directoryRow) directoryRow.remove();
-              var totalUsers = document.querySelector('[data-sav-users-total]');
-              if (totalUsers) totalUsers.textContent = String(Math.max(0, parseInt(totalUsers.textContent, 10) - 1));
-              if (wasPending) {
-                var pendingUsers = document.querySelector('[data-sav-users-pending]');
-                if (pendingUsers) pendingUsers.textContent = String(Math.max(0, parseInt(pendingUsers.textContent, 10) - 1));
-              }
-              if (wasOnline) {
-                var onlineUsers = document.querySelector('[data-sav-users-online]');
-                if (onlineUsers) onlineUsers.textContent = String(Math.max(0, parseInt(onlineUsers.textContent, 10) - 1));
-              }
-              if (deleteLabel) deleteLabel.textContent = 'Deleted';
-              deleteUser.classList.remove('is-loading');
-              savUserModalMessage(data.message || 'User deleted.', 'success');
-              if (userSearch) userSearch.dispatchEvent(new Event('input'));
-              window.setTimeout(function () {
-                savUserModalLastTrigger = userSearch || null;
-                savCloseUserModal();
-              }, 650);
-            })
-            .catch(function (error) {
-              deleteUser.disabled = false;
-              deleteUser.classList.remove('is-loading');
-              if (deleteLabel) deleteLabel.textContent = 'Delete user';
-              savUserModalMessage(error.message || (HMDIA_Registration_Admin.userDeleteError || 'The user could not be deleted.'), 'error');
-            });
+          savConfirmUserRemoval(deleteUser, function () {
+            var deleteGeneration = savUserModalGeneration;
+            var disabledControls = [];
+            savUserRemoveBusy = true;
+            if (deleteForm) {
+              deleteForm.setAttribute('aria-busy', 'true');
+              deleteForm.querySelectorAll('button,input,select,textarea').forEach(function (control) {
+                disabledControls.push({ control: control, disabled: control.disabled });
+                control.disabled = true;
+              });
+            }
+            deleteUser.classList.add('is-loading');
+            var deleteLabel = deleteUser.querySelector('span:last-child');
+            if (deleteLabel) deleteLabel.textContent = 'Removing…';
+            savUserModalMessage('', '');
+            var directoryRow = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(deleteUserId) + '"]');
+            var wasPending = directoryRow && directoryRow.getAttribute('data-sav-user-approval') === 'pending';
+            var wasOnline = directoryRow && Number(directoryRow.getAttribute('data-sav-sort-status') || 0) === 1;
+            savUserManagerRequest('hmdia_registration_user_delete', { user_id: String(deleteUserId) })
+              .then(function (data) {
+                if (directoryRow) directoryRow.remove();
+                var totalUsers = document.querySelector('[data-sav-users-total]');
+                if (totalUsers) totalUsers.textContent = String(Math.max(0, parseInt(totalUsers.textContent, 10) - 1));
+                if (wasPending) {
+                  var pendingUsers = document.querySelector('[data-sav-users-pending]');
+                  if (pendingUsers) pendingUsers.textContent = String(Math.max(0, parseInt(pendingUsers.textContent, 10) - 1));
+                }
+                if (wasOnline) {
+                  var onlineUsers = document.querySelector('[data-sav-users-online]');
+                  if (onlineUsers) onlineUsers.textContent = String(Math.max(0, parseInt(onlineUsers.textContent, 10) - 1));
+                }
+                if (deleteLabel) deleteLabel.textContent = 'Removed';
+                deleteUser.classList.remove('is-loading');
+                if (userSearch) userSearch.dispatchEvent(new Event('input'));
+                if (deleteGeneration !== savUserModalGeneration || savUserModal.hidden) return;
+                savUserModalMessage(data.message || 'User removed.', 'success');
+                window.setTimeout(function () {
+                  if (deleteGeneration !== savUserModalGeneration) return;
+                  savUserModalLastTrigger = userSearch || null;
+                  savCloseUserModal();
+                }, 650);
+              })
+              .catch(function (error) {
+                disabledControls.forEach(function (state) { state.control.disabled = state.disabled; });
+                if (deleteForm) deleteForm.removeAttribute('aria-busy');
+                deleteUser.classList.remove('is-loading');
+                if (deleteLabel) deleteLabel.textContent = 'Remove user';
+                if (deleteGeneration !== savUserModalGeneration || savUserModal.hidden) return;
+                savUserModalMessage(error.message || (HMDIA_Registration_Admin.userDeleteError || 'The user could not be deleted.'), 'error');
+              })
+              .then(function () {
+                savUserRemoveBusy = false;
+              });
+          });
           return;
         }
 
@@ -4741,7 +5151,23 @@
     }
 
     document.addEventListener('keydown', function (event) {
-      if (!savUserModal || savUserModal.hidden) return;
+      if (!savUserModal || savUserModal.hidden || event.defaultPrevented) return;
+      if (savUserRemoveConfirmation) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          savUserRemoveConfirmation.close(true);
+        } else if (event.key === 'Tab') {
+          var confirmation = savUserRemoveConfirmation.root;
+          var buttons = confirmation.querySelectorAll('button');
+          var firstButton = buttons[0], lastButton = buttons[buttons.length - 1];
+          if (event.shiftKey && (document.activeElement === firstButton || !confirmation.contains(document.activeElement))) {
+            event.preventDefault(); savFocusWithoutScroll(lastButton);
+          } else if (!event.shiftKey && (document.activeElement === lastButton || !confirmation.contains(document.activeElement))) {
+            event.preventDefault(); savFocusWithoutScroll(firstButton);
+          }
+        }
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         savCloseUserModal();
@@ -5425,7 +5851,9 @@
       popover.id = 'sav-live-info-' + helpIndex;
       toggle.setAttribute('aria-controls', popover.id);
       toggles.push(toggle);
-      document.body.appendChild(popover);
+      // Keep help inside a modal's active surface rather than its inert background.
+      var helpModal = toggle.closest('[data-hmdia-user-create]');
+      (helpModal || document.body).appendChild(popover);
 
       toggle.addEventListener('keydown', function (event) {
         if (toggle.tagName === 'BUTTON' || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -6059,6 +6487,12 @@
       if (savOpenAdminSelect === root) savOpenAdminSelect = null;
     }
 
+    function savCloseUserRoleSelect(scope) {
+      if (savOpenAdminSelect && scope && scope.contains(savOpenAdminSelect) && savOpenAdminSelect.querySelector('[data-sav-user-role-select]')) {
+        savCloseAdminSelect(savOpenAdminSelect, false);
+      }
+    }
+
     function savFieldTypeIconSvg(type) {
       if (type === 'tel') type = 'phone';
       var icons = {
@@ -6111,6 +6545,9 @@
 
       var root = document.createElement('div');
       root.className = 'sav-admin-select';
+      var isUserRoleSelect = select.hasAttribute('data-sav-user-role-select');
+      if (isUserRoleSelect) root.classList.add('sav-user-role-select');
+      var modalOwner = isUserRoleSelect ? select.closest('[data-hmdia-user-create],[data-sav-user-modal]') : null;
       var isFieldTypeSelect = select.hasAttribute('data-sav-field-type-select');
       var selectName = String(select.getAttribute('name') || '');
       var isCountrySelect = select.hasAttribute('data-sav-country-searchable') || select.hasAttribute('data-sav-contact-field-country');
@@ -6137,6 +6574,7 @@
       var menu = document.createElement('div');
       var menuId = 'sav-admin-select-menu-' + (++savAdminSelectIndex);
       menu.className = 'sav-admin-select-menu';
+      if (isUserRoleSelect) menu.classList.add('sav-user-role-menu');
       if (isFieldTypeSelect) menu.classList.add('sav-field-type-menu');
       if (isSearchableSelect) menu.classList.add('sav-page-search-menu');
       if (isCountrySelect) menu.classList.add('sav-country-search-menu');
@@ -6144,6 +6582,13 @@
       menu.setAttribute('data-sav-admin-select-menu', '');
       if (!isCountrySelect) menu.setAttribute('role', 'listbox');
       trigger.setAttribute('aria-controls', menuId);
+      if (isUserRoleSelect) {
+        trigger.id = menuId + '-trigger';
+        trigger.setAttribute('role', 'combobox');
+        trigger.setAttribute('aria-owns', menuId);
+        var visibleRoleLabel = select.closest('label');
+        if (visibleRoleLabel) visibleRoleLabel.htmlFor = trigger.id;
+      }
       menu.hidden = true;
       root.appendChild(trigger);
       root.appendChild(menu);
@@ -6153,6 +6598,10 @@
         var field = select.closest('.sav-field');
         var fieldLabel = field ? field.querySelector('.sav-option-label-line > span:first-child') : null;
         if (!fieldLabel && field && field.firstElementChild && field.firstElementChild.tagName === 'SPAN') fieldLabel = field.firstElementChild;
+        if (!fieldLabel && isUserRoleSelect) {
+          var roleLabel = select.closest('label');
+          fieldLabel = roleLabel ? roleLabel.querySelector('span') : null;
+        }
         accessibleLabel = fieldLabel ? String(fieldLabel.textContent || '').trim() : '';
       }
 
@@ -6293,6 +6742,12 @@
         trigger.setAttribute('aria-label', accessibleLabel ? accessibleLabel + ': ' + selectedText : selectedText);
         trigger.disabled = !!select.disabled;
         root.classList.toggle('is-disabled', !!select.disabled);
+        if (isUserRoleSelect) {
+          trigger.setAttribute('aria-required', select.required ? 'true' : 'false');
+          if (select.hasAttribute('aria-invalid')) trigger.setAttribute('aria-invalid', select.getAttribute('aria-invalid'));
+          else trigger.removeAttribute('aria-invalid');
+          if (select.disabled && !menu.hidden) savCloseAdminSelect(root, false);
+        }
       }
 
       function positionMenu() {
@@ -6314,7 +6769,8 @@
         var menuWidth = isFieldTypeSelect ? 350 : Math.min(Math.max(rect.width, Math.min(180, availableWidth)), availableWidth);
         var menuLeft = Math.max(viewportPadding, Math.min(rect.left, viewportWidth - menuWidth - viewportPadding));
 
-        if (menu.parentNode !== document.body) document.body.appendChild(menu);
+        var portalHost = modalOwner || document.body;
+        if (menu.parentNode !== portalHost) portalHost.appendChild(menu);
         menu.classList.add('is-portaled');
         menu.style.position = 'fixed';
         menu.style.top = 'auto';
@@ -6355,7 +6811,8 @@
         }
       }
 
-      trigger.addEventListener('click', function () {
+      trigger.addEventListener('click', function (event) {
+        if (isUserRoleSelect) event.preventDefault();
         if (menu.hidden) open(false);
         else savCloseAdminSelect(root, false);
       });
@@ -6369,6 +6826,16 @@
         }
       });
       menu.addEventListener('keydown', function (event) {
+        if (isUserRoleSelect && event.key === 'Tab' && modalOwner) {
+          event.preventDefault();
+          savCloseAdminSelect(root, true);
+          var controls = Array.prototype.filter.call(modalOwner.querySelectorAll('button,input,select,textarea,a[href],[tabindex]'), function (control) {
+            return !control.disabled && control.tabIndex >= 0 && !control.hidden && control.getClientRects().length;
+          });
+          var triggerIndex = controls.indexOf(trigger);
+          if (triggerIndex >= 0 && controls.length) controls[(triggerIndex + (event.shiftKey ? controls.length - 1 : 1)) % controls.length].focus();
+          return;
+        }
         if (isCountrySelect && event.key === 'Tab') {
           savCloseAdminSelect(root, true);
           return;
@@ -6397,8 +6864,22 @@
       root.addEventListener('focusout', closeAfterFocusLeaves);
       menu.addEventListener('focusout', closeAfterFocusLeaves);
       select.addEventListener('change', sync);
+      if (isUserRoleSelect) {
+        select._savAdminSelectTrigger = trigger;
+        select.addEventListener('invalid', function (event) {
+          event.preventDefault();
+          select.setAttribute('aria-invalid', 'true');
+          trigger.setAttribute('aria-invalid', 'true');
+          trigger.focus();
+        });
+        select.addEventListener('change', function () {
+          select.removeAttribute('aria-invalid');
+          trigger.removeAttribute('aria-invalid');
+        });
+        if (select.form) select.form.addEventListener('reset', function () { window.setTimeout(sync, 0); });
+      }
       if (typeof MutationObserver !== 'undefined') {
-        new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
+        new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: isUserRoleSelect ? ['disabled', 'selected', 'aria-invalid'] : ['disabled', 'selected'] });
       }
       root._savPositionAdminSelect = positionMenu;
       sync();
@@ -6407,10 +6888,15 @@
     function savInitializeAdminSelects(scope) {
       if (!scope) return;
       if (scope === document) {
-        document.querySelectorAll('.sav-admin-wrap select').forEach(savEnhanceAdminSelect);
+        document.querySelectorAll('.sav-admin-wrap select,[data-hmdia-user-create] select[data-sav-user-role-select]').forEach(savEnhanceAdminSelect);
         return;
       }
-      if (!scope.matches || !(scope.matches('.sav-admin-wrap') || scope.closest('.sav-admin-wrap'))) return;
+      if (!scope.matches) return;
+      if (scope.matches('[data-sav-user-modal-body]')) {
+        scope.querySelectorAll('select[data-sav-user-role-select]').forEach(savEnhanceAdminSelect);
+        return;
+      }
+      if (!(scope.matches('.sav-admin-wrap') || scope.closest('.sav-admin-wrap'))) return;
       if (scope.matches('select')) savEnhanceAdminSelect(scope);
       if (scope.querySelectorAll) scope.querySelectorAll('select').forEach(savEnhanceAdminSelect);
     }
@@ -8640,6 +9126,8 @@
       refreshPasswordPolicy();
     });
 
+    savUserRoleSelects.close = savCloseUserRoleSelect;
+    savUserRoleSelects.initialize = savInitializeAdminSelects;
     savInitializeAdminSelects(document);
     document.addEventListener('pointerdown', function (event) {
       if (savOpenAdminSelect && !savAdminSelectContains(savOpenAdminSelect, event.target)) savCloseAdminSelect(savOpenAdminSelect, false);
