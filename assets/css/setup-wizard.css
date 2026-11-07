@@ -384,3 +384,8 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-page-select-empty[hidden]{display:none!important}
 @media(max-width:782px){.sav-wizard-field-card>.sav-wizard-page-select{grid-column:2;width:100%;margin-top:3px}.sav-wizard-page-select-menu{right:auto;left:0;width:100%;max-width:100%}}
 
+
+/* Wizard select menus retain their component styling in the body portal. */
+.sav-wizard-page-select-menu.is-portalled{--sav-wizard-primary:#4F46E5;position:fixed;z-index:100000;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:start;direction:inherit}
+.sav-wizard-page-select-menu.is-portalled *{box-sizing:border-box}
+.sav-wizard-page-select-menu.is-portalled .sav-wizard-page-select-search{top:0}

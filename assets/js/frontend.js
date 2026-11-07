@@ -1216,23 +1216,29 @@
       close.style.right = 'auto';
     }
 
-    function showPopupView(name) {
+    function showPopupView(name, focusForm) {
       name = name === 'registration' ? 'registration' : 'login';
+      if (!popup.querySelector('[data-ui-woo-popup-view="' + name + '"]')) return;
       popup.querySelectorAll('[data-ui-woo-popup-view]').forEach(function (view) {
         var active = view.getAttribute('data-ui-woo-popup-view') === name;
         view.hidden = !active;
         view.classList.toggle('is-active', active);
       });
+      popup.dispatchEvent(new CustomEvent('hmdia:popup-view-changed', { detail: { view: name } }));
       setTimeout(function () {
         var activeView = popup.querySelector('[data-ui-woo-popup-view="' + name + '"]:not([hidden])');
         var first = activeView && activeView.querySelector('input:not([type="hidden"]), button, a');
         positionCloseButton();
-        if (first) first.focus();
+        if (first && focusForm !== false) first.focus();
       }, 40);
     }
 
+    popup.addEventListener('hmdia:popup-tab-request', function (event) {
+      showPopupView(event.detail && event.detail.view, false);
+    });
+
     function openPopup() {
-      showPopupView('login');
+      showPopupView(popup.getAttribute('data-hmdia-popup-default-tab'));
       popup.hidden = false;
       popup.setAttribute('aria-hidden', 'false');
       document.documentElement.classList.add('ui-woo-popup-open');
@@ -1254,6 +1260,8 @@
 
       var promptLink = e.target && e.target.closest ? e.target.closest('.ui-account-prompt .ui-link') : null;
       if (!promptLink || !popup.contains(promptLink)) return;
+      var popupMode = popup.getAttribute('data-hmdia-popup-form-mode');
+      if (popupMode === 'login' || popupMode === 'registration') return;
       if (promptLink.closest('.ui-login')) {
         e.preventDefault();
         showPopupView('registration');

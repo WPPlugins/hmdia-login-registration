@@ -1,0 +1,18 @@
+.sav-admin-wrap .sav-shortcode{flex-wrap:wrap}
+.sav-admin-wrap .sav-shortcode code{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.sav-admin-wrap .hmdia-shortcode-preview-button{flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:8px;color:#4f46e5;border-color:#dbe4ff;background:#fff;font:600 12px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.hmdia-shortcode-preview-overlay[hidden]{display:none!important}
+.hmdia-shortcode-preview-overlay{position:fixed;inset:0;z-index:100100;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.68);backdrop-filter:blur(3px);box-sizing:border-box;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827}
+.hmdia-shortcode-preview-overlay *{box-sizing:border-box}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-dialog{display:flex;flex-direction:column;max-width:1200px;width:100%;height:min(860px,calc(100dvh - 48px));margin:0;padding:0;border:1px solid #dbe4ff;border-radius:18px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.3);overflow:hidden}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:18px 22px;border-bottom:1px solid #dbe4ff;background:#fff}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar h2{flex:1;min-width:0;margin:0;padding:0;font-family:inherit;font-size:16px;font-weight:700;line-height:1.3;color:#111827;overflow-wrap:anywhere}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar button{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:1px solid #dbe4ff;border-radius:8px;background:#fff;color:#4f46e5;font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:none;cursor:pointer}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar button[aria-pressed=true]{background:#eef2ff;border-color:#818cf8}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar .hmdia-shortcode-preview-close{width:38px;height:38px;padding:0;font-size:24px;color:#64748b}
+.hmdia-shortcode-preview-overlay button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-body{position:relative;flex:1;min-height:0;padding:12px;background:#f8faff;overflow:auto;text-align:center}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-status{margin:12px;color:#475569}
+.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-frame{display:block;width:100%;height:100%;min-height:260px;margin:0 auto;padding:0;border:0;background:transparent}
+.hmdia-shortcode-preview-overlay[data-device=mobile] .hmdia-shortcode-preview-frame{width:390px;max-width:100%}
+@media(max-width:600px){.hmdia-shortcode-preview-overlay{padding:10px}.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-dialog{height:calc(100dvh - 20px)}.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar{padding:12px;flex-wrap:wrap}.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-toolbar h2{flex-basis:100%;font-size:14px}.hmdia-shortcode-preview-overlay .hmdia-shortcode-preview-body{padding:0}}

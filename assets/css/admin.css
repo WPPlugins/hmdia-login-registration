@@ -13087,3 +13087,9 @@ html.hmdia-user-create-open{overflow:hidden}
 .hmdia-user-create .sav-user-role-select .sav-admin-select-trigger[aria-invalid=true],.sav-user-modal .sav-user-role-select .sav-admin-select-trigger[aria-invalid=true]{border-color:#dc2626!important;box-shadow:0 0 0 1px #dc2626!important}
 
 .sav-admin-select-menu.sav-user-role-menu .sav-admin-select-option{text-transform:none!important;letter-spacing:normal!important;text-decoration:none!important;text-align:start!important}
+
+/* The popup preview document owns its backdrop, close control and below-form action. */
+.sav-admin-wrap .sav-popup-preview-overlay{padding:0;gap:0;min-height:570px;background:transparent}
+.sav-admin-wrap .sav-popup-preview-stage{border-radius:12px}
+
+.sav-admin-wrap [data-sav-popup-default-tab][hidden]{display:none!important}

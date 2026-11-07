@@ -681,6 +681,56 @@ class HMDIA_Registration_Registration_Fields {
         return 'sav_cf_' . sanitize_key( (string) $key );
     }
 
+    /** Select an original field subset once for an authorized form submission. */
+    public static function active_submission_definitions( $definitions, $surface ) {
+        if ( ! is_array( $definitions ) || ! in_array( $surface, array( 'registration', 'contact' ), true ) ) { return array(); }
+        if ( ! has_filter( 'hmdia_registration_active_form_fields' ) ) { return $definitions; }
+        if ( 'registration' === $surface ) {
+            $scalar = array();
+            $multiple = array();
+            foreach ( $definitions as $field ) {
+                $name = self::field_name( $field['key'] );
+                if ( in_array( $field['type'], array( 'multiselect', 'address' ), true ) || ( 'checkbox' === $field['type'] && ! empty( $field['options'] ) ) ) { $multiple[] = $name; }
+                else { $scalar[] = $name; }
+            }
+            // Keep the complete request shape boundary before any visibility rule.
+            HMDIA_Registration_Security::require_post_shape( $scalar, $multiple );
+        }
+        $active = apply_filters( 'hmdia_registration_active_form_fields', $definitions, $surface );
+        if ( ! is_array( $active ) ) { return $definitions; }
+        $original = array();
+        foreach ( $definitions as $field ) { $original[ $field['key'] ] = $field; }
+        $keys = array();
+        foreach ( $active as $field ) {
+            if ( ! is_array( $field ) || ! isset( $field['key'] ) || ! is_string( $field['key'] ) || ! isset( $original[ $field['key'] ] ) || $original[ $field['key'] ] !== $field ) { return $definitions; }
+            $keys[ $field['key'] ] = true;
+        }
+        // An extension can select fields, but cannot replace their definitions.
+        return array_values( array_filter( $definitions, static function ( $field ) use ( $keys, $surface ) {
+            return isset( $keys[ $field['key'] ] );
+        } ) );
+    }
+
+    /** Select public, non-credential registration controls before validation and snapshots. */
+    public static function active_registration_builtin_fields() {
+        $definitions = array();
+        foreach ( array( 'username', 'first_name', 'last_name', 'phone' ) as $key ) {
+            $definitions[] = array( 'key' => $key, 'type' => 'phone' === $key ? 'phone' : 'text' );
+        }
+        $active = apply_filters( 'hmdia_registration_active_form_fields', $definitions, 'registration_core' );
+        $keys = array();
+        if ( ! is_array( $active ) ) { return array_column( $definitions, 'key' ); }
+        foreach ( $active as $field ) {
+            if ( ! in_array( $field, $definitions, true ) ) { return array_column( $definitions, 'key' ); }
+            $keys[] = $field['key'];
+        }
+        // Phone is an identity/verification credential in these configured modes.
+        if ( 'sms_code' === HMDIA_Registration_Settings::get( 'registration_method' ) || 'sms_otp' === HMDIA_Registration_Settings::get( 'registration_verification_method' ) ) {
+            $keys[] = 'phone';
+        }
+        return array_values( array_unique( $keys ) );
+    }
+
     public static function validate_posted_values( $definitions = null ) {
         $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
         $values = array();
@@ -1025,7 +1075,10 @@ class HMDIA_Registration_Registration_Fields {
         $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
         $order = null === $order ? self::field_order( $definitions ) : self::sanitize_field_order( $order, $definitions );
         $types = self::type_labels();
-        if ( apply_filters( 'hmdia_registration_admin_builder', false, $definitions, $order, $core_renderer ) ) { return; }
+        if ( apply_filters( 'hmdia_registration_admin_builder', false, $definitions, $order, $core_renderer ) ) {
+            do_action( 'hmdia_registration_form_flow_editor', 'registration', $definitions );
+            return;
+        }
         $custom_by_key = array();
         foreach ( $definitions as $index => $field ) {
             $custom_by_key[ $field['key'] ] = array( 'index' => $index, 'field' => $field );
@@ -1070,6 +1123,7 @@ class HMDIA_Registration_Registration_Fields {
             <template data-ui-custom-field-template><?php self::render_admin_row( '__INDEX__', array( 'key' => '__KEY__', 'type' => 'text', 'label' => '', 'placeholder' => '', 'required' => 0, 'options' => array(), 'min' => '', 'max' => '', 'step' => '', 'default_value' => '', 'default_country' => '' ), $types ); ?></template>
         </div>
         <?php
+        do_action( 'hmdia_registration_form_flow_editor', 'registration', $definitions );
     }
 
     private static function render_admin_order_field( $token, $custom_by_key, $types, $core_renderer ) {
@@ -1109,8 +1163,8 @@ class HMDIA_Registration_Registration_Fields {
                 <strong data-ui-cf-summary><?php echo esc_html( $field['label'] ?: __( 'New field', 'hmdia-login-registration' ) ); ?></strong>
                 <span class="ui-custom-field-required-badge" data-ui-cf-required-badge <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
                 <div class="ui-custom-field-actions">
-                    <button type="button" class="button-link ui-custom-field-edit" data-ui-cf-toggle aria-expanded="false" title="<?php esc_attr_e( 'Edit field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
                     <button type="button" class="button-link ui-custom-field-delete ui-danger-action" data-ui-cf-remove title="<?php esc_attr_e( 'Remove field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+                    <button type="button" class="button-link ui-custom-field-edit" data-ui-cf-toggle aria-expanded="false" title="<?php esc_attr_e( 'Edit field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
                 </div>
             </div>
             <div class="ui-custom-field-body" data-ui-cf-body hidden>

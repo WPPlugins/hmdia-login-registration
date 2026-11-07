@@ -13,6 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * refactors do not require an ecosystem-wide rewrite.
  */
 final class Extensions {
+    /** Presentation hooks and shared settings transport for form-flow add-ons. */
+    const FORM_FLOW_PRESENTATION_API_VERSION = 1;
+    const FORM_FLOW_SETTINGS_API_VERSION = 1;
+    /** Server-side custom-field selection before validation, uploads and snapshots. */
+    const FORM_CONDITIONS_API_VERSION = 2;
+
     public static function register_module( $id, $module = null, $features = array() ) {
         return \HMDIA_Registration_Features::register_module( $id, $module, $features );
     }

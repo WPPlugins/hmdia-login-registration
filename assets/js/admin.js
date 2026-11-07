@@ -2,6 +2,24 @@
   'use strict';
 
   document.addEventListener('DOMContentLoaded', function () {
+    // Keep navigation continuity local to this administrator and installation.
+    // An absent or unavailable scope/storage safely uses the first panels.
+    var savViewConfig = (window.HMDIA_Registration_Admin || {}).viewState || {};
+    var savViewPrefix = /^[a-f0-9]{64}$/.test(savViewConfig.scope || '') ? 'hmdiaRegistrationView:' + savViewConfig.scope + ':' : '';
+    var savViewMigrateLegacy = false;
+    try { savViewMigrateLegacy = !!savViewPrefix && !!savViewConfig.migrateLegacy && !window.sessionStorage.getItem(savViewPrefix + 'initialized'); } catch (error) {}
+    function savReadViewState(key) {
+      if (!savViewPrefix) return null;
+      try {
+        var value = window.sessionStorage.getItem(savViewPrefix + key);
+        if (value === null && savViewMigrateLegacy) value = window.sessionStorage.getItem(key);
+        return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : null;
+      } catch (error) { return null; }
+    }
+    function savWriteViewState(key, value) {
+      if (!savViewPrefix) return;
+      try { window.sessionStorage.setItem(savViewPrefix + key, value); } catch (error) {}
+    }
     var settingsForm = document.querySelector('.sav-settings-form');
     var tabs = document.querySelectorAll('.sav-tabs button[data-tab]');
     var panels = document.querySelectorAll('.sav-tab[data-panel]');
@@ -378,7 +396,7 @@
         panel.classList.toggle('active', active);
         panel.hidden = !active;
       });
-      try { window.sessionStorage.setItem('sav_general_section', name); } catch (e) {}
+      try { savWriteViewState('sav_general_section', name); } catch (e) {}
     }
     generalSectionTabs.forEach(function (button) {
       button.addEventListener('click', function () { activateGeneralSection(button.getAttribute('data-general-settings-tab')); });
@@ -392,7 +410,7 @@
       });
     });
     var savedGeneralSection = 'setup';
-    try { savedGeneralSection = window.sessionStorage.getItem('sav_general_section') || 'setup'; } catch (e) {}
+    try { savedGeneralSection = savReadViewState('sav_general_section') || 'setup'; } catch (e) {}
     try {
       var generalQuery = new URLSearchParams(window.location.search);
       var requestedGeneralSection = generalQuery.get('general_section');
@@ -453,13 +471,13 @@
         panel.hidden = !active;
       });
       if (document.querySelector('[data-panel="tools"].active')) updateHeaderActions('tools');
-      try { window.sessionStorage.setItem('sav_tools_section', name); } catch (e) {}
+      try { savWriteViewState('sav_tools_section', name); } catch (e) {}
     }
     toolsSectionTabs.forEach(function (button) {
       button.addEventListener('click', function () { activateToolsSection(button.getAttribute('data-tools-settings-tab')); });
     });
     var savedToolsSection = 'shortcodes';
-    try { savedToolsSection = window.sessionStorage.getItem('sav_tools_section') || 'shortcodes'; } catch (e) {}
+    try { savedToolsSection = savReadViewState('sav_tools_section') || 'shortcodes'; } catch (e) {}
     var transferParams = new URLSearchParams(window.location.search);
     if (transferParams.has('imported') || transferParams.has('import_error')) savedToolsSection = 'import-export';
     if (transferParams.has('emergency_reset')) savedToolsSection = 'diagnostics';
@@ -1646,7 +1664,7 @@
         });
         sectionName = 'canvas';
       }
-      try { window.sessionStorage.setItem('savEmailDesignerSource', sourceName); } catch (e) {}
+      try { savWriteViewState('savEmailDesignerSource', sourceName); } catch (e) {}
       activateEmailSection(sectionName, true);
     }
 
@@ -1677,7 +1695,7 @@
         panel.classList.toggle('active', active);
         panel.hidden = !active;
       });
-      try { window.sessionStorage.setItem('savEmailDesignerSection', name); } catch (e) {}
+      try { savWriteViewState('savEmailDesignerSection', name); } catch (e) {}
       savScheduleEmailPreview(document.querySelector('[data-email-section-panel="' + name + '"]'), 40);
       setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 40);
     }
@@ -1691,8 +1709,8 @@
     var initialEmailSource = 'design';
     var initialEmailSection = 'canvas';
     try {
-      initialEmailSource = window.sessionStorage.getItem('savEmailDesignerSource') || initialEmailSource;
-      initialEmailSection = window.sessionStorage.getItem('savEmailDesignerSection') || initialEmailSection;
+      initialEmailSource = savReadViewState('savEmailDesignerSource') || initialEmailSource;
+      initialEmailSection = savReadViewState('savEmailDesignerSection') || initialEmailSection;
     } catch (e) {}
     activateEmailSource(initialEmailSource, initialEmailSection);
     Object.keys(emailTemplateToggleMap).concat(Object.keys(emailDesignToggleMap)).forEach(function (name) {
@@ -3149,7 +3167,7 @@
           activatedPanel.dispatchEvent(new Event('savFormDesignerActivated'));
         });
       }
-      try { window.sessionStorage.setItem('savFormDesignerForm', name); } catch (e) {}
+      try { savWriteViewState('savFormDesignerForm', name); } catch (e) {}
     }
     formDesignerTabs.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -3158,7 +3176,7 @@
     });
     var initialDesigner = initialFormDesignerSource || 'reg';
     if (!initialFormDesignerSource) {
-      try { initialDesigner = window.sessionStorage.getItem('savFormDesignerForm') || 'reg'; } catch (e) {}
+      try { initialDesigner = savReadViewState('savFormDesignerForm') || 'reg'; } catch (e) {}
     }
     activateFormDesigner(initialDesigner);
 
@@ -3297,7 +3315,7 @@
           btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         if (name === 'preview') window.requestAnimationFrame(applyPreviewZoom);
-        try { window.sessionStorage.setItem('savFormWorkspaceView_' + prefix, name); } catch (e) {}
+        try { savWriteViewState('savFormWorkspaceView_' + prefix, name); } catch (e) {}
       }
 
       if (previewFrame) {
@@ -3339,14 +3357,14 @@
         });
         if (previewStage) previewStage.classList.toggle('is-mobile', name === 'mobile');
         window.requestAnimationFrame(applyPreviewZoom);
-        try { window.sessionStorage.setItem('savFormPreviewDevice_' + prefix, name); } catch (e) {}
+        try { savWriteViewState('savFormPreviewDevice_' + prefix, name); } catch (e) {}
       }
 
       previewDeviceButtons.forEach(function (btn) {
         btn.addEventListener('click', function () { activatePreviewDevice(btn.getAttribute('data-sav-preview-device')); });
       });
       var storedPreviewDevice = '';
-      try { storedPreviewDevice = window.sessionStorage.getItem('savFormPreviewDevice_' + prefix) || ''; } catch (e) {}
+      try { storedPreviewDevice = savReadViewState('savFormPreviewDevice_' + prefix) || ''; } catch (e) {}
       if (!storedPreviewDevice) storedPreviewDevice = window.matchMedia && window.matchMedia('(max-width: 600px)').matches ? 'mobile' : 'desktop';
       activatePreviewDevice(storedPreviewDevice);
 
@@ -3356,7 +3374,7 @@
         btn.addEventListener('click', function () { activateWorkspaceView(btn.getAttribute('data-sav-form-workspace-view')); });
       });
       var storedWorkspaceView = 'settings';
-      try { storedWorkspaceView = window.sessionStorage.getItem('savFormWorkspaceView_' + prefix) || 'settings'; } catch (e) {}
+      try { storedWorkspaceView = savReadViewState('savFormWorkspaceView_' + prefix) || 'settings'; } catch (e) {}
       activateWorkspaceView(storedWorkspaceView);
 
       var formAccordionSettingTabs = document.querySelectorAll('[data-sav-form-accordion-nav="' + prefix + '"] [data-sav-form-accordion-setting]');
@@ -3386,7 +3404,7 @@
           settingsPaneTitle.textContent = label ? label.textContent : 'General';
         }
         if (settingsContent) settingsContent.scrollTop = 0;
-        try { window.sessionStorage.setItem('savFormDesignerSection_' + prefix, name); } catch (e) {}
+        try { savWriteViewState('savFormDesignerSection_' + prefix, name); } catch (e) {}
       }
 
       formSettingsTabs.forEach(function (btn) {
@@ -3399,7 +3417,7 @@
         });
       });
       var storedFormSettings = 'general';
-      try { storedFormSettings = window.sessionStorage.getItem('savFormDesignerSection_' + prefix) || 'general'; } catch (e) {}
+      try { storedFormSettings = savReadViewState('savFormDesignerSection_' + prefix) || 'general'; } catch (e) {}
       activateFormSettings(storedFormSettings);
 
       function value(name, fallback) {
@@ -3853,7 +3871,9 @@
       function savPopupPreviewSettingAllowed(name, prefix) {
         if (name === signinPasskeyName) return true;
         if (!name || name.indexOf('sav[') !== 0) return false;
-        if (name.indexOf('sav[' + prefix + '_') === 0) return true;
+        if (name.indexOf('sav[' + prefix + '_') === 0 || name.indexOf('sav[auth_') === 0) return true;
+        if (name === 'sav[woo_popup_form_mode]' || name === 'sav[woo_popup_default_tab]') return true;
+        if (savPopupValue('woo_popup_form_mode', 'legacy') === 'tabs' && (name.indexOf('sav[reg_') === 0 || name.indexOf('sav[login_') === 0)) return true;
         return [
           'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
           'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
@@ -3886,6 +3906,11 @@
       }
       function savLoadPopupPreview() {
         if (!popupPreviewFrame || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.ajaxUrl || !HMDIA_Registration_Admin.formPreviewNonce) return;
+        var popupMode = savPopupValue('woo_popup_form_mode', 'legacy');
+        popupTypeButtons.forEach(function (button) { button.hidden = popupMode !== 'legacy'; });
+        if (popupMode !== 'legacy') {
+          popupPreviewType = popupMode === 'registration' || (popupMode === 'tabs' && savPopupValue('woo_popup_default_tab', 'login') === 'registration') ? 'reg' : 'login';
+        }
         var prefix = popupPreviewType === 'reg' ? 'reg' : 'login';
         if (popupPreviewController && typeof popupPreviewController.abort === 'function') popupPreviewController.abort();
         popupPreviewController = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -3893,7 +3918,8 @@
         var body = new URLSearchParams();
         body.set('action', 'hmdia_registration_form_preview');
         body.set('nonce', HMDIA_Registration_Admin.formPreviewNonce);
-        body.set('prefix', prefix);
+        body.set('prefix', 'popup');
+        body.set('variant', prefix === 'reg' ? 'registration' : 'login');
         body.set('settings', savCollectPopupPreviewSettings(prefix));
         fetch(HMDIA_Registration_Admin.ajaxUrl, {
           method: 'POST', credentials: 'same-origin',
@@ -3927,8 +3953,13 @@
         if (!popupPreviewOverlay) return;
         var background = savPopupValue('woo_popup_background', '#0F172A');
         var backgroundOpacity = Math.max(0, Math.min(100, parseInt(savPopupValue('woo_popup_background_opacity', '48'), 10) || 0)) / 100;
-        popupPreviewOverlay.style.background = 'linear-gradient(' + savHexToRgba(background, backgroundOpacity) + ',' + savHexToRgba(background, backgroundOpacity) + '), radial-gradient(circle at 80% 10%, rgba(255,255,255,.16), transparent 42%)';
-        popupPreviewOverlay.style.backdropFilter = 'blur(' + (parseInt(savPopupValue('woo_popup_blur', '10'), 10) || 0) + 'px)';
+        popupPreviewOverlay.style.background = 'transparent';
+        popupPreviewOverlay.style.backdropFilter = 'none';
+        var defaultPopupTab = popupPreview.closest('[data-form-designer-panel="popup"]').querySelector('[name="sav[woo_popup_default_tab]"]');
+        if (defaultPopupTab) {
+          var defaultPopupField = defaultPopupTab.closest('[data-sav-popup-default-tab]');
+          if (defaultPopupField) defaultPopupField.hidden = savPopupValue('woo_popup_form_mode', 'legacy') !== 'tabs';
+        }
         popupPreviewOverlay.classList.toggle('is-disabled', !savPopupChecked('woo_popup_enabled'));
         if (popupPreviewClose) popupPreviewClose.hidden = savPopupChecked('woo_popup_force_open');
         if (popupPreviewButton) {
@@ -4179,13 +4210,13 @@
         panel.classList.toggle('active', active);
         panel.hidden = !active;
       });
-      try { window.sessionStorage.setItem('sav_users_view', name); } catch (e) {}
+      try { savWriteViewState('sav_users_view', name); } catch (e) {}
     }
     usersViewButtons.forEach(function (button) {
       button.addEventListener('click', function () { activateUsersView(button.getAttribute('data-sav-users-view') || 'directory'); });
     });
     var savedUsersView = 'directory';
-    try { savedUsersView = window.sessionStorage.getItem('sav_users_view') || 'directory'; } catch (e) {}
+    try { savedUsersView = savReadViewState('sav_users_view') || 'directory'; } catch (e) {}
     activateUsersView(savedUsersView);
 
     document.querySelectorAll('[data-sav-open-user-directory]').forEach(function (link) {
@@ -4498,7 +4529,7 @@
             hmdiaCreatePassword.value = '';
             hmdiaCreatePassword.type = 'password';
             hmdiaCreateNotice(result.data && result.data.message ? result.data.message : '', false);
-            try { window.sessionStorage.setItem('sav_users_view', 'directory'); } catch (error) {}
+            try { savWriteViewState('sav_users_view', 'directory'); } catch (error) {}
             if (userSearch) userSearch.value = '';
             if (userFilter) userFilter.value = 'all';
             window.setTimeout(function () { window.location.reload(); }, 600);
@@ -5527,7 +5558,7 @@
         });
         preview.classList.toggle('is-mobile-preview', deviceMode === 'mobile');
         window.requestAnimationFrame(applyEmailPreviewZoom);
-        try { window.sessionStorage.setItem('savEmailPreviewDevice', name); } catch (e) {}
+        try { savWriteViewState('savEmailPreviewDevice', name); } catch (e) {}
       }
 
       preview.querySelectorAll('[data-sav-email-preview-control]').forEach(function (control) {
@@ -5541,7 +5572,7 @@
       });
       var storedEmailPreviewDevice = 'desktop';
       try {
-        storedEmailPreviewDevice = window.sessionStorage.getItem('savEmailPreviewDevice') || 'desktop';
+        storedEmailPreviewDevice = savReadViewState('savEmailPreviewDevice') || 'desktop';
       } catch (e) {}
       activateEmailPreviewDevice(storedEmailPreviewDevice);
       activateEmailPreviewZoom();
@@ -5968,7 +5999,7 @@
           panel.classList.toggle('active', active);
           panel.hidden = !active;
         });
-        try { window.sessionStorage.setItem('savAccountDesignerSection', name); } catch (e) {}
+        try { savWriteViewState('savAccountDesignerSection', name); } catch (e) {}
       }
       accountTabs.forEach(function (button) {
         button.addEventListener('click', function () {
@@ -5976,7 +6007,7 @@
         });
       });
       var storedSection = 'general';
-      try { storedSection = window.sessionStorage.getItem('savAccountDesignerSection') || 'general'; } catch (e) {}
+      try { storedSection = savReadViewState('savAccountDesignerSection') || 'general'; } catch (e) {}
       activateAccountDesignerSection(storedSection);
 
       function previewSettingAllowed(name) {
@@ -6229,7 +6260,7 @@
         if (previewStage) previewStage.classList.toggle('is-mobile', name === 'mobile');
         if (changed) scheduleRealAccountPreview();
         window.requestAnimationFrame(applyPreviewZoom);
-        try { window.sessionStorage.setItem('savAccountPreviewDevice', name); } catch (e) {}
+        try { savWriteViewState('savAccountPreviewDevice', name); } catch (e) {}
       }
 
       if (previewFrame) {
@@ -6260,7 +6291,7 @@
       });
       var mobileAccountAdmin = !!(window.matchMedia && window.matchMedia('(max-width: 782px)').matches);
       var storedDevice = 'desktop';
-      try { storedDevice = window.sessionStorage.getItem('savAccountPreviewDevice') || 'desktop'; } catch (e) {}
+      try { storedDevice = savReadViewState('savAccountPreviewDevice') || 'desktop'; } catch (e) {}
       // On a mobile WordPress admin screen, always open Account Preview in the
       // mobile renderer first. The user can still switch back to Desktop.
       if (mobileAccountAdmin) storedDevice = 'mobile';
@@ -6432,6 +6463,8 @@
         if (name === 'sav[account_max_width_unit]') {
           syncAccountWidthConstraints(true);
         }
+        if (name === 'sav[account_mobile_navigation]') activatePreviewDevice('mobile');
+        if (name === 'sav[account_navigation_layout]') activatePreviewDevice('desktop');
         scheduleRealAccountPreview();
       });
 
@@ -7179,13 +7212,13 @@
           panel.classList.toggle('active', active);
           panel.hidden = !active;
         });
-        try { window.sessionStorage.setItem('savPopupSettingsSection', name); } catch (e) {}
+        try { savWriteViewState('savPopupSettingsSection', name); } catch (e) {}
       }
       popupSettingsTabs.forEach(function (button) {
         button.addEventListener('click', function () { activatePopupSettingsPanel(button.getAttribute('data-sav-popup-settings-tab')); });
       });
       var storedPopupSettingsSection = 'general';
-      try { storedPopupSettingsSection = window.sessionStorage.getItem('savPopupSettingsSection') || 'general'; } catch (e) {}
+      try { storedPopupSettingsSection = savReadViewState('savPopupSettingsSection') || 'general'; } catch (e) {}
       activatePopupSettingsPanel(storedPopupSettingsSection);
     }
 
@@ -8698,7 +8731,7 @@
       savDesignSetWidthConstraints(savDesignPanel(id), false);
       savDesignUpdatePreviewTargets();
       savDesignRefreshManagerPreview(0);
-      try { window.sessionStorage.setItem('savDesignTemplate', id); } catch (e) {}
+      try { savWriteViewState('savDesignTemplate', id); } catch (e) {}
       if (focusName) {
         var input = savDesignPanel(id).querySelector('[data-sav-design-template-name]');
         if (input && !input.readOnly) window.setTimeout(function () { input.focus(); input.select(); }, 0);
@@ -9100,7 +9133,7 @@
       });
 
       var storedTemplate = '';
-      try { storedTemplate = window.sessionStorage.getItem('savDesignTemplate') || ''; } catch (e) {}
+      try { storedTemplate = savReadViewState('savDesignTemplate') || ''; } catch (e) {}
       var initialTemplateTab = savDesignManagerRoot.querySelector('[data-sav-design-template-tab].active');
       var initialTemplateId = savDesignPanel(storedTemplate) ? storedTemplate : (initialTemplateTab ? initialTemplateTab.getAttribute('data-sav-design-template-tab') : 'hmdia-default');
       savDesignActivateTemplate(initialTemplateId, false);
@@ -9161,6 +9194,8 @@
     }
 
   })();
+
+    savWriteViewState('initialized', '1');
 
   });
 

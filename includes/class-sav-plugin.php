@@ -24,6 +24,9 @@ final class HMDIA_Registration_Plugin {
         update_option( 'hmdia_registration_settings', wp_parse_args( $seed, HMDIA_Registration_Settings::defaults() ) );
 
         if ( $fresh_install ) {
+            // Browser navigation belongs to this installation, not an older
+            // installation that happened to use the same admin address.
+            update_option( 'hmdia_registration_admin_view_state', array( 'id' => wp_generate_uuid4(), 'legacy' => false ), false );
             // Fresh defaults already match the current schema; marking them as
             // current prevents legacy upgrade migrations from rewriting them on
             // the request immediately after activation.

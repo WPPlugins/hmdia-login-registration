@@ -81,6 +81,11 @@ final class HMDIA_Registration_Import_Export {
         if ( '' !== $pro_version ) {
             $payload['pro_version'] = $pro_version;
         }
+        // Optional add-on settings remain separate from Core's portable values.
+        $extensions = apply_filters( 'hmdia_registration_export_extensions', array(), $payload );
+        if ( is_array( $extensions ) && ! empty( $extensions ) ) {
+            $payload['extensions'] = $extensions;
+        }
         $json = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
         if ( false === $json ) {
             wp_die( esc_html__( 'The settings export could not be created.', 'hmdia-login-registration' ) );

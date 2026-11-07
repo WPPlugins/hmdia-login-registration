@@ -105,8 +105,12 @@ class HMDIA_Registration_WooCommerce {
             || HMDIA_Registration_Settings::get( 'captcha_woo_login' )
             || HMDIA_Registration_Settings::get( 'captcha_woo_reset' );
         $needs_captcha = self::is_active() && $captcha_enabled && $this->request_is_myaccount();
-        if ( $needs_captcha || $this->popup_url_matches() ) {
+        $popup_matches = $this->popup_url_matches();
+        if ( $needs_captcha || $popup_matches ) {
             $this->frontend->enqueue_external_assets();
+        }
+        if ( $popup_matches && 'tabs' === HMDIA_Registration_Settings::get( 'woo_popup_form_mode' ) ) {
+            HMDIA_Registration_Frontend::enqueue_auth_tabs_assets();
         }
     }
 
@@ -201,8 +205,18 @@ class HMDIA_Registration_WooCommerce {
 
         // These are the exact configured forms. No WooCommerce auth context is
         // passed, so every Forms-tab option (including passwordless Passkey) applies.
-        $login_content    = $this->frontend->shortcode_login( array( 'popup' => 1 ) );
-        $register_content = $this->frontend->shortcode_register( array( 'popup' => 1 ) );
+        $form_mode = HMDIA_Registration_Settings::get( 'woo_popup_form_mode' );
+        $form_mode = in_array( $form_mode, array( 'legacy', 'login', 'registration', 'tabs' ), true ) ? $form_mode : 'legacy';
+        $default_tab = 'registration' === $form_mode ? 'registration' : 'login';
+        if ( 'tabs' === $form_mode ) {
+            $default_tab = 'registration' === HMDIA_Registration_Settings::get( 'woo_popup_default_tab' ) ? 'registration' : 'login';
+            $combined_content = $this->frontend->render_auth_tabs( array( 'default_tab' => $default_tab ), true );
+            $default_tab = HMDIA_Registration_Frontend::auth_initial_tab( $combined_content, $default_tab );
+        } else {
+            $login_content = $this->frontend->shortcode_login( array( 'popup' => 1 ) );
+            $register_content = $this->frontend->shortcode_register( array( 'popup' => 1 ) );
+            $default_tab = HMDIA_Registration_Frontend::auth_initial_tab( $login_content . $register_content, $default_tab );
+        }
         $blur             = min( 30, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_blur' ) ) ) );
         $background_hex   = sanitize_hex_color( HMDIA_Registration_Settings::get( 'woo_popup_background' ) ) ?: '#0F172A';
         $background_opacity = min( 100, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_background_opacity' ) ) ) );
@@ -231,13 +245,17 @@ class HMDIA_Registration_WooCommerce {
         $button_margin_bottom = min( 80, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_margin_bottom' ) ) ) );
         $button_margin_left   = min( 80, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_margin_left' ) ) ) );
         ?>
-        <div class="ui-woo-popup" data-ui-woo-popup data-ui-popup-locked="<?php echo $locked ? '1' : '0'; ?>" hidden aria-hidden="true" style="--ui-woo-popup-blur:<?php echo esc_attr( $blur ); ?>px;--ui-woo-popup-bg:<?php echo esc_attr( $background_rgba ); ?>;">
+        <div class="ui-woo-popup" data-ui-woo-popup data-hmdia-popup-form-mode="<?php echo esc_attr( $form_mode ); ?>" data-hmdia-popup-default-tab="<?php echo esc_attr( $default_tab ); ?>" data-ui-popup-locked="<?php echo $locked ? '1' : '0'; ?>" hidden aria-hidden="true" style="--ui-woo-popup-blur:<?php echo esc_attr( $blur ); ?>px;--ui-woo-popup-bg:<?php echo esc_attr( $background_rgba ); ?>;">
             <div class="ui-woo-popup-backdrop"<?php echo $locked ? '' : ' data-ui-woo-popup-close'; ?>></div>
             <div class="ui-woo-popup-dialog" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Sign in or register', 'hmdia-login-registration' ); ?>">
                 <?php if ( ! $locked ) : ?><button type="button" class="ui-woo-popup-close" data-ui-woo-popup-close aria-label="<?php esc_attr_e( 'Close', 'hmdia-login-registration' ); ?>">×</button><?php endif; ?>
                 <div class="ui-woo-popup-body" data-ui-woo-popup-body>
-                    <div class="ui-woo-popup-view is-active" data-ui-woo-popup-view="login"><?php echo wp_kses( $login_content, HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
-                    <div class="ui-woo-popup-view" data-ui-woo-popup-view="registration" hidden><?php echo wp_kses( $register_content, HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
+                    <?php if ( 'tabs' === $form_mode ) : ?>
+                        <?php echo wp_kses( $combined_content, HMDIA_Registration_Security::allowed_ui_html() ); ?>
+                    <?php else : ?>
+                        <div class="ui-woo-popup-view<?php echo 'login' === $default_tab ? ' is-active' : ''; ?>" data-ui-woo-popup-view="login"<?php echo 'login' === $default_tab ? '' : ' hidden'; ?>><?php echo wp_kses( $login_content, HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
+                        <div class="ui-woo-popup-view<?php echo 'registration' === $default_tab ? ' is-active' : ''; ?>" data-ui-woo-popup-view="registration"<?php echo 'registration' === $default_tab ? '' : ' hidden'; ?>><?php echo wp_kses( $register_content, HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
+                    <?php endif; ?>
                 </div>
                 <?php if ( $button_enabled ) : ?>
                     <div class="ui-woo-popup-below-form-action" style="--ui-popup-action-margin-top:<?php echo esc_attr( $button_margin_top ); ?>px;--ui-popup-action-margin-right:<?php echo esc_attr( $button_margin_right ); ?>px;--ui-popup-action-margin-bottom:<?php echo esc_attr( $button_margin_bottom ); ?>px;--ui-popup-action-margin-left:<?php echo esc_attr( $button_margin_left ); ?>px;">

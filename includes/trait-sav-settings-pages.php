@@ -210,6 +210,32 @@ trait HMDIA_Registration_Settings_Pages {
     }
 
 
+    /** Enable form navigation only after a bulk page action has valid destinations. */
+    private function enable_created_auth_page_prompts() {
+        $settings = get_option( 'hmdia_registration_settings', array() );
+        $settings = is_array( $settings ) ? $settings : array();
+        $pages    = self::hmdia_auth_redirect_page_status( $settings );
+        if ( empty( $pages['login']['ready'] ) || empty( $pages['registration']['ready'] ) ) {
+            return;
+        }
+
+        $login_url        = self::connected_page_url( $settings, 'login_page_id' );
+        $registration_url = self::connected_page_url( $settings, 'registration_page_id' );
+        foreach ( array( $login_url, $registration_url ) as $url ) {
+            if ( ! $url || ! in_array( strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ), array( 'http', 'https' ), true ) ) {
+                return;
+            }
+        }
+
+        $settings['reg_show_login_prompt']      = 1;
+        $settings['reg_login_url']              = $login_url;
+        $settings['login_show_register_prompt'] = 1;
+        $settings['login_register_url']         = $registration_url;
+        update_option( 'hmdia_registration_settings', $settings );
+        self::clear_cache();
+    }
+
+
     /**
      * Return every HMDIA auth page that is not currently ready. This is decided
      * on the server from saved settings, so the recovery button does not depend
@@ -258,6 +284,7 @@ trait HMDIA_Registration_Settings_Pages {
 
         $selected_pages = $this->missing_default_auth_page_keys();
         if ( empty( $selected_pages ) ) {
+            $this->enable_created_auth_page_prompts();
             $url = add_query_arg(
                 array(
                     'page'           => 'hmdia-registration-settings',
@@ -274,6 +301,7 @@ trait HMDIA_Registration_Settings_Pages {
         }
 
         $result = $this->create_default_auth_pages( $selected_pages, 'publish' );
+        $this->enable_created_auth_page_prompts();
         $url = add_query_arg(
             array(
                 'page'           => 'hmdia-registration-settings',

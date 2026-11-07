@@ -1,3 +1,15 @@
+# 2.2.1 - 2026-11-06
+
+- Add a Feedback tab with optional fields and explicit API submission.
+- Add safe desktop and mobile shortcode previews.
+- Make locked form-feature Pro icons open the standard upgrade popup.
+- Place the mobile Account icon menu beside the heading.
+- Move conditional field controls into field editors.
+- Allow Contact forms without mandatory Email or Message fields.
+- Improve combined form links and popup previews.
+- Add an icon popup menu for mobile Account navigation.
+- Switch Account previews to match the setting being edited.
+
 # 2.2.0 - 2026-11-04
 
 - Maintenance update for compatibility with HMDIA Pro.

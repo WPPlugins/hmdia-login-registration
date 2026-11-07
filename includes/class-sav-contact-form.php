@@ -548,6 +548,7 @@ final class HMDIA_Registration_Contact_Form {
     }
 
     private static function sanitize_fields( $raw_fields ) {
+        if ( ! is_array( $raw_fields ) ) { return self::default_fields(); }
         $repaired = false;
         $raw_fields = self::repair_invalid_field_keys( is_array( $raw_fields ) ? $raw_fields : array(), $repaired );
         $types = self::field_types();
@@ -642,13 +643,7 @@ final class HMDIA_Registration_Contact_Form {
             $fields[] = $field;
         }
 
-        $present = wp_list_pluck( $fields, 'key' );
-        foreach ( self::default_fields() as $required_field ) {
-            if ( in_array( $required_field['key'], array( 'email', 'message' ), true ) && ! in_array( $required_field['key'], $present, true ) ) {
-                $fields[] = $required_field;
-            }
-        }
-        return $fields ? $fields : self::default_fields();
+        return $fields;
     }
 
     public static function sanitize_settings( $raw ) {
@@ -705,7 +700,7 @@ final class HMDIA_Registration_Contact_Form {
         foreach ( array( 'email_admin_body', 'email_user_body' ) as $key ) {
             $out[ $key ] = isset( $raw[ $key ] ) ? wp_kses_post( (string) $raw[ $key ] ) : $defaults[ $key ];
         }
-        $out['fields'] = self::sanitize_fields( isset( $raw['fields'] ) ? $raw['fields'] : array() );
+        $out['fields'] = array_key_exists( 'fields', $raw ) ? self::sanitize_fields( $raw['fields'] ) : ( isset( $raw['fields_present'] ) && is_scalar( $raw['fields_present'] ) && '1' === (string) $raw['fields_present'] ? array() : self::settings()['fields'] );
         return $out;
     }
 
@@ -1201,6 +1196,7 @@ final class HMDIA_Registration_Contact_Form {
                     <div class="ui-contact-fields" data-contact-preview-fields>
                         <?php self::render_fields( $settings['fields'], $preview ); ?>
                     </div>
+                    <?php do_action( 'hmdia_registration_form_flow_markup', 'contact', $settings['fields'], (bool) $preview ); ?>
                     <?php if ( ! $preview ) : ?><?php echo wp_kses( $this->frontend->integration_captcha_widget( 'contact' ), HMDIA_Registration_Security::allowed_ui_html() ); ?><?php endif; ?>
                     <div class="ui-status" role="status" aria-live="polite"></div>
                     <div class="ui-submit-spacing"><button class="ui-submit" type="submit" disabled<?php if ( ! $preview ) : ?> data-hmdia-await-handler<?php endif; ?>><span data-contact-preview-button><?php echo esc_html( $settings['button'] ); ?></span><i class="ui-spinner"></i></button></div>
@@ -1443,6 +1439,7 @@ final class HMDIA_Registration_Contact_Form {
 
         $settings = self::settings();
         $posted = isset( $_POST['contact_fields'] ) && is_array( $_POST['contact_fields'] ) ? $_POST['contact_fields'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- posted_value() unslashes and sanitizes each field once according to type; unslashing the container here would double-unslash user text.
+        $all_submission_fields = $settings['fields'];
         $scalar_keys = array();
         $multiple_keys = array();
         foreach ( $settings['fields'] as $field ) {
@@ -1466,6 +1463,7 @@ final class HMDIA_Registration_Contact_Form {
         if ( array_diff( array_keys( $phone_local ), $phone_keys ) || array_diff( array_keys( $phone_countries ), $phone_keys ) ) {
             wp_send_json_error( array( 'message' => __( 'The phone field request is invalid. Refresh the page and try again.', 'hmdia-login-registration' ) ), 400 );
         }
+        $settings['fields'] = HMDIA_Registration_Registration_Fields::active_submission_definitions( $all_submission_fields, 'contact' );
         $values = array();
         foreach ( $settings['fields'] as $field ) {
             $value = self::posted_value( $field, $posted, $phone_local, $phone_countries );
@@ -1484,7 +1482,7 @@ final class HMDIA_Registration_Contact_Form {
             $values[ $field['key'] ] = $value;
         }
 
-        $uploads = HMDIA_Registration_Contact_Uploads::validate_request( $settings['fields'] );
+        $uploads = HMDIA_Registration_Contact_Uploads::validate_request( $settings['fields'], $all_submission_fields );
         if ( is_wp_error( $uploads ) ) {
             wp_send_json_error( array( 'message' => $uploads->get_error_message() ), 400 );
         }
@@ -1524,6 +1522,12 @@ final class HMDIA_Registration_Contact_Form {
                 'year'            => wp_date( 'Y' ),
             )
         );
+
+        // Clear explicit placeholders for omitted fields without adding them to
+        // the saved payload or changing reserved identity/template variables.
+        foreach ( $all_submission_fields as $field ) {
+            if ( ! array_key_exists( $field['key'], $text_values ) && ! array_key_exists( $field['key'], $vars ) ) { $vars[ $field['key'] ] = ''; }
+        }
 
         $submission_id = 0;
         if ( ! empty( $settings['store_submissions'] ) && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
@@ -1814,8 +1818,8 @@ final class HMDIA_Registration_Contact_Form {
                 <span class="sav-contact-type-badge" data-sav-contact-field-badge><?php echo esc_html( isset( $types[ $field['type'] ] ) ? $types[ $field['type'] ] : $types['text'] ); ?></span>
                 <strong data-sav-contact-field-summary><?php echo esc_html( $field['label'] ); ?></strong>
                 <span class="sav-contact-required-pill" data-sav-contact-required-pill <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
+                <button type="button" class="sav-contact-row-remove" data-sav-contact-row-remove><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
                 <button type="button" class="sav-contact-row-toggle" data-sav-contact-row-toggle aria-expanded="false"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
-                <button type="button" class="sav-contact-row-remove" data-sav-contact-row-remove <?php disabled( in_array( $field['key'], array( 'email', 'message' ), true ) ); ?>><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
             </header>
             <div class="sav-contact-builder-body" data-sav-contact-row-body hidden>
                 <div class="sav-grid two compact sav-control-grid">
@@ -1924,6 +1928,7 @@ final class HMDIA_Registration_Contact_Form {
 
                     <section class="sav-contact-settings-panel" data-sav-contact-settings-panel="fields" hidden>
                         <div class="sav-contact-builder" data-sav-contact-builder>
+                            <input type="hidden" name="hmdia_contact[fields_present]" value="1">
                             <div class="sav-contact-builder-list" data-sav-contact-builder-list>
                                 <?php self::render_admin_builder_items( $settings['fields'] ); ?>
                             </div>
@@ -1948,6 +1953,7 @@ final class HMDIA_Registration_Contact_Form {
                             <template data-sav-contact-field-template><?php self::render_admin_field_row( array( 'key' => '__KEY__', 'type' => 'text', 'label' => '', 'placeholder' => '', 'required' => 0, 'options' => array(), 'layout' => '', 'column' => 0 ), '__INDEX__' ); ?></template>
                             <template data-sav-contact-layout-template><?php self::render_admin_layout_row( '__LAYOUT_ID__', array() ); ?></template>
                         </div>
+                        <?php do_action( 'hmdia_registration_form_flow_editor', 'contact', $settings['fields'] ); ?>
                     </section>
 
                     <section class="sav-contact-settings-panel" data-sav-contact-legacy-design hidden aria-hidden="true">

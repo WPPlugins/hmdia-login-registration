@@ -32,61 +32,108 @@
   var creatingPages = false;
   var firstRender = true;
 
-  // v2.0.15 — make the Setup Wizard page destination searchable while keeping
-  // the native select as the submitted source of truth for existing logic.
-  function enhanceWizardPageSelect(select) {
-    if (!select || select.getAttribute('data-wizard-page-search-enhanced') === '1') return;
-    select.setAttribute('data-wizard-page-search-enhanced', '1');
-    select.classList.add('sav-wizard-page-native-select');
-    select.tabIndex = -1;
-    select.setAttribute('aria-hidden', 'true');
+  var activeWizardSelect = null;
+  var wizardSelectSequence = 0;
+  var wizardSelectText = window.hmdiaRegistrationWizardSelect || {};
 
+  // Keep the native control authoritative while sharing the HMDIA select UI.
+  function enhanceWizardPageSelect(select, searchable) {
+    if (!select || select.getAttribute('data-wizard-page-search-enhanced') === '1') return;
     var wrap = document.createElement('div');
     wrap.className = 'sav-wizard-page-select';
     select.parentNode.insertBefore(wrap, select);
     wrap.appendChild(select);
-
     var trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'sav-wizard-page-select-trigger';
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
-    trigger.innerHTML = '<span data-wizard-page-select-label></span><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span>';
+    var label = document.createElement('span');
+    label.setAttribute('data-wizard-page-select-label', '');
+    trigger.appendChild(label);
+    var arrow = document.createElement('span');
+    arrow.className = 'dashicons dashicons-arrow-down-alt2';
+    arrow.setAttribute('aria-hidden', 'true');
+    trigger.appendChild(arrow);
     wrap.appendChild(trigger);
-
     var menu = document.createElement('div');
     menu.className = 'sav-wizard-page-select-menu';
-    menu.setAttribute('role', 'listbox');
     menu.hidden = true;
-    menu.innerHTML = '<label class="sav-wizard-page-select-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" autocomplete="off" spellcheck="false" placeholder="Search pages" aria-label="Search pages"></label><div class="sav-wizard-page-select-options" data-wizard-page-select-options></div><div class="sav-wizard-page-select-empty" data-wizard-page-select-empty hidden>No pages found.</div>';
+    var optionsHost = document.createElement('div');
+    var listId = 'hmdia-wizard-select-' + (++wizardSelectSequence);
+    optionsHost.id = listId;
+    optionsHost.setAttribute('role', 'listbox');
+    optionsHost.setAttribute('aria-label', select.getAttribute('aria-label') || '');
+    optionsHost.setAttribute('data-wizard-page-select-options', '');
+    trigger.setAttribute('aria-controls', listId);
+    var search = null;
+    var empty = null;
+    if (searchable) {
+      var searchLabel = document.createElement('label');
+      searchLabel.className = 'sav-wizard-page-select-search';
+      search = document.createElement('input');
+      search.type = 'search';
+      search.autocomplete = 'off';
+      search.spellcheck = false;
+      search.placeholder = wizardSelectText.search || '';
+      search.setAttribute('aria-label', wizardSelectText.search || '');
+      searchLabel.appendChild(search);
+      menu.appendChild(searchLabel);
+    }
+    menu.appendChild(optionsHost);
+    if (searchable) {
+      empty = document.createElement('div');
+      empty.className = 'sav-wizard-page-select-empty';
+      empty.hidden = true;
+      empty.textContent = wizardSelectText.empty || '';
+      menu.appendChild(empty);
+    }
     wrap.appendChild(menu);
 
-    var search = menu.querySelector('input[type="search"]');
-    var optionsHost = menu.querySelector('[data-wizard-page-select-options]');
-    var empty = menu.querySelector('[data-wizard-page-select-empty]');
-
+    function choices() {
+      return Array.prototype.filter.call(optionsHost.querySelectorAll('button'), function (button) { return !button.hidden && !button.disabled; });
+    }
     function filter() {
       var query = String(search ? search.value : '').toLowerCase().trim();
       var visible = 0;
-      Array.prototype.forEach.call(optionsHost.querySelectorAll('[data-wizard-page-select-option]'), function (button) {
+      Array.prototype.forEach.call(optionsHost.querySelectorAll('button'), function (button) {
         var matches = !query || String(button.getAttribute('data-search') || '').indexOf(query) !== -1;
         button.hidden = !matches;
         if (matches) visible += 1;
       });
       if (empty) empty.hidden = visible !== 0;
     }
-
+    function position() {
+      if (menu.hidden) return;
+      if (!document.documentElement.contains(select)) { close(false); return; }
+      var rect = trigger.getBoundingClientRect();
+      var vw = document.documentElement.clientWidth;
+      var vh = window.innerHeight;
+      var width = Math.min(vw - 24, Math.max(rect.width, searchable ? 280 : 180));
+      var below = vh - rect.bottom - 17;
+      var above = rect.top - 17;
+      var up = below < 180 && above > below;
+      var height = Math.max(40, Math.min(searchable ? 340 : 286, up ? above : below));
+      menu.style.width = Math.max(1, width) + 'px';
+      menu.style.maxWidth = Math.max(1, vw - 24) + 'px';
+      menu.style.maxHeight = height + 'px';
+      var rtl = window.getComputedStyle(trigger).direction === 'rtl';
+      menu.style.left = Math.max(12, Math.min(rtl ? rect.right - width : rect.left, vw - width - 12)) + 'px';
+      menu.style.top = Math.max(12, up ? rect.top - Math.min(menu.scrollHeight, height) - 5 : rect.bottom + 5) + 'px';
+      menu.style.right = 'auto';
+    }
     function sync() {
-      optionsHost.innerHTML = '';
+      optionsHost.textContent = '';
       Array.prototype.forEach.call(select.options || [], function (option) {
         var button = document.createElement('button');
         button.type = 'button';
+        button.tabIndex = -1;
         button.className = 'sav-wizard-page-select-option';
         button.setAttribute('role', 'option');
         button.setAttribute('data-wizard-page-select-option', '');
         button.setAttribute('data-search', String((option.textContent || option.value) + ' ' + option.value).toLowerCase());
-        button.setAttribute('aria-selected', option.value === select.value ? 'true' : 'false');
-        button.classList.toggle('is-selected', option.value === select.value);
+        button.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+        button.classList.toggle('is-selected', option.selected);
         button.disabled = !!option.disabled;
         button.textContent = option.textContent || option.value;
         button.addEventListener('click', function () {
@@ -98,73 +145,80 @@
         optionsHost.appendChild(button);
       });
       var selected = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
-      var label = trigger.querySelector('[data-wizard-page-select-label]');
-      if (label) label.textContent = selected ? String(selected.textContent || '').trim() : 'Choose destination';
+      label.textContent = selected ? String(selected.textContent || '').trim() : (wizardSelectText.choose || '');
+      trigger.setAttribute('aria-label', (select.getAttribute('aria-label') || '') + ': ' + label.textContent);
       trigger.disabled = !!select.disabled;
       wrap.classList.toggle('is-disabled', !!select.disabled);
       filter();
+      if (trigger.disabled) close(false);
+      else position();
     }
-
-    function open() {
+    function focusOption(which) {
+      var available = choices();
+      var selected = optionsHost.querySelector('[aria-selected="true"]:not(:disabled):not([hidden])');
+      var target = which === 'last' ? available[available.length - 1] : (which === 'first' ? available[0] : selected || available[0]);
+      if (target) { target.focus(); target.scrollIntoView({ block: 'nearest' }); }
+    }
+    function open(which) {
       if (trigger.disabled) return;
+      if (activeWizardSelect && activeWizardSelect !== close) activeWizardSelect(false);
       sync();
+      if (search) { search.value = ''; filter(); }
+      document.body.appendChild(menu);
+      menu.classList.add('is-portalled');
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      if (search) {
-        search.value = '';
-        filter();
-        window.setTimeout(function () { search.focus(); }, 0);
-      }
+      activeWizardSelect = close;
+      position();
+      if (search && !which) search.focus();
+      else focusOption(which);
     }
-
     function close(restoreFocus) {
       menu.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
-      if (restoreFocus) trigger.focus();
+      menu.classList.remove('is-portalled');
+      menu.removeAttribute('style');
+      if (menu.parentNode !== wrap) wrap.appendChild(menu);
+      if (activeWizardSelect === close) activeWizardSelect = null;
+      if (restoreFocus && document.documentElement.contains(trigger)) trigger.focus();
     }
-
-    trigger.addEventListener('click', function () {
-      if (menu.hidden) open();
-      else close(false);
+    trigger.addEventListener('click', function () { if (menu.hidden) open(); else close(false); });
+    trigger.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        open(event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : null);
+      } else if (event.key === 'Escape') { event.preventDefault(); close(true); }
     });
-    if (search) {
-      search.addEventListener('input', filter);
-      search.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          close(true);
-        } else if (event.key === 'ArrowDown') {
-          var first = optionsHost.querySelector('[data-wizard-page-select-option]:not([hidden]):not(:disabled)');
-          if (first) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
-      });
-    }
+    if (search) search.addEventListener('input', function () { filter(); position(); });
     menu.addEventListener('keydown', function (event) {
-      var choices = Array.prototype.slice.call(optionsHost.querySelectorAll('[data-wizard-page-select-option]:not(:disabled)')).filter(function (button) { return !button.hidden; });
-      var index = choices.indexOf(document.activeElement);
-      if (event.key === 'Escape') {
+      var available = choices();
+      var index = available.indexOf(document.activeElement);
+      if (event.key === 'Escape') { event.preventDefault(); close(true); }
+      else if (event.key === 'Tab') { close(true); }
+      else if (event.key === 'Home' || event.key === 'End') {
+        if (event.target === search) return;
+        event.preventDefault(); focusOption(event.key === 'Home' ? 'first' : 'last');
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        close(true);
-      } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && index >= 0) {
-        event.preventDefault();
-        var nextIndex = event.key === 'ArrowDown' ? Math.min(choices.length - 1, index + 1) : Math.max(0, index - 1);
-        if (choices[nextIndex]) choices[nextIndex].focus();
+        var nextIndex = index < 0 ? (event.key === 'ArrowDown' ? 0 : available.length - 1) : Math.max(0, Math.min(available.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+        if (available[nextIndex]) { available[nextIndex].focus(); available[nextIndex].scrollIntoView({ block: 'nearest' }); }
       }
     });
-    document.addEventListener('pointerdown', function (event) {
-      if (!menu.hidden && !wrap.contains(event.target)) close(false);
-    });
+    document.addEventListener('pointerdown', function (event) { if (!menu.hidden && !wrap.contains(event.target) && !menu.contains(event.target)) close(false); });
+    document.addEventListener('focusin', function (event) { if (!menu.hidden && !wrap.contains(event.target) && !menu.contains(event.target)) close(false); });
+    document.addEventListener('scroll', function (event) { if (!menu.hidden && !menu.contains(event.target)) position(); }, true);
+    window.addEventListener('resize', position);
     select.addEventListener('change', sync);
-    if (typeof MutationObserver !== 'undefined') {
-      new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
-    }
+    if (typeof MutationObserver !== 'undefined') new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label', 'value'] });
     sync();
+    select.setAttribute('data-wizard-page-search-enhanced', '1');
+    select.classList.add('sav-wizard-page-native-select');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
   }
 
-  enhanceWizardPageSelect(loginDestination);
+  enhanceWizardPageSelect(loginDestination, true);
+  enhanceWizardPageSelect(root.querySelector('[data-wizard-role-select]'), false);
 
   function setMessage(text, type) {
     if (!message) return;

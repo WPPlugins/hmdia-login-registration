@@ -46,7 +46,7 @@
 .sav-admin-wrap .sav-contact-type-badge{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 8px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:10px;font-weight:750;text-transform:uppercase}
 .sav-admin-wrap .sav-contact-type-badge .sav-field-type-icon{width:15px!important;height:15px!important;flex-basis:15px!important}
 .sav-admin-wrap .sav-contact-type-badge .sav-field-type-icon svg{width:15px!important;height:15px!important}
-.sav-admin-wrap .sav-contact-required-pill{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;background:#fff7ed;color:#c2410c;font-size:10px;font-weight:750}
+.sav-admin-wrap .sav-contact-required-pill{display:inline-flex;align-items:center;box-sizing:border-box;flex:0 0 auto;min-height:26px;margin:0;padding:0 9px;border:0;border-radius:999px;background:#fff7ed;color:#c2410c;font-family:inherit;font-size:11px;font-weight:700;font-style:normal;line-height:1.45;letter-spacing:normal;text-transform:none;white-space:nowrap}
 .sav-admin-wrap .sav-contact-required-pill[hidden]{display:none!important}
 .sav-admin-wrap .sav-contact-builder-body{display:grid;gap:12px;padding:14px;border-top:1px solid #eef2f7;background:#fbfcff}
 .sav-admin-wrap .sav-contact-builder-body[hidden]{display:none!important}
@@ -98,3 +98,26 @@
 @media(max-width:1100px){.sav-admin-wrap .sav-contact-designer-grid{grid-template-columns:1fr}.sav-admin-wrap .sav-contact-settings-sidebar,.sav-admin-wrap .sav-contact-settings-content,.sav-admin-wrap .sav-contact-live-preview{position:static;max-height:none}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group+.sav-form-settings-group{padding-top:0;padding-left:8px;border-top:0;border-left:1px solid #eef1f5}}
 @media(max-width:1100px){.sav-admin-wrap .sav-reset-designer-grid>.sav-form-live-preview{position:static;max-height:none}}
 @media(max-width:700px){.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-nav{grid-template-columns:1fr!important}.sav-admin-wrap .sav-contact-settings-sidebar .sav-form-settings-group+.sav-form-settings-group{padding-top:8px;padding-left:0;border-top:1px solid #eef1f5;border-left:0}.sav-admin-wrap .sav-contact-builder-row>header{grid-template-columns:30px minmax(0,1fr) 34px 34px}.sav-admin-wrap .sav-contact-type-badge,.sav-admin-wrap .sav-contact-required-pill{display:none}.sav-admin-wrap .sav-contact-builder-row>header>strong{grid-column:2}.sav-admin-wrap .sav-contact-builder-footer,.sav-admin-wrap .sav-contact-enable-row{align-items:stretch;flex-direction:column}.sav-admin-wrap .sav-contact-preview-stage{padding:12px}}
+
+/* Keep field actions at the trailing edge even when the Required badge is hidden. */
+.sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-drag{grid-column:1;grid-row:1}
+.sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-type-badge{grid-column:2;grid-row:1}
+.sav-admin-wrap .sav-contact-builder-row>header>strong{grid-column:3;grid-row:1}
+.sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-required-pill{grid-column:4;grid-row:1}
+.sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-row-remove{grid-column:5;grid-row:1}
+.sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-row-toggle{grid-column:6;grid-row:1}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>strong{grid-column:2}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>.sav-contact-row-remove{grid-column:3}
+.sav-admin-wrap .sav-contact-layout-row .sav-contact-builder-row>header>.sav-contact-row-toggle{grid-column:4}
+@media(max-width:700px){
+ .sav-admin-wrap .sav-contact-builder-row>header>strong{grid-column:2}
+ .sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-row-remove{grid-column:3}
+ .sav-admin-wrap .sav-contact-builder-row>header>.sav-contact-row-toggle{grid-column:4}
+}
+
+/* Toggle help belongs beside its label, independent of the generic toggle grid. */
+.sav-admin-wrap .sav-contact-settings-panel .sav-toggle-row>.sav-option-label-line{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.sav-admin-wrap .sav-contact-settings-panel .sav-toggle-row>.sav-option-label-line>strong{min-width:0}
+.sav-admin-wrap .sav-contact-settings-panel .sav-toggle-row>.sav-option-label-line>.sav-option-help{flex:0 0 auto}
+
+.sav-admin-wrap .sav-contact-row-toggle[aria-expanded="true"]{border:1px solid #4f46e5}

@@ -2,7 +2,27 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.0
+**Current version:** 2.2.1
+
+## Voluntary feedback
+
+The **Feedback** tab is available in Free and Pro. Title, Name, Email and Message are optional; only a supplied Email must be a valid address. Selecting **Send feedback** sends those entered values, the plugin product identifier, version and general-feedback schema to `https://hmdia.com/wp-json/hmdia-feedback/v1/general`. It does not send license keys, site URLs, administrator account details, passwords or settings, and no feedback is sent in the background. The form does not send email directly. General feedback is listed as General feedback in the HMDIA feedback inbox and is retained for 90 days by the receiver. The Documentation and Video Tutorials cards open their HMDIA pages only when selected.
+
+The receiving HMDIA License Manager installation must include the compatible general-feedback route. An unavailable or outdated receiver returns an error and does not claim feedback was sent. With JavaScript enabled, failed submissions retain the entered values.
+
+## Tabbed forms and mobile navigation
+
+`[hmdia_registration_auth]` shows Login and Registration tabs above the configured forms. Set labels and the initial tab in **Forms → Popup form → General**. Shortcode attributes can override these choices:
+
+```text
+[hmdia_registration_auth default_tab="registration" login_label="Sign in" registration_label="Create account"]
+```
+
+Use `layout="grid"` to retain the earlier side-by-side layout. Popup content can show **Login only**, **Registration only**, or **Both with tabs**. Existing sites keep their current popup behavior until an administrator changes the setting. Default popup tab appears only for Both with tabs. Combined tabbed forms omit the redundant account-switch footer links; standalone forms retain them.
+
+In **Forms → Account → General**, **Mobile navigation** offers Wrapped tabs, Scrollable tabs, Dropdown menu, and Icon menu. Wrapped tabs is the default; desktop navigation keeps its existing layout. Changing Mobile navigation switches the preview to Mobile; changing Layout switches it to Desktop. The Icon menu opens a hamburger-button popup with section icons and labels. These presentation options are available in Free. SMS help icons are also available in Free; sending SMS requires Pro.
+
+Conditions and Multi-step controls are visible but disabled with a green Pro icon in Free. With active Pro, use each field’s pencil editor to configure conditional visibility. Contact fields, including Email and Message, can be removed; forms without a sender email skip Reply-To and confirmation email delivery.
 
 ## Form design templates
 

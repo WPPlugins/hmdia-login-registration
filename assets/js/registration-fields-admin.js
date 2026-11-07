@@ -241,7 +241,14 @@
         }
 
         function updateSummary(row) {
-            if (!row || !row.hasAttribute('data-ui-custom-field-row')) return;
+            if (!row) return;
+            if (row.hasAttribute('data-ui-core-field')) {
+                var coreBadge = row.querySelector('[data-ui-core-required-badge]');
+                var coreRequired = row.querySelector('[data-ui-core-required]');
+                if (coreBadge && coreRequired) coreBadge.hidden = !coreRequired.checked;
+                return;
+            }
+            if (!row.hasAttribute('data-ui-custom-field-row')) return;
             var label = row.querySelector('[data-ui-cf-label]');
             var type = row.querySelector('[data-ui-cf-type]');
             var required = row.querySelector('[data-ui-cf-required]');
@@ -264,8 +271,6 @@
             if (body) body.hidden = !open;
             if (toggle) {
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                var icon = toggle.querySelector('.dashicons');
-                if (icon) { icon.classList.toggle('dashicons-edit', !open); icon.classList.toggle('dashicons-yes-alt', open); }
             }
         }
 
@@ -395,6 +400,12 @@
             var handle = event.target.closest('[data-ui-field-drag-handle]');
             if (!handle || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
             event.preventDefault(); moveTopLevel(handle.closest('[data-ui-registration-field-row]'), event.key === 'ArrowUp' ? -1 : 1); handle.focus();
+        });
+        // Authentication UI may lock Phone as required when its registration method changes.
+        // Read the existing controls after that UI has synchronized; do not change their values.
+        document.addEventListener('change', function (event) {
+            if (!event.target.matches('[name="sav[registration_method]"]')) return;
+            window.setTimeout(function () { fieldRows().forEach(updateSummary); }, 0);
         });
         customRows().forEach(function (row) { setConditional(row); updateSummary(row); setOpen(row, false); });
         reindex();

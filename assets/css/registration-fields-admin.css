@@ -304,3 +304,47 @@
 .ui-registration-fields-builder [data-ui-cf-address-country-default][hidden]{display:none!important}
 .ui-registration-fields-builder .ui-custom-address-settings>.ui-custom-field-grid{row-gap:12px!important}
 .ui-registration-fields-builder .ui-custom-address-settings>.ui-custom-country-default{margin-top:12px}
+
+.sav-admin-wrap .hmdia-field-condition-slot{display:block;grid-column:1/-1;margin:16px 0 0;padding:16px 0 0;border-top:1px solid #e7ebf0;min-width:0}
+.sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row,.sav-admin-wrap .hmdia-free-form-behavior .sav-toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:0;color:#374151;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3}
+.sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row>span:first-child{display:inline-flex;align-items:center;gap:8px}
+.sav-admin-wrap .hmdia-free-form-behavior{display:block;margin:20px 0 0;padding:20px 0 0;border-top:1px solid #e7ebf0}
+.sav-admin-wrap .hmdia-field-pro-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 20px;padding:3px;border-radius:50%;background:#0bd608;color:#fff;box-sizing:border-box}
+.sav-admin-wrap .hmdia-field-pro-icon svg{display:block;width:14px;height:14px;fill:currentColor}
+.sav-admin-wrap .hmdia-field-condition-locked .sav-switch{opacity:.55;cursor:not-allowed}
+.sav-admin-wrap .hmdia-field-condition-locked input:disabled{cursor:not-allowed}
+
+/* Keep feature controls after ordered rows; crowns share the canonical Pro popover. */
+.sav-admin-wrap .ui-registration-fields-builder>.hmdia-free-form-behavior{order:3}
+.sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line{display:inline-flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:8px!important;min-width:0}
+.sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line>strong{display:inline!important;margin:0!important;padding:0!important;line-height:1.3!important}
+.sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line>.sav-pro-badge{display:inline-flex!important;flex-shrink:0!important;margin:0!important;vertical-align:middle!important}
+
+/* Core field status follows the configured Required switch without moving actions. */
+.sav-admin-wrap .ui-registration-core-control>[data-ui-core-required-badge][hidden]{display:none!important}
+.sav-admin-wrap .ui-registration-required-pill{white-space:nowrap;flex:0 0 auto}
+.sav-admin-wrap .ui-registration-core-control>.sav-switch,
+.sav-admin-wrap .ui-registration-core-control>.ui-custom-field-actions{flex:0 0 auto}
+
+/* Core and custom rows share the same Required status and edit state. */
+.sav-admin-wrap .ui-registration-fields-builder .ui-registration-required-pill,
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-required-badge{
+  display:inline-flex;align-items:center;box-sizing:border-box;flex:0 0 auto;
+  min-height:26px;margin:0;padding:0 9px;border:0;border-radius:999px;
+  background:#fff7ed;color:#c2410c;font-family:inherit;font-size:11px;
+  font-weight:700;font-style:normal;line-height:1.45;letter-spacing:normal;
+  text-transform:none;white-space:nowrap;
+}
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit[aria-expanded="true"]{
+  border:1px solid #4f46e5;
+}
+
+/* Pointer editing uses a single border; keyboard focus keeps a separate cue. */
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit:hover,
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit:active,
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit:focus:not(:focus-visible){
+  border:1px solid #4f46e5;box-shadow:none;outline:none;
+}
+.sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit:focus-visible{
+  border:1px solid #4f46e5;box-shadow:none;outline:1px solid #4f46e5;outline-offset:2px;
+}

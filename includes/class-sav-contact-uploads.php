@@ -112,15 +112,21 @@ final class HMDIA_Registration_Contact_Uploads {
     }
 
     /** Request-origin, CAPTCHA and abuse checks are performed by Contact_Form::submit(). */
-    public static function validate_request( $fields ) {
+    public static function validate_request( $fields, $all_fields = null ) {
         $known = array();
         foreach ( is_array( $fields ) ? $fields : array() as $field ) {
             if ( ! self::file_field( $field ) ) { continue; }
             $known[ 'hmdia_contact_file_' . $field['key'] ] = $field;
         }
+        $allowed_names = array_keys( $known );
+        if ( is_array( $all_fields ) ) {
+            foreach ( $all_fields as $field ) {
+                if ( self::file_field( $field ) ) { $allowed_names[] = 'hmdia_contact_file_' . $field['key']; }
+            }
+        }
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Called only after the Contact Form nonce, availability, rate-limit and CAPTCHA checks. Descriptors are strictly validated below; no uploaded bytes are persisted here.
         $files = isset( $_FILES ) ? $_FILES : array();
-        if ( ! is_array( $files ) || array_diff( array_keys( $files ), array_keys( $known ) ) ) {
+        if ( ! is_array( $files ) || array_diff( array_keys( $files ), $allowed_names ) ) {
             return self::error( __( 'The document upload request contains an unknown field.', 'hmdia-login-registration' ) );
         }
         $uploads = array();
@@ -190,7 +196,7 @@ final class HMDIA_Registration_Contact_Uploads {
         $created = (string) time();
         foreach ( is_array( $records ) ? $records : array() as $record ) {
             $id = is_array( $record ) && isset( $record['attachment_id'] ) ? absint( $record['attachment_id'] ) : 0;
-            if ( ! $hash || ! isset( self::$staged[ $id ] ) || ! self::is_owned( $id ) || ! get_post_meta( $id, '_hmdia_registration_pending_registration_upload', true ) ) { return self::error( __( 'The document could not be attached to your message. Please try again.', 'hmdia-login-registration' ) ); }
+            if ( ! isset( self::$staged[ $id ] ) || ! self::is_owned( $id ) || ! get_post_meta( $id, '_hmdia_registration_pending_registration_upload', true ) ) { return self::error( __( 'The document could not be attached to your message. Please try again.', 'hmdia-login-registration' ) ); }
             update_post_meta( $id, self::SUBMISSION_META, (string) $submission_id );
             update_post_meta( $id, self::EMAIL_META, $hash );
             update_post_meta( $id, self::CREATED_META, $created );

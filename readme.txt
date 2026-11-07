@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Build custom registration, login, account and contact forms with free Email OTP 
 
 == Description ==
 
-HMDIA Registration & Login helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
+HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
 The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
@@ -20,6 +20,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 = Free features =
 
 * Custom login, registration, password reset and account pages.
+* Combined login and registration forms with tabs.
 * Centralized form design templates with form selection and live previews.
 * Customizable email templates, branding, previews and test emails.
 * Settings import and export using portable JSON files.
@@ -35,6 +36,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Frontend profile editing, profile images and password management.
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
 * Contact forms with configurable fields, saved submissions and email notifications.
+* Form Submissions dashboard with activity charts, date-range selection and AJAX filtering.
 
 = Pro features =
 
@@ -48,6 +50,8 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Monitor users’ online/offline status and last activity.
 * Role-based redirects.
 * Advanced login and registration fields.
+* Multi-step registration and contact forms.
+* Conditional fields for registration and contact forms.
 * Additional account and registration options.
 * Outgoing webhooks with event selection, field mapping, delivery tests and history.
 
@@ -121,7 +125,44 @@ Uninstall cleanup is opt-in. Regular WordPress users are preserved. Separately e
 Visit our [complete FAQ](https://hmdia.com/wp-login-registration/faq/) for more information about features, setup and troubleshooting.
 
 
+== External services ==
+
+= Google reCAPTCHA v3 =
+
+Optional spam protection requiring a Google account and reCAPTCHA keys. When configured, the plugin loads Google's reCAPTCHA script. Google processes browser information for risk analysis. During verification, the plugin sends the CAPTCHA token, configured secret key and visitor IP address when available. Administrator connection tests also contact Google.
+
+[Service](https://developers.google.com/recaptcha/)
+[Privacy Policy](https://policies.google.com/privacy)
+[Terms](https://policies.google.com/terms)
+
+= Cloudflare Turnstile =
+
+Optional spam protection requiring a Cloudflare account and Turnstile keys. When configured, the plugin loads Cloudflare's challenge script, which processes browser signals. During verification, the plugin sends the challenge token, configured secret key and visitor IP address when available. Administrator connection tests also contact Cloudflare.
+
+[Service](https://www.cloudflare.com/products/turnstile/)
+[Privacy](https://www.cloudflare.com/turnstile-privacy-policy/)
+[Terms](https://www.cloudflare.com/terms/)
+
+= Twilio (Pro) =
+
+Optional SMS delivery for SMS OTP features. Requires a Twilio account, Account SID, Auth Token and sender number.
+
+When an SMS code is requested, the plugin sends the recipient's phone number, configured sender and message containing the verification code to Twilio. Administrator connection tests authenticate with Twilio without sending an SMS.
+
+[Service](https://www.twilio.com/en-us/messaging/channels/sms)
+[Privacy Policy](https://www.twilio.com/en-us/legal/privacy)
+[Terms](https://www.twilio.com/en-us/legal/tos)
+
 == Changelog ==
+
+= 2.2.1 =
+* Added conditional fields for registration and contact forms (Pro).
+* Added multi-step registration and contact forms (Pro).
+* Added Combined login and registration forms with tabs.
+* Added shortcode previews with desktop and mobile views.
+* Improved Form Submissions with activity charts, date-range selection and AJAX filtering.
+* Added confirmation before removing form fields.
+* Improved mobile Account navigation.
 
 = 2.2.0 =
 * Add security reset controls to the user editor.

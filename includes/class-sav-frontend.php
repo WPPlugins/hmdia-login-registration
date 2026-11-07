@@ -133,10 +133,76 @@ class HMDIA_Registration_Frontend {
         if ( is_user_logged_in() ) {
             return $this->logged_in_message();
         }
-        $context = $this->shortcode_auth_context( $atts, 'hmdia_registration_auth' );
         $this->assets();
-        $reg = $this->render_registration( true, $context );
-        return '<div class="ui-auth-grid">' . $this->render_login( true, true, $context ) . $reg . '</div>';
+        if ( is_array( $atts ) && isset( $atts['layout'] ) && 'grid' === $atts['layout'] ) {
+            $context = $this->shortcode_auth_context( $atts, 'hmdia_registration_auth' );
+            $reg = $this->render_registration( true, $context );
+            return '<div class="ui-auth-grid">' . $this->render_login( true, true, $context ) . $reg . '</div>';
+        }
+        return $this->render_auth_tabs( $atts );
+    }
+
+    /** Presentation assets shared by the combined shortcode, popup, and their previews. */
+    public static function enqueue_auth_tabs_assets() {
+        $css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/auth-tabs.css' ), 0, 12 );
+        $js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/auth-tabs.js' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-auth-tabs', HMDIA_REGISTRATION_URL . 'assets/css/auth-tabs.css', array( 'hmdia-registration-front', 'hmdia-registration-form-design' ), $css_version );
+        wp_enqueue_script( 'hmdia-registration-auth-tabs', HMDIA_REGISTRATION_URL . 'assets/js/auth-tabs.js', array( 'hmdia-registration-front' ), $js_version, true );
+    }
+
+    /** Compose the existing forms without replacing any authentication handler. */
+    public function render_auth_tabs( $atts = array(), $popup = false, $preview = false ) {
+        self::enqueue_auth_tabs_assets();
+        $atts = shortcode_atts( array(
+            'context' => '',
+            'default_tab' => HMDIA_Registration_Settings::get( $popup ? 'woo_popup_default_tab' : 'auth_default_tab' ),
+            'login_label' => HMDIA_Registration_Settings::get( 'auth_login_tab_label' ),
+            'registration_label' => HMDIA_Registration_Settings::get( 'auth_registration_tab_label' ),
+        ), is_array( $atts ) ? $atts : array(), 'hmdia_registration_auth' );
+        $default_tab = is_string( $atts['default_tab'] ) && 'registration' === $atts['default_tab'] ? 'registration' : 'login';
+        $labels = array();
+        foreach ( array( 'login' => __( 'Login', 'hmdia-login-registration' ), 'registration' => __( 'Registration', 'hmdia-login-registration' ) ) as $key => $fallback ) {
+            $value = isset( $atts[ $key . '_label' ] ) && is_string( $atts[ $key . '_label' ] ) ? sanitize_text_field( $atts[ $key . '_label' ] ) : '';
+            $labels[ $key ] = '' !== trim( $value ) ? wp_html_excerpt( $value, 60, '' ) : $fallback;
+        }
+        $context = $this->shortcode_auth_context( $atts, 'hmdia_registration_auth' );
+        $id = wp_unique_id( 'hmdia-auth-tabs-' );
+        $login = $preview ? $this->render_admin_preview_form( 'login', (bool) $popup ) : $this->render_login( true, $id, $context, (bool) $popup );
+        $registration = $preview ? $this->render_admin_preview_form( 'reg', (bool) $popup ) : $this->render_registration( $id, $context, (bool) $popup );
+        if ( ! $preview ) {
+            $default_tab = self::auth_initial_tab( $login . $registration, $default_tab );
+        }
+        ob_start();
+        ?>
+        <div class="hmdia-auth-tabs" data-hmdia-auth-tabs<?php if ( $preview ) : ?> data-hmdia-auth-preview="1"<?php endif; ?> data-hmdia-auth-default="<?php echo esc_attr( $default_tab ); ?>" style="<?php echo esc_attr( $this->style_vars( 'login', $popup ? 'popup' : 'login' ) ); ?>">
+            <div class="hmdia-auth-tabs__navigation" data-hmdia-auth-tablist hidden role="tablist" aria-label="<?php esc_attr_e( 'Login and registration', 'hmdia-login-registration' ); ?>" aria-orientation="horizontal">
+                <?php foreach ( $labels as $key => $label ) : ?>
+                    <button type="button" class="hmdia-auth-tabs__tab" data-hmdia-auth-tab="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $id . '-tab-' . $key ); ?>" role="tab" aria-selected="<?php echo $default_tab === $key ? 'true' : 'false'; ?>" aria-controls="<?php echo esc_attr( $id . '-panel-' . $key ); ?>" tabindex="<?php echo $default_tab === $key ? '0' : '-1'; ?>">
+                        <span><?php echo esc_html( $label ); ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+            <div class="hmdia-auth-tabs__panel ui-woo-popup-view<?php echo 'login' === $default_tab ? ' is-active' : ''; ?>" data-hmdia-auth-panel="login"<?php if ( $popup ) : ?> data-ui-woo-popup-view="login"<?php endif; ?> id="<?php echo esc_attr( $id . '-panel-login' ); ?>" role="tabpanel" aria-labelledby="<?php echo esc_attr( $id . '-tab-login' ); ?>"><?php echo $login; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted existing form renderer escapes its values. ?></div>
+            <div class="hmdia-auth-tabs__panel ui-woo-popup-view<?php echo 'registration' === $default_tab ? ' is-active' : ''; ?>" data-hmdia-auth-panel="registration"<?php if ( $popup ) : ?> data-ui-woo-popup-view="registration"<?php endif; ?> id="<?php echo esc_attr( $id . '-panel-registration' ); ?>" role="tabpanel" aria-labelledby="<?php echo esc_attr( $id . '-tab-registration' ); ?>"><?php echo $registration; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted existing form renderer escapes its values. ?></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+
+    /** Keep an already-rendered continuation visible without reading authentication state again. */
+    public static function auth_initial_tab( $form_html, $requested = 'login' ) {
+        if ( is_string( $form_html ) && preg_match( '/class="ui-view\s+active"\s+data-view="(?:two-factor|reset-request|reset-new)"/', $form_html ) ) {
+            return 'login';
+        }
+        if ( is_string( $form_html ) && preg_match( '/class="ui-view\s+active\s+ui-approval-pending-view"/', $form_html ) ) {
+            return 'registration';
+        }
+        return 'registration' === $requested ? 'registration' : 'login';
+    }
+
+    public function render_admin_preview_auth( $default_tab = '' ) {
+        $atts = in_array( $default_tab, array( 'login', 'registration' ), true ) ? array( 'default_tab' => $default_tab ) : array();
+        return $this->render_auth_tabs( $atts, true, true );
     }
 
     public function shortcode_reset() {
@@ -406,10 +472,11 @@ class HMDIA_Registration_Frontend {
             return new WP_Error( 'hmdia_provider_registration_email_exists', __( 'An account already exists with that email address. Sign in using your existing method before connecting another sign-in method.', 'hmdia-login-registration' ) );
         }
 
-        $show_username = (bool) HMDIA_Registration_Settings::get( 'reg_show_username' );
-        $show_first = (bool) HMDIA_Registration_Settings::get( 'reg_show_first_name' );
-        $show_last = (bool) HMDIA_Registration_Settings::get( 'reg_show_last_name' );
-        $show_phone = (bool) HMDIA_Registration_Settings::get( 'reg_show_phone' );
+        $active_builtin_fields = HMDIA_Registration_Registration_Fields::active_registration_builtin_fields();
+        $show_username = (bool) HMDIA_Registration_Settings::get( 'reg_show_username' ) && in_array( 'username', $active_builtin_fields, true );
+        $show_first = (bool) HMDIA_Registration_Settings::get( 'reg_show_first_name' ) && in_array( 'first_name', $active_builtin_fields, true );
+        $show_last = (bool) HMDIA_Registration_Settings::get( 'reg_show_last_name' ) && in_array( 'last_name', $active_builtin_fields, true );
+        $show_phone = (bool) HMDIA_Registration_Settings::get( 'reg_show_phone' ) && in_array( 'phone', $active_builtin_fields, true );
         $username = $show_username && isset( $_POST['username'] ) ? sanitize_user( wp_unslash( $_POST['username'] ), true ) : '';
         $posted_first = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
         $posted_last = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
@@ -448,6 +515,7 @@ class HMDIA_Registration_Frontend {
             return new WP_Error( 'hmdia_provider_registration_phone_exists', __( 'An account already exists with this phone number. Please sign in instead.', 'hmdia-login-registration' ) );
         }
         $definitions = class_exists( 'HMDIA_Registration_Registration_Fields' ) ? HMDIA_Registration_Registration_Fields::definitions() : array();
+        if ( $definitions ) { $definitions = HMDIA_Registration_Registration_Fields::active_submission_definitions( $definitions, 'registration' ); }
         $custom = $definitions ? HMDIA_Registration_Registration_Fields::validate_posted_values( $definitions ) : array();
         if ( is_wp_error( $custom ) ) {
             $required_custom = array();
@@ -1440,7 +1508,7 @@ class HMDIA_Registration_Frontend {
 
         ob_start();
         ?>
-        <div class="ui-wrap ui-registration" <?php echo $auth_mode ? 'id="access-register"' : ''; ?> style="<?php echo esc_attr( $this->style_vars( 'reg', $popup ? 'popup' : 'registration' ) ); ?>" data-ui-root data-hmdia-form-design>
+        <div class="ui-wrap ui-registration" <?php if ( $auth_mode ) : ?>id="<?php echo esc_attr( is_string( $auth_mode ) ? $auth_mode . '-registration' : 'access-register' ); ?>"<?php endif; ?> style="<?php echo esc_attr( $this->style_vars( 'reg', $popup ? 'popup' : 'registration' ) ); ?>" data-ui-root data-hmdia-form-design>
             <div class="ui-card">
                 <?php if ( $approval_pending ) : ?>
                     <div class="ui-view active ui-approval-pending-view" data-view="approval-pending">
@@ -1484,6 +1552,10 @@ class HMDIA_Registration_Frontend {
                             <?php endif; ?>
                         <?php endforeach; ?>
                         <?php if ( $registration_columns_open ) : ?></div><?php endif; ?>
+                        <?php
+                        /** Presentation-only form-flow configuration; registered providers own escaping their markup. */
+                        do_action( 'hmdia_registration_form_flow_markup', 'registration', $custom_field_definitions, is_admin() );
+                        ?>
                         <?php echo wp_kses( $this->registration_terms_field(), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                         <?php if ( $passwordless_copy['note'] ) : ?><div class="ui-passwordless-note" role="note"><?php echo esc_html( $passwordless_copy['note'] ); ?></div><?php endif; ?>
                         <?php echo wp_kses( $this->captcha_widget( $popup ? 'popup_registration' : ( $auth_context ? $auth_context . '_registration' : 'registration' ) ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
@@ -1580,7 +1652,7 @@ class HMDIA_Registration_Frontend {
 
         ob_start();
         ?>
-        <div class="ui-wrap ui-login" <?php echo $auth_mode ? 'id="access-login"' : ''; ?> style="<?php echo esc_attr( $root_style ); ?>" data-ui-root data-hmdia-form-design<?php if ( $popup ) : ?> data-ui-popup-form-style="<?php echo esc_attr( $popup_style ); ?>" data-ui-login-form-style="<?php echo esc_attr( $login_style ); ?>"<?php endif; ?>>
+        <div class="ui-wrap ui-login" <?php if ( $auth_mode ) : ?>id="<?php echo esc_attr( is_string( $auth_mode ) ? $auth_mode . '-login' : 'access-login' ); ?>"<?php endif; ?> style="<?php echo esc_attr( $root_style ); ?>" data-ui-root data-hmdia-form-design<?php if ( $popup ) : ?> data-ui-popup-form-style="<?php echo esc_attr( $popup_style ); ?>" data-ui-login-form-style="<?php echo esc_attr( $login_style ); ?>"<?php endif; ?>>
             <div class="ui-card">
                 <div class="ui-view <?php echo ( $has_reset_link || $has_2fa_flow ) ? '' : 'active'; ?>" data-view="login">
                     <?php if ( HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_approval_pending', 'sav_approval_pending' ) ) ) : ?>
@@ -1919,7 +1991,7 @@ class HMDIA_Registration_Frontend {
             $url       = trim( (string) HMDIA_Registration_Settings::get( 'reg_login_url' ) );
             if ( ! $url ) {
                 $configured_login = HMDIA_Registration_Settings::auth_page_url( 'login' );
-                $url = $auth_mode ? '#access-login' : ( $configured_login ? $configured_login : wp_login_url() );
+                $url = $auth_mode ? ( is_string( $auth_mode ) ? '#' . $auth_mode . '-login' : '#access-login' ) : ( $configured_login ? $configured_login : wp_login_url() );
             }
         } else {
             if ( ! HMDIA_Registration_Settings::get( 'login_show_register_prompt' ) ) {
@@ -1930,7 +2002,7 @@ class HMDIA_Registration_Frontend {
             $url       = trim( (string) HMDIA_Registration_Settings::get( 'login_register_url' ) );
             if ( ! $url ) {
                 $configured_registration = HMDIA_Registration_Settings::auth_page_url( 'registration' );
-                $url = $auth_mode ? '#access-register' : ( $configured_registration ? $configured_registration : wp_registration_url() );
+                $url = $auth_mode ? ( is_string( $auth_mode ) ? '#' . $auth_mode . '-registration' : '#access-register' ) : ( $configured_registration ? $configured_registration : wp_registration_url() );
             }
         }
 
@@ -2207,7 +2279,20 @@ class HMDIA_Registration_Frontend {
             wp_send_json_error( array( 'message' => $captcha->get_error_message() ) );
         }
 
+        if ( ! $native_woo && class_exists( 'HMDIA_Registration_Registration_Fields' ) ) {
+            $active_builtin_fields = HMDIA_Registration_Registration_Fields::active_registration_builtin_fields();
+            $show_username = $show_username && in_array( 'username', $active_builtin_fields, true );
+            $show_first_name = $show_first_name && in_array( 'first_name', $active_builtin_fields, true );
+            $show_last_name = $show_last_name && in_array( 'last_name', $active_builtin_fields, true );
+            $show_phone = $show_phone && in_array( 'phone', $active_builtin_fields, true );
+            if ( ! $show_username ) { $username = ''; }
+            if ( ! $show_first_name ) { $first_name = ''; }
+            if ( ! $show_last_name ) { $last_name = ''; }
+            if ( ! $show_phone ) { $phone = ''; $phone_country = ''; }
+        }
+
         if ( $custom_field_definitions && class_exists( 'HMDIA_Registration_Registration_Fields' ) ) {
+            $custom_field_definitions = HMDIA_Registration_Registration_Fields::active_submission_definitions( $custom_field_definitions, 'registration' );
             $custom_fields = HMDIA_Registration_Registration_Fields::validate_posted_values( $custom_field_definitions );
             if ( is_wp_error( $custom_fields ) ) {
                 wp_send_json_error( array( 'message' => $custom_fields->get_error_message() ) );

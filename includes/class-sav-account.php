@@ -166,6 +166,8 @@ class HMDIA_Registration_Account {
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
         $account_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/account.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), $account_js_version, true );
+        $mobile_navigation_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/account-mobile-navigation.js' ), 0, 12 );
+        wp_enqueue_script( 'hmdia-registration-account-mobile-navigation', HMDIA_REGISTRATION_URL . 'assets/js/account-mobile-navigation.js', array( 'hmdia-registration-account' ), $mobile_navigation_version, true );
         wp_localize_script(
             'hmdia-registration-account',
             'HMDIA_Login_Account',
@@ -580,6 +582,25 @@ class HMDIA_Registration_Account {
      * It reads the same effective settings and CSS variables as the front end,
      * but never executes custom shortcodes or exposes the administrator's data.
      */
+    /** Mobile navigation is a presentation choice; section actions retain their original handlers. */
+    private function mobile_navigation_mode( $settings ) {
+        $mode = isset( $settings['account_mobile_navigation'] ) && is_string( $settings['account_mobile_navigation'] ) ? $settings['account_mobile_navigation'] : 'wrapped';
+        return in_array( $mode, array( 'wrapped', 'scrollable', 'dropdown', 'collapsible' ), true ) ? $mode : 'wrapped';
+    }
+
+    private function render_mobile_navigation_control( $navigation_id ) {
+        ?>
+        <div class="ui-account-mobile-navigation-control" data-ui-account-mobile-control hidden>
+            <button type="button" class="ui-account-mobile-navigation-toggle" data-ui-account-mobile-toggle aria-expanded="false" aria-controls="<?php echo esc_attr( $navigation_id ); ?>" aria-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>" data-ui-account-mobile-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>">
+                <svg class="ui-account-mobile-navigation-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                <span class="ui-account-mobile-navigation-prefix"><?php esc_html_e( 'Menu', 'hmdia-login-registration' ); ?></span>
+                <span class="ui-account-mobile-navigation-value" data-ui-account-mobile-value></span>
+                <svg class="ui-account-mobile-navigation-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>
+            </button>
+        </div>
+        <?php
+    }
+
     public function render_admin_preview() {
         $settings = HMDIA_Registration_Settings::get();
         $two_factor_provider = HMDIA_Registration_Features::pro_class( 'strong-auth' );
@@ -600,13 +621,14 @@ class HMDIA_Registration_Account {
         $subtitle = $this->account_subtitle( $settings, 'Alex Morgan' );
         ob_start();
         ?>
-        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout ); ?> ui-account-admin-preview-shell" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account-preview>
+        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout ); ?> ui-account-admin-preview-shell" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account-preview data-ui-account-mobile-navigation="<?php echo esc_attr( $this->mobile_navigation_mode( $settings ) ); ?>">
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
                 <?php $this->render_account_identity( 'Alex Morgan', $subtitle ); ?>
             </div>
             <div class="ui-account-workspace">
-                <nav class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
+                <?php $mobile_navigation_id = wp_unique_id( 'hmdia-account-navigation-' ); $this->render_mobile_navigation_control( $mobile_navigation_id ); ?>
+                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
                     <?php $section_keys = array_keys( $sections ); $first_section_key = reset( $section_keys ); ?>
                     <?php foreach ( $nav_items as $nav_item ) : ?>
                         <?php if ( 'section' === $nav_item['type'] ) : $active = $nav_item['key'] === $first_section_key; ?>
@@ -687,14 +709,15 @@ class HMDIA_Registration_Account {
         $subtitle = $this->account_subtitle( $settings, $display_name );
         ob_start();
         ?>
-        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design>
+        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design data-ui-account-mobile-navigation="<?php echo esc_attr( $this->mobile_navigation_mode( $settings ) ); ?>">
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
                 <?php $this->render_account_identity( $display_name, $subtitle, $this->profile_image_url( $user->ID ) ); ?>
             </div>
             <?php if ( $mandatory_enrollment ) : ?><div class="ui-account-enrollment-notice" role="alert"><strong><?php esc_html_e( 'Two-factor setup is required.', 'hmdia-login-registration' ); ?></strong> <?php esc_html_e( 'Your grace period has ended. Set up an authenticator app or passkey to restore normal account access.', 'hmdia-login-registration' ); ?></div><?php endif; ?>
             <div class="ui-account-workspace">
-                <nav class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>">
+                <?php $mobile_navigation_id = wp_unique_id( 'hmdia-account-navigation-' ); $this->render_mobile_navigation_control( $mobile_navigation_id ); ?>
+                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>">
                     <?php $first_section_key = (string) array_key_first( $sections ); ?>
                     <?php foreach ( $nav_items as $nav_item ) : ?>
                         <?php if ( 'section' === $nav_item['type'] ) : ?>
