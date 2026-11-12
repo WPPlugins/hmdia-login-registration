@@ -2,7 +2,9 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.1
+**Current version:** 2.2.2
+
+The matching Core and Pro 2.2.2 update preserves the server-selected registration method for activity logging, including verification continuations and automatic sign-in. Historical activity rows are unchanged. Account passkey switches follow the administrator-enabled methods; saved passkeys and preferences are retained.
 
 ## Voluntary feedback
 

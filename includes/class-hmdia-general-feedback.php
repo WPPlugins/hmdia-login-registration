@@ -61,8 +61,44 @@ final class HMDIA_Registration_General_Feedback {
                     </div>
                 </section>
                 <aside class="hmdia-general-feedback__links" aria-label="<?php esc_attr_e( 'Helpful resources', 'hmdia-login-registration' ); ?>">
-                    <section class="hmdia-general-feedback__resource"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span><div><h3><?php esc_html_e( 'Documentation', 'hmdia-login-registration' ); ?></h3><p><?php esc_html_e( 'Find answers and setup guides.', 'hmdia-login-registration' ); ?></p><a href="https://hmdia.com/docs/getting-started/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Browse documentation', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a></div></section>
-                    <section class="hmdia-general-feedback__resource"><span class="dashicons dashicons-video-alt3" aria-hidden="true"></span><div><h3><?php esc_html_e( 'Video Tutorials', 'hmdia-login-registration' ); ?></h3><p><?php esc_html_e( 'Follow step-by-step walkthroughs.', 'hmdia-login-registration' ); ?></p><a href="https://hmdia.com/wp-login-registration/video-tutorials/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Watch tutorials', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a></div></section>
+                    <?php if ( ! class_exists( 'HMDIA_Registration_Features' ) || ! HMDIA_Registration_Features::pro_enabled() ) : ?>
+                    <section class="sav-addon-promo hmdia-general-feedback__promo" aria-labelledby="hmdia-feedback-pro-heading">
+                        <div class="sav-addon-promo-copy">
+                            <p class="hmdia-feedback-product-name"><?php esc_html_e( 'HMDIA Login & Registration Pro', 'hmdia-login-registration' ); ?></p>
+                            <h3 id="hmdia-feedback-pro-heading"><?php esc_html_e( 'More Powerful Login & Registration', 'hmdia-login-registration' ); ?></h3>
+                            <p><?php esc_html_e( 'Unlock passkey login, Google Sign-In, passwordless email and SMS login, and additional two-factor methods. Build multi-step forms with advanced and conditional fields, manage user sessions, and connect your workflows with webhooks and powerful add-ons.', 'hmdia-login-registration' ); ?></p>
+                        </div>
+                        <div class="sav-addon-promo-footer">
+                            <a class="button sav-addon-promo-action" href="https://hmdia.com/wp-login-registration/pricing/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Pro Features', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                        </div>
+                    </section>
+                    <?php endif; ?>
+                    <section class="sav-addon-promo hmdia-general-feedback__promo" aria-labelledby="hmdia-feedback-admin-heading">
+                        <div class="sav-addon-promo-copy">
+                            <p class="hmdia-feedback-product-name"><?php esc_html_e( 'HMDIA Admin Menu & Access Manager', 'hmdia-login-registration' ); ?></p>
+                            <h3 id="hmdia-feedback-admin-heading"><?php esc_html_e( 'A Cleaner Dashboard for Your Clients', 'hmdia-login-registration' ); ?></h3>
+                            <p><?php esc_html_e( 'Hide unnecessary menus and plugins, rename and reorder items, and control access by role or user.', 'hmdia-login-registration' ); ?></p>
+                        </div>
+                        <div class="sav-addon-promo-footer">
+                            <p class="sav-addon-promo-coupon"><?php esc_html_e( 'Less clutter. More control.', 'hmdia-login-registration' ); ?></p>
+                            <a class="button sav-addon-promo-action" href="https://hmdia.com/wordpress-admin-menu-access-manager/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Admin Controls', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                        </div>
+                    </section>
+                    <section class="sav-addon-promo hmdia-general-feedback__promo" aria-labelledby="hmdia-feedback-note-heading">
+                        <div class="sav-addon-promo-copy">
+                            <p class="hmdia-feedback-product-name"><?php esc_html_e( 'HMDIA Note', 'hmdia-login-registration' ); ?></p>
+                            <h3 id="hmdia-feedback-note-heading"><?php esc_html_e( 'Add Notes to Any Website', 'hmdia-login-registration' ); ?></h3>
+                            <p><?php esc_html_e( 'Keep notes linked to specific websites or URLs, so your ideas, reminders, and useful details stay connected to the pages they belong to.', 'hmdia-login-registration' ); ?></p>
+                        </div>
+                        <div class="hmdia-feedback-browser-row">
+                            <span class="hmdia-feedback-browser"><img src="<?php echo esc_url( HMDIA_REGISTRATION_URL . 'assets/images/browsers/chrome.svg' ); ?>" width="28" height="28" alt="" />Chrome</span>
+                            <span class="hmdia-feedback-browser"><img src="<?php echo esc_url( HMDIA_REGISTRATION_URL . 'assets/images/browsers/firefox.svg' ); ?>" width="28" height="28" alt="" />Firefox</span>
+                            <strong class="hmdia-feedback-downloads"><?php esc_html_e( '2,000+ downloads', 'hmdia-login-registration' ); ?></strong>
+                        </div>
+                        <div class="sav-addon-promo-footer">
+                            <a class="button sav-addon-promo-action" href="https://hmdia.com/hmdia-note/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore HMDIA Note', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                        </div>
+                    </section>
                 </aside>
             </div>
         </section>

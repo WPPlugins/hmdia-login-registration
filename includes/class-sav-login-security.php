@@ -110,6 +110,13 @@ final class HMDIA_Registration_Login_Security {
         return self::$denial;
     }
 
+    /** Evaluate automatic sign-in after registration proof, retaining its CAPTCHA scope. */
+    public static function check_registration( $identity, $scope ) {
+        $result = self::check( self::context( $identity, 'password', $scope ), true );
+        self::report_denial();
+        return $result;
+    }
+
     private static function report_denial() {
         if ( is_wp_error( self::$denial ) && ! self::$reported ) {
             self::$reported = true;

@@ -1,3 +1,11 @@
+# 2.2.2 - 2026-11-12
+
+- Preserve the registration method for activity logging after Email OTP, SMS OTP and Magic Link verification. Requires the matching Pro 2.2.2 activity logger.
+- Preserve the verified registration CAPTCHA scope during automatic password sign-in with Traffic & IP Security.
+- Order alternative sign-in methods as Passkey, Google, Magic Link, Email OTP and SMS OTP.
+- Add an Admin Menu & Access Manager promotion to the Feedback tab.
+- Update the HMDIA Pro promotion to the Early Black Friday 20% offer with code SAVE20.
+
 # 2.2.1 - 2026-11-06
 
 - Add a Feedback tab with optional fields and explicit API submission.
@@ -2266,7 +2274,6 @@
 - Polished license action icons so the Activate icon is white and the Deactivate icon inherits the button text color.
 - Renamed per-tab reset actions to identify the tab they reset, such as Reset General settings, Reset Forms settings, and Reset Emails settings.
 
-
 ## 1.9.83
 - Added 50px desktop separation between Registration and Login verification controls in General → Authentication.
 - Reworked Spam Protection so Test connection sits beside Provider and Site key / Secret key use full-width rows underneath.
@@ -2639,7 +2646,6 @@
 - Added independent text and link color controls to Form Designer > Links.
 - Corrected four-side control sizing: Padding, Margin and Border size sections now use 50% of the panel, while each Top/Right/Bottom/Left input fills its own cell.
 
-
 ## 1.9.7
 - Moved Username, Password, and Confirm password visibility controls into the Form Designer General section and removed the separate Visibility sub-tab.
 - Removed Primary color from the Form Designer Card section to keep surface styling focused on the card itself.
@@ -2667,7 +2673,6 @@
 - Added Security → Admin bar visibility controls for every registered WordPress user role. Selected roles no longer see the front-end WordPress admin toolbar.
 - Admin-bar role choices are sanitized against the site's currently registered roles and reset with the Security tab.
 
-
 ## 1.9.3
 - Added a custom HMDIA color-picker popover to every admin color swatch. Clicking any color now opens an in-plugin saturation/value panel, hue slider, live preview, and editable HEX field.
 - The picker updates the linked HEX setting and live previews immediately, closes on outside click or Escape, and avoids the browser/operating-system native color dialog.
@@ -2677,7 +2682,6 @@
 - Changed all Email Designer vertical-navigation icons to the HMDIA accent color `#4F46E5`.
 - Simplified every admin color control to an editable HEX field with a passive color preview; clicking the swatch now focuses the HEX value instead of opening the operating system color dialog.
 - Updated the default email design to the approved Logo, Content, and Footer layout: 60px left-aligned logo, 35px horizontal card padding, connected 16px outer corners, no card shadows, left-aligned footer, 1px inter-card spacing, and the approved colors.
-
 
 ## 1.9.1
 - Added a Preview button to Sender & canvas so global email design changes can be checked before saving.
@@ -2701,7 +2705,6 @@
 - Moved **Save settings** from the main tab navigation into each settings tab toolbar, directly to the right of the reset control.
 - Renamed **Reset this tab** to **Reset settings**.
 - Matched the reset button border radius to the Save settings button.
-
 
 ## 1.8.6
 - Standardized the main navigation tabs and Save settings button to 15px font size and 600 font weight on desktop and mobile.

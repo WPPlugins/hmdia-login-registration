@@ -493,3 +493,9 @@
 .sav-info-popover[data-sav-info-sections] .sav-info-popover-list-item{position:relative;display:block;margin:0 0 4px;padding-inline-start:14px;font:inherit;color:inherit;line-height:inherit}
 .sav-info-popover[data-sav-info-sections] .sav-info-popover-list-item:before{position:absolute;inset-inline-start:0;content:'\2022'}
 .sav-info-popover[data-sav-info-sections]:focus-visible{outline:1px solid #4f46e5;outline-offset:2px}
+
+.sav-admin-wrap .hmdia-registration-header-deal{display:inline-flex;align-items:center;gap:9px;flex:0 0 auto;box-sizing:border-box;min-height:36px;margin-inline-end:12px;padding:5px 7px 5px 13px;border:1px solid #111;border-radius:10px;background:#111;color:#fff;font-size:13px;font-weight:700;line-height:1.25;text-decoration:none;white-space:nowrap}
+.sav-admin-wrap .hmdia-registration-header-deal:hover{background:#242424;color:#fff}
+.sav-admin-wrap .hmdia-registration-header-deal:focus-visible{outline:2px solid #fff;outline-offset:3px;color:#fff}
+.sav-admin-wrap .hmdia-registration-header-deal-discount{display:inline-block;padding:6px 8px;border-radius:6px;background:#d9163a;color:#fff;font-size:12px;font-weight:700;line-height:1.25}
+@media(max-width:1200px){.sav-admin-wrap .sav-tabs{flex-wrap:wrap}.sav-admin-wrap .hmdia-registration-header-meta{flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:4px}}

@@ -14,6 +14,40 @@ class HMDIA_Registration_Frontend {
     private $request_fields = array();
     private $verified_provider_registrations = array();
     private $registration_notification_methods = array();
+    private static $registration_activity_context = array();
+    private static $registration_activity_methods = array();
+
+    /** Read-only activity attribution; never used to authorize an account or session. */
+    public static function registration_activity_method( $user ) {
+        if ( ! ( $user instanceof WP_User ) || ! $user->ID ) {
+            return '';
+        }
+        if ( isset( self::$registration_activity_methods[ $user->ID ] ) ) {
+            return self::$registration_activity_methods[ $user->ID ];
+        }
+        $context = self::$registration_activity_context;
+        // user_register runs inside WordPress's insert, before its ID is returned.
+        // Limit that temporary attribution to the exact account being inserted.
+        if ( $context && $user->user_login === $context['login'] && strtolower( $user->user_email ) === $context['email'] ) {
+            return $context['method'];
+        }
+        return '';
+    }
+
+    /** Resolve the primary method from the server-owned pending registration. */
+    private static function pending_registration_activity_method( $pending ) {
+        $methods = array(
+            'password' => 'password',
+            'password_email_code' => 'password',
+            'password_magic_link' => 'password',
+            'password_sms_code' => 'password',
+            'email_code' => 'email_code',
+            'magic_link' => 'magic_link',
+            'sms_code' => 'sms_code',
+        );
+        $method = isset( $pending['notification_method'] ) && is_string( $pending['notification_method'] ) ? $pending['notification_method'] : '';
+        return isset( $methods[ $method ] ) ? $methods[ $method ] : '';
+    }
 
     public function __construct() {
         add_action( 'init', array( $this, 'shortcodes' ) );
@@ -1733,7 +1767,7 @@ class HMDIA_Registration_Frontend {
                             <div id="<?php echo esc_attr( $alternate_methods_id . '-heading' ); ?>" class="ui-auth-method-heading" data-ui-auth-method-heading hidden><?php echo esc_html( $alternate_methods_label ); ?></div>
                             <button id="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" type="button" class="ui-link ui-auth-method-toggle" data-ui-auth-method-toggle aria-expanded="<?php echo 'closed' === $alternate_methods_display ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $alternate_methods_id ); ?>"><?php echo esc_html( $alternate_methods_label ); ?></button>
                             <div id="<?php echo esc_attr( $alternate_methods_id ); ?>" class="ui-auth-method-menu" data-ui-auth-method-menu role="group" aria-labelledby="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" <?php echo 'closed' === $alternate_methods_display ? 'hidden' : ''; ?>>
-                                <?php foreach ( array( 'password', 'passkey', 'providers', 'email_code', 'magic_link', 'sms_code' ) as $signin_method ) : ?>
+                                <?php foreach ( array( 'password', 'passkey', 'providers', 'magic_link', 'email_code', 'sms_code' ) as $signin_method ) : ?>
                                     <?php
                                     if ( 'providers' === $signin_method ) {
                                         $this->render_signin_provider_controls( $signin_provider_controls, $provider_context );
@@ -2451,7 +2485,7 @@ class HMDIA_Registration_Frontend {
         }
         // This request still has the visitor's password. WordPress can check
         // it for immediate auto-login, including the site's login vetoes.
-        $registration_ready = $this->complete_registration( $user, $password );
+        $registration_ready = $this->complete_registration( $user, $password, $captcha_scope );
         if ( is_wp_error( $registration_ready ) ) {
             $this->send_registration_login_blocked_error();
         }
@@ -2537,40 +2571,47 @@ class HMDIA_Registration_Frontend {
         if ( $is_native_woo && ! isset( $registration_roles['customer'] ) ) {
             return new WP_Error( 'registration_role_unavailable', __( 'The customer role cannot safely be used for public registration.', 'hmdia-login-registration' ) );
         }
-        if ( $is_native_woo ) {
-            $user_id = wc_create_new_customer(
-                $email,
-                $username,
-                '',
-                array(
-                    'first_name'   => $first_name,
-                    'last_name'    => $last_name,
-                    'display_name' => trim( $first_name . ' ' . $last_name ) ?: $username,
-                )
-            );
-        } else {
-            $registration_role = sanitize_key( (string) HMDIA_Registration_Settings::get( 'registration_role' ) );
-            if ( ! isset( $registration_roles[ $registration_role ] ) ) {
-                $registration_role = HMDIA_Registration_Settings::registration_role_fallback( $registration_roles );
+        $activity_method = self::pending_registration_activity_method( $pending );
+        $previous_activity_context = self::$registration_activity_context;
+        self::$registration_activity_context = array( 'method' => $activity_method, 'login' => $username, 'email' => strtolower( $email ) );
+        try {
+            if ( $is_native_woo ) {
+                $user_id = wc_create_new_customer(
+                    $email,
+                    $username,
+                    '',
+                    array(
+                        'first_name'   => $first_name,
+                        'last_name'    => $last_name,
+                        'display_name' => trim( $first_name . ' ' . $last_name ) ?: $username,
+                    )
+                );
+            } else {
+                $registration_role = sanitize_key( (string) HMDIA_Registration_Settings::get( 'registration_role' ) );
+                if ( ! isset( $registration_roles[ $registration_role ] ) ) {
+                    $registration_role = HMDIA_Registration_Settings::registration_role_fallback( $registration_roles );
+                }
+                if ( ! ( $auth_context && isset( $registration_roles['customer'] ) ) && ! isset( $registration_roles[ $registration_role ] ) ) {
+                    return new WP_Error( 'registration_role_unavailable', __( 'No safe registration role is available. Contact the site administrator.', 'hmdia-login-registration' ) );
+                }
+                // HMDIA is a local WordPress registration plugin: after the requested
+                // verification flow succeeds, create the account through WordPress's
+                // native user API using only the administrator-approved public roles.
+                // This is not a remote/API user bootstrap and does not bypass Core user storage.
+                $user_id = wp_insert_user(
+                    array(
+                        'user_login'   => $username,
+                        'user_email'   => $email,
+                        'user_pass'    => $temporary_password,
+                        'first_name'   => $first_name,
+                        'last_name'    => $last_name,
+                        'display_name' => trim( $first_name . ' ' . $last_name ) ?: $username,
+                        'role'         => ( $auth_context && isset( $registration_roles['customer'] ) ) ? 'customer' : $registration_role,
+                    )
+                );
             }
-            if ( ! ( $auth_context && isset( $registration_roles['customer'] ) ) && ! isset( $registration_roles[ $registration_role ] ) ) {
-                return new WP_Error( 'registration_role_unavailable', __( 'No safe registration role is available. Contact the site administrator.', 'hmdia-login-registration' ) );
-            }
-            // HMDIA is a local WordPress registration plugin: after the requested
-            // verification flow succeeds, create the account through WordPress's
-            // native user API using only the administrator-approved public roles.
-            // This is not a remote/API user bootstrap and does not bypass Core user storage.
-            $user_id = wp_insert_user(
-                array(
-                    'user_login'   => $username,
-                    'user_email'   => $email,
-                    'user_pass'    => $temporary_password,
-                    'first_name'   => $first_name,
-                    'last_name'    => $last_name,
-                    'display_name' => trim( $first_name . ' ' . $last_name ) ?: $username,
-                    'role'         => ( $auth_context && isset( $registration_roles['customer'] ) ) ? 'customer' : $registration_role,
-                )
-            );
+        } finally {
+            self::$registration_activity_context = $previous_activity_context;
         }
         if ( is_wp_error( $user_id ) ) {
             return $user_id;
@@ -2646,6 +2687,7 @@ class HMDIA_Registration_Frontend {
         $user = get_user_by( 'id', $user_id );
         if ( $user instanceof WP_User ) {
             $this->registration_notification_methods[ $user->ID ] = isset( $pending['notification_method'] ) && is_string( $pending['notification_method'] ) ? $pending['notification_method'] : '';
+            self::$registration_activity_methods[ $user->ID ] = $activity_method;
         }
         return $user instanceof WP_User ? $user : new WP_Error( 'registration_failed', __( 'The account could not be created. Please try again.', 'hmdia-login-registration' ) );
     }
@@ -3368,7 +3410,7 @@ class HMDIA_Registration_Frontend {
         wp_send_json_success( array( 'message' => __( 'Your password has been updated. You can now sign in.', 'hmdia-login-registration' ), 'reset_done' => true ) );
     }
 
-    private function complete_registration( WP_User $user, $registration_password = null ) {
+    private function complete_registration( WP_User $user, $registration_password = null, $captcha_scope = 'registration' ) {
         do_action( 'hmdia_before_registration_complete', $user );
         if ( class_exists( 'HMDIA_Registration_Registration_Access' ) && HMDIA_Registration_Registration_Access::is_pending( $user->ID ) ) {
             do_action( 'hmdia_registration_pending_approval', $user );
@@ -3377,6 +3419,15 @@ class HMDIA_Registration_Frontend {
         HMDIA_Registration_Mailer::send_user_registration( $user );
         HMDIA_Registration_Mailer::notify_admin_registration( $user, $this->registration_notification_methods[ $user->ID ] ?? '' );
         if ( null !== $registration_password ) {
+            // Keep the server-selected registration scope so a security challenge
+            // can reuse this request's verified CAPTCHA. All policy rules and
+            // WordPress password/cookie vetoes still apply to automatic sign-in.
+            if ( class_exists( 'HMDIA_Registration_Login_Security' ) && HMDIA_Registration_Login_Security::available() ) {
+                $security = HMDIA_Registration_Login_Security::check_registration( $user->user_login, $captcha_scope );
+                if ( is_wp_error( $security ) ) {
+                    return $security;
+                }
+            }
             // Immediate registration can run WordPress's password checks.
             // Delayed OTP/Magic registration stores only a password hash.
             $authenticated = wp_authenticate( $user->user_login, $registration_password );
