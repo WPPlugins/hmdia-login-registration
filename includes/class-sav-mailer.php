@@ -103,6 +103,23 @@ class HMDIA_Registration_Mailer {
         return (bool) HMDIA_Registration_Settings::get( $map[ $type ] );
     }
 
+    private static function registration_email_fields_supported( $type ) {
+        $types = array( 'registration', 'admin_registration', 'approval_admin', 'approval_pending_user', 'approval_user', 'approval_rejected_user' );
+        return in_array( $type, $types, true ) && class_exists( 'HMDIA_Registration_Registration_Fields' );
+    }
+
+    public static function registration_field_labels( $type ) {
+        return self::registration_email_fields_supported( $type )
+            ? HMDIA_Registration_Registration_Fields::email_field_labels( HMDIA_Registration_Registration_Fields::email_fields() )
+            : array();
+    }
+
+    private static function registration_field_variables( $type, $user_id = 0, $preview = false ) {
+        return self::registration_email_fields_supported( $type )
+            ? HMDIA_Registration_Registration_Fields::email_field_variables( HMDIA_Registration_Registration_Fields::email_fields(), $user_id, $preview )
+            : array();
+    }
+
     public static function send( $to, $type, $vars = array() ) {
         if ( ! self::template_is_active( $type ) ) {
             return false;
@@ -156,8 +173,9 @@ class HMDIA_Registration_Mailer {
         );
 
         $body = self::notification_method_body( $body, $type );
-        $subject = self::replace_vars( $subject, $vars );
-        $body    = self::replace_vars( $body, $vars, true );
+        $template_vars = $vars + self::registration_field_variables( $type, absint( $vars['user_id'] ) );
+        $subject = self::replace_vars( $subject, $template_vars );
+        $body    = self::replace_vars( $body, $template_vars, true );
         $subject = sanitize_text_field( (string) apply_filters( 'hmdia_email_subject', $subject, $type, $to, $vars ) );
         $body    = (string) apply_filters( 'hmdia_email_body', $body, $type, $to, $vars );
         $html    = self::wrap( $subject, $body, $vars );
@@ -338,6 +356,9 @@ class HMDIA_Registration_Mailer {
     }
 
     public static function render_preview( $subject, $body, $vars = array(), $overrides = array(), $type = '' ) {
+        if ( in_array( $type, array( 'contact_form_admin', 'contact_form_user' ), true ) ) {
+            return self::render_contact( $subject, $body, $vars, $overrides );
+        }
         $vars = wp_parse_args(
             $vars,
             array(
@@ -377,13 +398,21 @@ class HMDIA_Registration_Mailer {
         );
 
         $body = self::notification_method_body( $body, $type );
-        $subject = self::replace_vars( $subject, $vars );
-        $body    = self::replace_vars( $body, $vars, true );
+        $template_vars = $vars + self::registration_field_variables( $type, 0, true );
+        $subject = self::replace_vars( $subject, $template_vars );
+        $body    = self::replace_vars( $body, $template_vars, true );
 
         return array(
             'subject' => $subject,
             'html'    => self::wrap( $subject, $body, $vars, $overrides ),
         );
+    }
+
+    /** Render the contact template once, without substituting sample data into a live message. */
+    public static function render_contact( $subject, $body, $vars, $overrides = array() ) {
+        $subject = self::replace_vars( $subject, $vars );
+        $body = self::replace_vars( $body, $vars, true, true );
+        return array( 'subject' => $subject, 'html' => self::wrap( $subject, $body, $vars, $overrides ) );
     }
 
     public static function send_user_registration( WP_User $user ) {
@@ -441,8 +470,9 @@ class HMDIA_Registration_Mailer {
                 $body .= '<p><a class="sav-button" href="{reset_url}">' . esc_html__( 'Set your password', 'hmdia-login-registration' ) . '</a></p>';
             }
             $to = sanitize_email( $user->user_email );
-            $subject = self::replace_vars( HMDIA_Registration_Settings::get( 'registration_subject' ), $vars );
-            $body = self::replace_vars( $body, $vars, true );
+            $template_vars = $vars + self::registration_field_variables( $type, $user->ID );
+            $subject = self::replace_vars( HMDIA_Registration_Settings::get( 'registration_subject' ), $template_vars );
+            $body = self::replace_vars( $body, $template_vars, true );
             $subject = sanitize_text_field( (string) apply_filters( 'hmdia_email_subject', $subject, $type, $to, $vars ) );
             $body = (string) apply_filters( 'hmdia_email_body', $body, $type, $to, $vars );
             $html = self::wrap( $subject, $body, $vars );
@@ -585,7 +615,7 @@ class HMDIA_Registration_Mailer {
         );
     }
 
-    private static function replace_vars( $text, $vars, $html = false ) {
+    private static function replace_vars( $text, $vars, $html = false, $contact = false ) {
         $replacements = array();
         $html_keys = array( 'registration_fields', 'all_fields' );
         foreach ( $vars as $key => $value ) {
@@ -596,7 +626,7 @@ class HMDIA_Registration_Mailer {
             if ( $html ) {
                 if ( in_array( $key, $html_keys, true ) ) {
                     $value = wp_kses_post( $value );
-                } elseif ( preg_match( '/(?:_url|_link)$/', (string) $key ) ) {
+                } elseif ( 'site_url' === $key || ( ! $contact && 0 !== strpos( (string) $key, 'registration_field_' ) && preg_match( '/(?:_url|_link)$/', (string) $key ) ) ) {
                     $value = esc_url( $value );
                 } else {
                     $value = esc_html( $value );
@@ -609,16 +639,31 @@ class HMDIA_Registration_Mailer {
         return $html ? wp_kses_post( $text ) : sanitize_text_field( $text );
     }
 
+    /** Keep alpha in CSS values that also survive WordPress inline-style filtering. */
+    private static function email_color( $value, $fallback ) {
+        $color = HMDIA_Registration_Security::sanitize_design_color( $value ) ?: $fallback;
+        if ( 9 === strlen( $color ) ) {
+            $alpha = strtolower( substr( $color, -2 ) );
+            if ( '00' === $alpha ) {
+                return 'transparent';
+            }
+            if ( 'ff' === $alpha ) {
+                return substr( $color, 0, 7 );
+            }
+        }
+        return $color;
+    }
+
     private static function wrap( $subject, $body, $vars, $overrides = array() ) {
         $get = static function ( $key ) use ( $overrides ) {
             return array_key_exists( $key, $overrides ) ? $overrides[ $key ] : HMDIA_Registration_Settings::get( $key );
         };
 
-        $page_bg       = sanitize_hex_color( $get( 'email_background' ) ) ?: '#f4f6fb';
-        $button_bg      = sanitize_hex_color( $get( 'email_button_background' ) ) ?: '#4f46e5';
-        $button_text    = sanitize_hex_color( $get( 'email_button_text' ) ) ?: '#ffffff';
-        $code_bg        = sanitize_hex_color( $get( 'email_code_background' ) ) ?: '#f4f6fb';
-        $code_text      = sanitize_hex_color( $get( 'email_code_text' ) ) ?: '#4f46e5';
+        $page_bg        = self::email_color( $get( 'email_background' ), '#f4f6fb' );
+        $button_bg      = self::email_color( $get( 'email_button_background' ), '#4f46e5' );
+        $button_text    = self::email_color( $get( 'email_button_text' ), '#ffffff' );
+        $code_bg        = self::email_color( $get( 'email_code_background' ), '#f4f6fb' );
+        $code_text      = self::email_color( $get( 'email_code_text' ), '#4f46e5' );
         $logo_enabled  = ! empty( $get( 'email_logo_enabled' ) );
         $footer_enabled = ! empty( $get( 'email_footer_enabled' ) );
         $card_width = min( 900, max( 320, absint( $get( 'email_card_width' ) ) ) );
@@ -676,7 +721,9 @@ class HMDIA_Registration_Mailer {
         $footer_html = $footer_enabled
             ? '<div class="sav-email-card sav-footer-card" style="' . esc_attr( $footer_style ) . '">' . self::inline_message_styles( wp_kses_post( wpautop( $footer ) ), $button_style, $code_style, true ) . '</div>'
             : '';
-        $page_style = 'margin:0;padding:0;width:100%;background:' . $page_bg . ';font-family:Arial,Helvetica,sans-serif';
+        // Apply a translucent page color only once, on the wrapper that email clients retain.
+        $body_bg = 9 === strlen( $page_bg ) ? 'transparent' : $page_bg;
+        $page_style = 'margin:0;padding:0;width:100%;background:' . $body_bg . ';font-family:Arial,Helvetica,sans-serif';
         $container_style = 'box-sizing:border-box;width:100%;padding:20px 10px;background:' . $page_bg;
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="' . esc_attr( $page_style ) . '">' .
@@ -702,7 +749,7 @@ class HMDIA_Registration_Mailer {
             }
             $class = $processor->get_attribute( 'class' );
             $classes = is_string( $class ) ? preg_split( '/\s+/', trim( $class ) ) : array();
-            if ( 'DIV' === $tag && in_array( 'hmdia-contact-email-label', $classes, true ) && sanitize_hex_color( $contact_label_color ) ) {
+            if ( 'DIV' === $tag && in_array( 'hmdia-contact-email-label', $classes, true ) && '' !== $contact_label_color ) {
                 $processor->set_attribute( 'style', 'display:block;margin:0 0 4px;font-weight:700;color:' . $contact_label_color );
             }
             if ( in_array( 'sav-button', $classes, true ) ) {
@@ -737,11 +784,11 @@ class HMDIA_Registration_Mailer {
             'padding_right'       => min( 80, absint( $get( $prefix . '_padding_right' ) ) ),
             'padding_bottom'      => min( 80, absint( $get( $prefix . '_padding_bottom' ) ) ),
             'padding_left'        => min( 80, absint( $get( $prefix . '_padding_left' ) ) ),
-            'background'          => sanitize_hex_color( $get( $prefix . '_background' ) ) ?: '#ffffff',
-            'text'                => sanitize_hex_color( $get( $prefix . '_text' ) ) ?: '#1f2937',
+            'background'          => self::email_color( $get( $prefix . '_background' ), '#ffffff' ),
+            'text'                => self::email_color( $get( $prefix . '_text' ), '#1f2937' ),
             'shadow'              => ! empty( $get( $prefix . '_shadow' ) ),
             'border_width'        => min( 10, absint( $get( $prefix . '_border_width' ) ) ),
-            'border_color'        => sanitize_hex_color( $get( $prefix . '_border_color' ) ) ?: '#dbe4ff',
+            'border_color'        => self::email_color( $get( $prefix . '_border_color' ), '#dbe4ff' ),
             'radius_top_left'     => min( 60, absint( $get( $prefix . '_radius_top_left' ) ) ),
             'radius_top_right'    => min( 60, absint( $get( $prefix . '_radius_top_right' ) ) ),
             'radius_bottom_right' => min( 60, absint( $get( $prefix . '_radius_bottom_right' ) ) ),

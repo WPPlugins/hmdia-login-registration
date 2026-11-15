@@ -1,3 +1,57 @@
+# 2.2.3 - 2026-11-15
+
+- Show locked visibility switches for required Registration credential fields.
+- Show locked Conditional fields with the Pro crown in the free Registration builder.
+- Show a circled checkmark while a Registration or Form Builder field editor is open.
+- Make Registration steps available in Free and carry over saved steps.
+- Show assigned forms and Default or Custom badges in the Design templates sidebar, with one Add new template button.
+- Edit built-in design templates and confirm before resetting them to default.
+- Select a form by clicking anywhere in its Apply to row.
+- Clear inherited color placeholders from the Multi-step design controls.
+- Make all Registration field types available in Free.
+- Refine Design, Webhooks, Login links and the Contact phone preview.
+
+# 2.2.8 - 2026-11-14
+
+- Simplify Forms preview headers, style shortcodes in bold green, and add desktop, mobile, and expanded previews to Form Builder.
+
+# 2.2.7 - 2026-11-14
+
+- Show one green contact form shortcode with a copy icon in the Form Builder preview header.
+
+# 2.2.6 - 2026-11-14
+
+- Make two-column layouts available in the free Registration form.
+- Use green Pro crowns in the builder popups and field type menus, and simplify the add popup.
+
+# 2.2.5 - 2026-11-14
+
+- Show a locked Add step action with the Pro badge when an active Pro license is unavailable.
+
+# 2.2.4 - 2026-11-14
+
+- Add custom fields at a selected position or at the end of the Registration and Form Builder field lists.
+- Replace the field footer with compact insertion controls and highlight the expanded field editor.
+
+# 2.2.3 - 2026-11-13
+
+- Manage CAPTCHA and the built-in honeypot separately for each contact form in Form Builder.
+- Add opacity controls to the color pickers and make their popups more compact.
+- Added independent contact design templates and preserved the current appearance of existing contact forms.
+- Made Multiple Contact Forms discoverable in Free and renamed the Contact forms email tab.
+- Added dynamic field variables to contact and supported registration email editors.
+- Refined mouse and keyboard focus styling in Form Submissions and removed the extra refresh when opening a submission.
+- Renamed the form editor tab to Form Builder and added integration for additional contact forms, per-form email settings, and submission filters with Pro 2.2.3.
+- Restore the standard Multiple Contact Forms upgrade popup and reopen the selected Design template after saving.
+- Widen the Form Submissions drawer and display the original field labels when available.
+- Suggest readable keys for custom fields, validate manual renames, and retain previous email placeholders.
+- Customize visible columns in Form Submissions, open entries by submission number, and keep the activity chart caption available to screen readers.
+- Add optional Cc and Bcc recipients to contact form notifications and confirmations.
+- Keep the Submission table heading on one line.
+- Add form-specific Webhooks panels to the Registration and Contact form designers, and support Pro form behavior for each additional contact form.
+- Match the Contact forms email selector to the Form Builder toolbar and add spacing around the All Users tracking interval.
+- Center the license, Setup Wizard, and Export CSV button icons.
+
 # 2.2.2 - 2026-11-12
 
 - Preserve the registration method for activity logging after Email OTP, SMS OTP and Magic Link verification. Requires the matching Pro 2.2.2 activity logger.

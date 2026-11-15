@@ -5,6 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 final class HMDIA_Registration_Contact_Uploads {
     const META            = '_hmdia_registration_contact_upload';
     const SUBMISSION_META = '_hmdia_registration_contact_submission_id';
+    const FORM_META       = '_hmdia_registration_contact_form_id';
     const EMAIL_META      = '_hmdia_registration_contact_email_hash';
     const CREATED_META    = '_hmdia_registration_contact_created_at';
     const CLEANUP_HOOK    = 'hmdia_registration_contact_upload_cleanup';
@@ -190,14 +191,21 @@ final class HMDIA_Registration_Contact_Uploads {
         return HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_cleanup_pending_registration_upload', array( absint( $id ) ), true );
     }
 
-    public static function commit( $records, $submission_id, $sender_email ) {
+    public static function commit( $records, $submission_id, $sender_email, $form_id = 0 ) {
         $submission_id = absint( $submission_id );
+        $form_id = absint( $form_id );
         $hash = self::email_hash( $sender_email );
         $created = (string) time();
         foreach ( is_array( $records ) ? $records : array() as $record ) {
             $id = is_array( $record ) && isset( $record['attachment_id'] ) ? absint( $record['attachment_id'] ) : 0;
             if ( ! isset( self::$staged[ $id ] ) || ! self::is_owned( $id ) || ! get_post_meta( $id, '_hmdia_registration_pending_registration_upload', true ) ) { return self::error( __( 'The document could not be attached to your message. Please try again.', 'hmdia-login-registration' ) ); }
             update_post_meta( $id, self::SUBMISSION_META, (string) $submission_id );
+            if ( $form_id ) {
+                update_post_meta( $id, self::FORM_META, (string) $form_id );
+                if ( (string) $form_id !== get_post_meta( $id, self::FORM_META, true ) ) {
+                    return self::error( __( 'The document could not be attached to your message. Please try again.', 'hmdia-login-registration' ) );
+                }
+            }
             update_post_meta( $id, self::EMAIL_META, $hash );
             update_post_meta( $id, self::CREATED_META, $created );
             if ( (string) $submission_id !== get_post_meta( $id, self::SUBMISSION_META, true ) || $hash !== get_post_meta( $id, self::EMAIL_META, true ) || $created !== get_post_meta( $id, self::CREATED_META, true ) ) { return self::error( __( 'The document could not be attached to your message. Please try again.', 'hmdia-login-registration' ) ); }
@@ -251,9 +259,9 @@ final class HMDIA_Registration_Contact_Uploads {
 
     /** Reconcile retained files even when the Contact Form has been disabled. */
     public static function cleanup( $after = 0 ) {
-        $settings = class_exists( 'HMDIA_Registration_Contact_Form' ) ? HMDIA_Registration_Contact_Form::settings() : array();
-        $days = isset( $settings['retention_days'] ) ? absint( $settings['retention_days'] ) : 180;
         $ids = self::attachment_ids( $after );
+        $retention = array();
+        $contact_class_loaded = class_exists( 'HMDIA_Registration_Contact_Form' );
         foreach ( $ids as $id ) {
             if ( ! self::is_owned( $id ) ) { continue; }
             $pending = get_post_meta( $id, '_hmdia_registration_pending_registration_upload', true );
@@ -264,6 +272,11 @@ final class HMDIA_Registration_Contact_Uploads {
                 continue;
             }
             $submission = absint( get_post_meta( $id, self::SUBMISSION_META, true ) );
+            $form_id = absint( get_post_meta( $id, self::FORM_META, true ) );
+            if ( ! array_key_exists( $form_id, $retention ) ) {
+                $retention[ $form_id ] = $contact_class_loaded ? HMDIA_Registration_Contact_Form::form_retention_days( $form_id ) : null;
+            }
+            $days = $retention[ $form_id ];
             if ( ( $days && $created && $created <= time() - $days * DAY_IN_SECONDS ) || ( $submission && false === self::submission_exists( $submission ) ) ) { self::delete_owned( $id ); }
         }
         if ( 100 === count( $ids ) ) {

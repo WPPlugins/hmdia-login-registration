@@ -8,11 +8,18 @@ final class HMDIA_Registration_Form_Submissions {
     /** Request-local proof for rolling back only a just-created Contact row. */
     private static $created_contact_submissions = array();
     private static $view_filters = null;
-    const DB_VERSION = 1;
+    private static $form_filter_choices = null;
+    private static $contact_fields_for_columns = array();
+    private static $historical_field_labels = array();
+    private static $schema_checked = array();
+    const DB_VERSION = 2;
     const DB_OPTION  = 'hmdia_registration_form_submissions_db_version';
+    const COLUMNS_USER_OPTION = 'hmdia_registration_submission_columns';
+    const COLUMN_DEFAULTS = array( 'subject' => true, 'message' => false, 'form' => true, 'sender' => true, 'status' => true, 'date' => true );
 
     public function __construct() {
         add_action( 'wp_ajax_hmdia_registration_filter_form_submissions', array( $this, 'ajax_filter' ) );
+        add_action( 'wp_ajax_hmdia_registration_save_submission_columns', array( $this, 'ajax_save_columns' ) );
         add_action( 'admin_menu', array( $this, 'menu' ), 20 );
         add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
         add_action( 'admin_post_hmdia_registration_form_submission_action', array( $this, 'submission_action' ) );
@@ -28,16 +35,19 @@ final class HMDIA_Registration_Form_Submissions {
     }
 
     public static function table_ready() {
-        return absint( get_option( self::DB_OPTION, 0 ) ) >= self::DB_VERSION;
+        return absint( get_option( self::DB_OPTION, 0 ) ) >= 1;
     }
 
     public static function ensure_table() {
-        if ( self::table_ready() ) {
+        if ( absint( get_option( self::DB_OPTION, 0 ) ) >= self::DB_VERSION ) {
             return true;
         }
         global $wpdb;
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $table = self::table_name();
+        if ( isset( self::$schema_checked[ $table ] ) ) {
+            return self::$schema_checked[ $table ];
+        }
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $charset = $wpdb->get_charset_collate();
         $sql = "CREATE TABLE {$table} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -48,6 +58,7 @@ final class HMDIA_Registration_Form_Submissions {
             sender_email varchar(190) NOT NULL DEFAULT '',
             subject varchar(255) NOT NULL DEFAULT '',
             payload longtext NOT NULL,
+            field_labels longtext NULL,
             status varchar(20) NOT NULL DEFAULT 'new',
             admin_email_sent tinyint(1) unsigned NOT NULL DEFAULT 0,
             user_email_sent tinyint(1) unsigned NOT NULL DEFAULT 0,
@@ -58,59 +69,224 @@ final class HMDIA_Registration_Form_Submissions {
             KEY form_created (form_key, created_at)
         ) {$charset};";
         dbDelta( $sql );
-        update_option( self::DB_OPTION, self::DB_VERSION, false );
-        return true;
+        // Keep reading version-1 rows if this database cannot add the column.
+        // Verify the nullable column before new writes use it or advance the marker.
+        $columns = $wpdb->get_col( $wpdb->prepare( 'DESCRIBE %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the additive inbox migration against its exact plugin-owned table.
+        $supports_labels = in_array( 'field_labels', $columns, true );
+        if ( $supports_labels ) {
+            update_option( self::DB_OPTION, self::DB_VERSION, false );
+        } elseif ( in_array( 'payload', $columns, true ) && ! self::table_ready() ) {
+            update_option( self::DB_OPTION, 1, false );
+        }
+        self::$schema_checked[ $table ] = $supports_labels;
+        return $supports_labels;
+    }
+
+    private static function contact_form_key( $form_id ) {
+        return $form_id > 0 ? 'contact_' . $form_id : 'contact';
+    }
+
+    private static function contact_form_id( $form_key ) {
+        if ( 'contact' === $form_key ) {
+            return 0;
+        }
+        return preg_match( '/\Acontact_([1-9][0-9]*)\z/D', $form_key, $match ) ? (int) $match[1] : null;
+    }
+
+    private static function form_filter_choices() {
+        if ( null !== self::$form_filter_choices ) {
+            return self::$form_filter_choices;
+        }
+        $choices = array( 'contact' => __( 'Default contact form', 'hmdia-login-registration' ) );
+        foreach ( HMDIA_Registration_Contact_Form::form_choices() as $id => $label ) {
+            $choices[ self::contact_form_key( $id ) ] = $label;
+        }
+        if ( self::table_ready() ) {
+            global $wpdb;
+            $table = self::table_name();
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Read historical names from the bounded plugin-owned table.
+            $stored = $wpdb->get_results( "SELECT entry.form_key, entry.form_label FROM {$table} entry INNER JOIN (SELECT MAX(id) AS id FROM {$table} GROUP BY form_key) latest ON entry.id = latest.id ORDER BY entry.id" );
+            foreach ( $stored as $row ) {
+                if ( null !== self::contact_form_id( $row->form_key ) && ! isset( $choices[ $row->form_key ] ) ) {
+                    $choices[ $row->form_key ] = $row->form_label ?: sprintf(
+                        /* translators: %d: contact form ID. */
+                        __( 'Contact form #%d', 'hmdia-login-registration' ),
+                        self::contact_form_id( $row->form_key )
+                    );
+                }
+            }
+        }
+        self::$form_filter_choices = $choices;
+        return $choices;
+    }
+
+    private static function contact_fields_for_columns( $form_key ) {
+        if ( ! isset( self::$contact_fields_for_columns[ $form_key ] ) ) {
+            $form_id = self::contact_form_id( $form_key );
+            $fields = array();
+            if ( 0 === $form_id ) {
+                $fields = HMDIA_Registration_Contact_Form::settings()['fields'];
+            } elseif ( $form_id ) {
+                $form = HMDIA_Registration_Contact_Form::stored_form( $form_id );
+                if ( $form ) {
+                    $fields = $form['settings']['fields'] ?? HMDIA_Registration_Contact_Form::settings()['fields'];
+                }
+            }
+            self::$contact_fields_for_columns[ $form_key ] = is_array( $fields ) ? array_intersect( array( 'subject', 'message' ), array_column( $fields, 'key' ) ) : array();
+        }
+        return self::$contact_fields_for_columns[ $form_key ];
+    }
+
+    private static function column_labels( $form_key ) {
+        $optional = array();
+        $forms = 'all' === $form_key ? array_keys( self::form_filter_choices() ) : array( $form_key );
+        foreach ( $forms as $form ) {
+            $optional = array_merge( $optional, self::contact_fields_for_columns( $form ) );
+            if ( in_array( 'subject', $optional, true ) && in_array( 'message', $optional, true ) ) {
+                break;
+            }
+        }
+
+        return array_intersect_key(
+            array(
+                'subject' => __( 'Subject', 'hmdia-login-registration' ),
+                'message' => __( 'Message', 'hmdia-login-registration' ),
+                'form'    => __( 'Form', 'hmdia-login-registration' ),
+                'sender'  => __( 'Sender', 'hmdia-login-registration' ),
+                'status'  => __( 'Status', 'hmdia-login-registration' ),
+                'date'    => __( 'Date', 'hmdia-login-registration' ),
+            ),
+            array_fill_keys( $optional, true ) + array( 'form' => true, 'sender' => true, 'status' => true, 'date' => true )
+        );
+    }
+
+    private static function column_preferences() {
+        $saved = get_user_option( self::COLUMNS_USER_OPTION );
+        $validated = is_array( $saved ) ? array_intersect_key( array_filter( $saved, 'is_bool' ), self::COLUMN_DEFAULTS ) : array();
+        return array_replace( self::COLUMN_DEFAULTS, $validated );
+    }
+
+    public function ajax_save_columns() {
+        if ( ! current_user_can( 'manage_options' ) || ! self::contact_available() ) {
+            wp_send_json_error( array(), 403 );
+        }
+        if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+            wp_send_json_error( array(), 405 );
+        }
+        $nonce = HMDIA_Registration_Security::post_scalar( 'nonce', 128 );
+        if ( ! $nonce || ! wp_verify_nonce( $nonce, 'hmdia_save_submission_columns' ) ) {
+            wp_send_json_error( array(), 403 );
+        }
+
+        $column = HMDIA_Registration_Security::post_scalar( 'column', 12 );
+        $visible = HMDIA_Registration_Security::post_scalar( 'visible', 1 );
+        $reset = 'reset' === $column && null === $visible;
+        if ( ! $reset && ( ! isset( self::COLUMN_DEFAULTS[ $column ] ) || ! in_array( $visible, array( '0', '1' ), true ) ) ) {
+            wp_send_json_error( array(), 400 );
+        }
+
+        $user_id = get_current_user_id();
+        $preferences = HMDIA_Registration_Security::with_lock(
+            'submission_columns:' . get_current_blog_id() . ':' . $user_id,
+            static function () use ( $user_id, $reset, $column, $visible ) {
+                // Capabilities may have loaded metadata before another request saved its change.
+                wp_cache_delete( $user_id, 'user_meta' );
+                $previous = self::column_preferences();
+                $next = $reset ? self::COLUMN_DEFAULTS : array_replace( $previous, array( $column => '1' === $visible ) );
+                if ( $previous !== $next && ! update_user_option( $user_id, self::COLUMNS_USER_OPTION, $next ) ) {
+                    return false;
+                }
+                return $next;
+            }
+        );
+        if ( ! is_array( $preferences ) ) {
+            wp_send_json_error( array(), is_wp_error( $preferences ) ? 503 : 500 );
+        }
+        wp_send_json_success( $preferences );
     }
 
     private static function maybe_cleanup() {
-        if ( HMDIA_Registration_Compatibility::get_transient( 'hmdia_registration_form_submissions_cleanup_lock' ) ) {
+        if ( ! self::table_ready() || HMDIA_Registration_Compatibility::get_transient( 'hmdia_registration_form_submissions_cleanup_lock' ) ) {
             return;
         }
         HMDIA_Registration_Compatibility::set_transient( 'hmdia_registration_form_submissions_cleanup_lock', 1, DAY_IN_SECONDS );
-        $settings = class_exists( 'HMDIA_Registration_Contact_Form' ) ? HMDIA_Registration_Contact_Form::settings() : array();
-        $days = isset( $settings['retention_days'] ) ? absint( $settings['retention_days'] ) : 180;
-        if ( ! $days || ! self::table_ready() ) {
-            return;
-        }
         global $wpdb;
         $table = self::table_name();
-        $cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned inbox table has no WordPress CRUD API; scan only its indexed form keys.
+        $form_keys = $wpdb->get_col( "SELECT DISTINCT form_key FROM {$table}" );
+        $keys_by_retention = array();
+        foreach ( $form_keys as $form_key ) {
+            $form_id = self::contact_form_id( $form_key );
+            $days = class_exists( 'HMDIA_Registration_Contact_Form' ) && null !== $form_id
+                ? HMDIA_Registration_Contact_Form::form_retention_days( $form_id )
+                : null;
+            // Preserve messages if their form no longer has a retention policy.
+            if ( $days > 0 ) {
+                $keys_by_retention[ $days ][] = $form_key;
+            }
+        }
+        foreach ( $keys_by_retention as $days => $keys ) {
+            $cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+            foreach ( array_chunk( $keys, 100 ) as $batch ) {
+                $placeholders = implode( ', ', array_fill( 0, count( $batch ), '%s' ) );
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Plugin-owned table, generated placeholders and bound filter values.
+                $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE form_key IN ({$placeholders}) AND created_at < %s", array_merge( $batch, array( $cutoff ) ) ) );
+            }
+        }
     }
 
     public static function insert( $data ) {
-        self::ensure_table();
+        $supports_labels = self::ensure_table();
+        if ( ! $supports_labels && ! self::table_ready() ) {
+            return 0;
+        }
         self::maybe_cleanup();
         global $wpdb;
         $data = is_array( $data ) ? $data : array();
+        $form_key = sanitize_key( isset( $data['form_key'] ) ? $data['form_key'] : 'contact' );
+        if ( 'contact' === $form_key && ! empty( $data['form_id'] ) ) {
+            $form_key = self::contact_form_key( absint( $data['form_id'] ) );
+        }
+        $form_label = sanitize_text_field( isset( $data['form_label'] ) ? $data['form_label'] : '' );
         $payload = isset( $data['payload'] ) && is_array( $data['payload'] ) ? $data['payload'] : array();
         $payload = array_map( static function ( $value ) {
             return is_scalar( $value ) ? substr( sanitize_textarea_field( (string) $value ), 0, 10000 ) : '';
         }, $payload );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
-        $inserted = $wpdb->insert(
-            self::table_name(),
-            array(
-                'form_key'         => sanitize_key( isset( $data['form_key'] ) ? $data['form_key'] : 'contact' ),
-                'form_label'       => substr( sanitize_text_field( isset( $data['form_label'] ) ? $data['form_label'] : '' ), 0, 120 ),
-                'user_id'          => absint( isset( $data['user_id'] ) ? $data['user_id'] : 0 ),
-                'sender_name'      => substr( sanitize_text_field( isset( $data['sender_name'] ) ? $data['sender_name'] : '' ), 0, 190 ),
-                'sender_email'     => substr( sanitize_email( isset( $data['sender_email'] ) ? $data['sender_email'] : '' ), 0, 190 ),
-                'subject'          => substr( sanitize_text_field( isset( $data['subject'] ) ? $data['subject'] : '' ), 0, 255 ),
-                'payload'          => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-                'status'           => 'new',
-                'admin_email_sent' => 0,
-                'user_email_sent'  => 0,
-                'created_at'       => current_time( 'mysql', true ),
-            ),
-            array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' )
+        $row = array(
+            'form_key'         => $form_key,
+            'form_label'       => mb_substr( $form_label, 0, 120, 'UTF-8' ),
+            'user_id'          => absint( isset( $data['user_id'] ) ? $data['user_id'] : 0 ),
+            'sender_name'      => substr( sanitize_text_field( isset( $data['sender_name'] ) ? $data['sender_name'] : '' ), 0, 190 ),
+            'sender_email'     => substr( sanitize_email( isset( $data['sender_email'] ) ? $data['sender_email'] : '' ), 0, 190 ),
+            'subject'          => substr( sanitize_text_field( isset( $data['subject'] ) ? $data['subject'] : '' ), 0, 255 ),
+            'payload'          => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+            'status'           => 'new',
+            'admin_email_sent' => 0,
+            'user_email_sent'  => 0,
+            'created_at'       => current_time( 'mysql', true ),
         );
+        $formats = array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' );
+        if ( $supports_labels && isset( $data['field_labels'] ) && is_array( $data['field_labels'] ) ) {
+            $labels = array();
+            foreach ( array_intersect_key( $data['field_labels'], $payload ) as $key => $label ) {
+                $label = is_string( $label ) ? sanitize_text_field( $label ) : '';
+                if ( '' !== $label ) {
+                    $labels[ $key ] = mb_substr( $label, 0, 120, 'UTF-8' );
+                }
+            }
+            if ( $labels ) {
+                $row['field_labels'] = wp_json_encode( $labels, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+                $formats[] = '%s';
+            }
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned inbox table has no WordPress CRUD API or row cache; bounded admin/privacy reads and writes require current submission state.
+        $inserted = $wpdb->insert( self::table_name(), $row, $formats );
         if ( ! $inserted ) {
             return 0;
         }
         $inserted_id = absint( $wpdb->insert_id );
-        if ( 'contact' === sanitize_key( isset( $data['form_key'] ) ? $data['form_key'] : 'contact' ) ) {
-            self::$created_contact_submissions[ $inserted_id ] = true;
+        if ( null !== self::contact_form_id( $form_key ) ) {
+            self::$created_contact_submissions[ $inserted_id ] = $form_key;
         }
 
         // Keep this general-form inbox bounded even when retention is disabled.
@@ -130,7 +306,7 @@ final class HMDIA_Registration_Form_Submissions {
         }
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Exact request-owned row rollback; this is not a public deletion endpoint.
-        $removed = 0 < (int) $wpdb->delete( self::table_name(), array( 'id' => $id, 'form_key' => 'contact', 'status' => 'new', 'admin_email_sent' => 0, 'user_email_sent' => 0 ), array( '%d', '%s', '%s', '%d', '%d' ) );
+        $removed = 0 < (int) $wpdb->delete( self::table_name(), array( 'id' => $id, 'form_key' => self::$created_contact_submissions[ $id ], 'status' => 'new', 'admin_email_sent' => 0, 'user_email_sent' => 0 ), array( '%d', '%s', '%s', '%d', '%d' ) );
         if ( $removed ) {
             unset( self::$created_contact_submissions[ $id ] );
             do_action( 'hmdia_registration_contact_submission_deleted', $id );
@@ -162,7 +338,10 @@ final class HMDIA_Registration_Form_Submissions {
     }
 
     public function menu() {
-        if ( ! current_user_can( 'manage_options' ) || ! self::contact_available() || ( ! HMDIA_Registration_Contact_Form::active() && ! self::has_rows() ) ) {
+        if ( ! current_user_can( 'manage_options' ) || ! self::contact_available() ) {
+            return;
+        }
+        if ( ! HMDIA_Registration_Contact_Form::active() && ! self::has_rows() && count( HMDIA_Registration_Contact_Form::form_choices() ) < 2 ) {
             return;
         }
         add_submenu_page(
@@ -193,6 +372,10 @@ final class HMDIA_Registration_Form_Submissions {
             'title' => __( 'Submission details', 'hmdia-login-registration' ),
             'ajax_url' => admin_url( 'admin-ajax.php' ),
             'nonce' => wp_create_nonce( 'sav_filter_form_submissions' ),
+            'columns_nonce' => wp_create_nonce( 'hmdia_save_submission_columns' ),
+            'column_preferences' => self::column_preferences(),
+            'column_defaults' => self::COLUMN_DEFAULTS,
+            'column_save_error' => __( 'The column preference could not be saved. Try again.', 'hmdia-login-registration' ),
             'today' => current_datetime()->format( 'Y-m-d' ),
             'week_start' => (int) get_option( 'start_of_week', 0 ),
             'months' => array_map( static function ( $month ) { return wp_date( 'F', gmmktime( 12, 0, 0, $month, 15, 2020 ), new DateTimeZone( 'UTC' ) ); }, range( 1, 12 ) ),
@@ -229,17 +412,21 @@ final class HMDIA_Registration_Form_Submissions {
 
     /** Only reporting filters are accepted; this never changes a submission. */
     private static function normalize_filters( $input ) {
-        foreach ( array( 'status', 'period', 's', 'start', 'end', 'paged' ) as $key ) {
+        foreach ( array( 'status', 'period', 's', 'start', 'end', 'paged', 'hmdia_form' ) as $key ) {
             if ( isset( $input[ $key ] ) && ! is_string( $input[ $key ] ) && ! is_int( $input[ $key ] ) ) {
                 return new WP_Error( 'invalid_filter', __( 'Choose valid submission filters.', 'hmdia-login-registration' ) );
             }
         }
         $status = isset( $input['status'] ) ? (string) $input['status'] : 'all';
+        $form = isset( $input['hmdia_form'] ) ? (string) $input['hmdia_form'] : 'all';
         $period = isset( $input['period'] ) ? (string) $input['period'] : 'all';
         $search = isset( $input['s'] ) ? (string) $input['s'] : '';
         $paged = isset( $input['paged'] ) ? (string) $input['paged'] : '1';
         if ( ! in_array( $status, array( 'all', 'new', 'read', 'spam', 'trash' ), true ) || ! array_key_exists( $period, self::periods() ) || strlen( $search ) > 480 || false === preg_match( '/\A[\s\S]*\z/uD', $search ) || preg_match_all( '/./us', $search ) > 120 || ! preg_match( '/\A[1-9][0-9]{0,2}\z/D', $paged ) || (int) $paged > 200 ) {
             return new WP_Error( 'invalid_filter', __( 'Choose valid submission filters.', 'hmdia-login-registration' ) );
+        }
+        if ( 'all' !== $form && ! isset( self::form_filter_choices()[ $form ] ) ) {
+            return new WP_Error( 'invalid_form', __( 'Choose a valid contact form.', 'hmdia-login-registration' ) );
         }
         $today = new DateTimeImmutable( 'today', wp_timezone() );
         $start = ''; $end = '';
@@ -271,7 +458,7 @@ final class HMDIA_Registration_Form_Submissions {
             elseif ( preg_match( '/\A(3|6|12)_months\z/D', $period, $match ) ) { $first = $today->modify( 'first day of this month' )->modify( '-' . ( (int) $match[1] - 1 ) . ' months' ); }
             $start = $first->format( 'Y-m-d' ); $end = $last->format( 'Y-m-d' );
         }
-        return array( 'status' => $status, 'period' => $period, 'search' => sanitize_text_field( $search ), 'start' => $start, 'end' => $end, 'paged' => (int) $paged );
+        return array( 'status' => $status, 'period' => $period, 'search' => sanitize_text_field( $search ), 'start' => $start, 'end' => $end, 'paged' => (int) $paged, 'hmdia_form' => $form );
     }
 
     private static function request_filters() {
@@ -285,6 +472,10 @@ final class HMDIA_Registration_Form_Submissions {
         $where = array( '1=1' );
         if ( 'all' !== $filters['status'] ) { $where[] = 'status = %s'; $params[] = $filters['status']; }
         else { $where[] = "status <> 'trash'"; }
+        if ( 'all' !== $filters['hmdia_form'] ) {
+            $where[] = 'form_key = %s';
+            $params[] = $filters['hmdia_form'];
+        }
         if ( '' !== $filters['start'] && '' !== $filters['end'] ) {
             $zone = wp_timezone(); $utc = new DateTimeZone( 'UTC' );
             $first = new DateTimeImmutable( $filters['start'] . ' 00:00:00', $zone );
@@ -371,14 +562,14 @@ final class HMDIA_Registration_Form_Submissions {
         if ( ! current_user_can( 'manage_options' ) || ! self::contact_available() ) { wp_send_json_error( array( 'message' => __( 'You are not allowed to view submissions.', 'hmdia-login-registration' ) ), 403 ); }
         if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { wp_send_json_error( array( 'message' => __( 'Use a valid reporting request.', 'hmdia-login-registration' ) ), 405 ); }
         $input = wp_unslash( $_POST );
-        $allowed = array( 'action', 'nonce', 'status', 'period', 's', 'start', 'end', 'paged' );
+        $allowed = array( 'action', 'nonce', 'status', 'period', 's', 'start', 'end', 'paged', 'hmdia_form' );
         foreach ( $input as $key => $value ) { if ( ! in_array( $key, $allowed, true ) || ! is_scalar( $value ) ) { wp_send_json_error( array( 'message' => __( 'Choose valid submission filters.', 'hmdia-login-registration' ) ), 400 ); } }
         if ( ! isset( $input['nonce'] ) || ! is_string( $input['nonce'] ) || strlen( $input['nonce'] ) > 128 || ! wp_verify_nonce( $input['nonce'], 'sav_filter_form_submissions' ) ) { wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 ); }
         $filters = self::normalize_filters( $input );
         if ( is_wp_error( $filters ) ) { wp_send_json_error( array( 'message' => $filters->get_error_message() ), 400 ); }
         self::$view_filters = $filters;
         $report = self::report( $filters ); self::$view_filters = $report['filters'];
-        ob_start(); self::table( $report['rows'] ); $report['table_html'] = ob_get_clean();
+        ob_start(); self::table( $report['rows'], self::column_labels( $report['filters']['hmdia_form'] ), self::column_preferences() ); $report['table_html'] = ob_get_clean();
         ob_start(); self::pagination( $report['total'], $report['page'], 50 ); $report['pagination_html'] = ob_get_clean();
         $report['url'] = self::filter_url( array( 'paged' => $report['page'] ) );
         unset( $report['rows'] );
@@ -401,7 +592,7 @@ final class HMDIA_Registration_Form_Submissions {
     private static function filter_url( $overrides = array() ) {
         $filters = array_merge( self::request_filters(), $overrides );
         $args = array( 'page' => 'hmdia-registration-form-submissions' );
-        foreach ( array( 'status', 'period', 'search', 'start', 'end', 'paged' ) as $key ) {
+        foreach ( array( 'status', 'period', 'search', 'start', 'end', 'paged', 'hmdia_form' ) as $key ) {
             if ( isset( $filters[ $key ] ) && '' !== $filters[ $key ] && 'all' !== $filters[ $key ] ) {
                 $args[ 'search' === $key ? 's' : $key ] = $filters[ $key ];
             }
@@ -445,12 +636,48 @@ final class HMDIA_Registration_Form_Submissions {
         ?><nav class="sav-table-pagination hmdia-pagination" aria-label="<?php esc_attr_e( 'Form submissions pagination', 'hmdia-login-registration' ); ?>"><ul class="page-numbers"><?php foreach ( $links as $link ) : ?><li><?php echo wp_kses_post( $link ); ?></li><?php endforeach; ?></ul></nav><?php
     }
 
+    private static function field_labels( $row, $payload ) {
+        $snapshot = json_decode( (string) ( $row->field_labels ?? '' ), true );
+        $labels = is_array( $snapshot ) ? array_filter( $snapshot, 'is_string' ) : array();
+        if ( ! array_diff_key( $payload, $labels ) || ! class_exists( 'HMDIA_Registration_Contact_Form' ) ) {
+            return $labels;
+        }
+
+        $form_id = self::contact_form_id( $row->form_key );
+        if ( null === $form_id ) {
+            return $labels;
+        }
+        $cache_key = get_current_blog_id() . ':' . $form_id;
+        if ( ! isset( self::$historical_field_labels[ $cache_key ] ) ) {
+            if ( 0 === $form_id ) {
+                $settings = HMDIA_Registration_Contact_Form::settings();
+            } else {
+                $record = HMDIA_Registration_Contact_Form::stored_form( $form_id );
+                $settings = $record['settings'] ?? array();
+            }
+            $fields = isset( $settings['fields'] ) && is_array( $settings['fields'] ) ? $settings['fields'] : array();
+            self::$historical_field_labels[ $cache_key ] = array_filter( array_column( $fields, 'label', 'key' ), 'is_string' );
+        }
+        return $labels + self::$historical_field_labels[ $cache_key ];
+    }
+
+    private static function field_label( $key, $labels ) {
+        if ( isset( $labels[ $key ] ) && '' !== $labels[ $key ] ) {
+            return $labels[ $key ];
+        }
+        if ( preg_match( '/\A(?:field|contact)_[a-z0-9]{7,9}_[a-z0-9]{3,7}\z/D', (string) $key ) ) {
+            return __( 'Custom field', 'hmdia-login-registration' );
+        }
+        return ucwords( str_replace( array( '_', '-' ), ' ', $key ) );
+    }
+
     private static function drawer( $row ) {
         if ( ! $row ) {
             return;
         }
         $payload = json_decode( (string) $row->payload, true );
         $payload = is_array( $payload ) ? $payload : array();
+        $labels = self::field_labels( $row, $payload );
         ?>
         <div class="sav-submission-drawer" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Submission details', 'hmdia-login-registration' ); ?>">
             <a class="sav-submission-drawer-backdrop" href="<?php echo esc_url( self::filter_url() ); ?>" aria-label="<?php esc_attr_e( 'Close submission details', 'hmdia-login-registration' ); ?>"></a>
@@ -458,7 +685,7 @@ final class HMDIA_Registration_Form_Submissions {
                 <header><div><span><?php echo esc_html( $row->form_label ); ?></span><h2><?php echo esc_html( $row->subject ? $row->subject : __( '(No subject)', 'hmdia-login-registration' ) ); ?></h2></div><a class="sav-submission-drawer-close" aria-label="<?php esc_attr_e( 'Close submission details', 'hmdia-login-registration' ); ?>" href="<?php echo esc_url( self::filter_url() ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a></header>
                 <div class="sav-submission-drawer-meta"><span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span><span><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></span></div>
                 <div class="sav-submission-sender"><div class="sav-submission-avatar" aria-hidden="true"><?php echo esc_html( strtoupper( substr( $row->sender_name ? $row->sender_name : $row->sender_email, 0, 1 ) ) ); ?></div><div><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><?php if ( is_email( $row->sender_email ) ) : ?><a href="mailto:<?php echo esc_attr( $row->sender_email ); ?>"><?php echo esc_html( $row->sender_email ); ?></a><?php endif; ?></div></div>
-                <dl class="sav-submission-values"><?php foreach ( $payload as $key => $value ) : ?><div><dt><?php echo esc_html( ucwords( str_replace( '_', ' ', $key ) ) ); ?></dt><dd><?php echo nl2br( esc_html( (string) $value ) ); ?></dd></div><?php endforeach; ?></dl>
+                <dl class="sav-submission-values"><?php foreach ( $payload as $key => $value ) : ?><div><dt><?php echo esc_html( self::field_label( $key, $labels ) ); ?></dt><dd><?php echo nl2br( esc_html( (string) $value ) ); ?></dd></div><?php endforeach; ?></dl>
                 <?php do_action( 'hmdia_registration_form_submission_attachments', $row ); ?>
                 <div class="sav-submission-delivery"><span class="<?php echo $row->admin_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->admin_email_sent ? __( 'Admin email sent', 'hmdia-login-registration' ) : __( 'Admin email not sent', 'hmdia-login-registration' ) ); ?></span><span class="<?php echo $row->user_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->user_email_sent ? __( 'Confirmation sent', 'hmdia-login-registration' ) : __( 'Confirmation not sent', 'hmdia-login-registration' ) ); ?></span></div>
                 <footer><?php if ( 'spam' !== $row->status ) { self::action_form( $row->id, 'spam', __( 'Mark as spam', 'hmdia-login-registration' ) ); } else { self::action_form( $row->id, 'read', __( 'Not spam', 'hmdia-login-registration' ) ); } ?><?php self::action_form( $row->id, 'trash', __( 'Move to trash', 'hmdia-login-registration' ), 'sav-danger-action' ); ?></footer>
@@ -467,19 +694,57 @@ final class HMDIA_Registration_Form_Submissions {
         <?php
     }
 
-    private static function table( $rows ) {
+    private static function table( $rows, $columns, $preferences ) {
+        $visible = count( array_filter( array_intersect_key( $preferences, $columns ) ) ) + 2;
         ?>
-        <table class="sav-submission-table"><thead><tr><th><?php esc_html_e( 'Submission', 'hmdia-login-registration' ); ?></th><th><?php esc_html_e( 'Form', 'hmdia-login-registration' ); ?></th><th><?php esc_html_e( 'Sender', 'hmdia-login-registration' ); ?></th><th><?php esc_html_e( 'Status', 'hmdia-login-registration' ); ?></th><th><?php esc_html_e( 'Date', 'hmdia-login-registration' ); ?></th><th></th></tr></thead><tbody>
-        <?php foreach ( $rows as $row ) : ?><tr data-sav-submission-row class="<?php echo 'new' === $row->status ? 'is-new' : ''; ?>"><td><a class="sav-submission-title" href="<?php echo esc_url( self::view_url( $row->id ) ); ?>"><strong><?php echo esc_html( $row->subject ? $row->subject : __( '(No subject)', 'hmdia-login-registration' ) ); ?></strong><span>#<?php echo esc_html( $row->id ); ?></span></a></td><td><span class="sav-submission-form-chip"><?php echo esc_html( $row->form_label ); ?></span></td><td><div class="sav-submission-table-sender"><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><span><?php echo esc_html( $row->sender_email ); ?></span></div></td><td><span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span></td><td><time datetime="<?php echo esc_attr( mysql2date( 'c', $row->created_at, false ) ); ?>"><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time></td><td><a class="button sav-submission-view" href="<?php echo esc_url( self::view_url( $row->id ) ); ?>"><?php esc_html_e( 'View', 'hmdia-login-registration' ); ?></a></td></tr><?php endforeach; ?>
-        <?php if ( ! $rows ) : ?><tr><td colspan="6" class="sav-submission-empty"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span><strong><?php esc_html_e( 'No submissions found', 'hmdia-login-registration' ); ?></strong><span><?php esc_html_e( 'New valid Contact Form messages will appear here.', 'hmdia-login-registration' ); ?></span></td></tr><?php endif; ?>
-        </tbody></table>
+        <table class="sav-submission-table">
+            <thead>
+                <tr>
+                    <th scope="col"><?php esc_html_e( 'Submission', 'hmdia-login-registration' ); ?></th>
+                    <?php foreach ( $columns as $key => $label ) : ?>
+                        <th scope="col" data-hmdia-submission-column="<?php echo esc_attr( $key ); ?>" <?php echo $preferences[ $key ] ? '' : 'hidden'; ?>><?php echo esc_html( $label ); ?></th>
+                    <?php endforeach; ?>
+                    <th scope="col" aria-label="<?php esc_attr_e( 'Actions', 'hmdia-login-registration' ); ?>"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ( $rows as $row ) : ?>
+                    <?php
+                    $url = self::view_url( $row->id );
+                    $payload = isset( $columns['subject'] ) || isset( $columns['message'] ) ? json_decode( (string) $row->payload, true ) : array();
+                    $contact_fields = is_array( $payload ) && $payload ? self::contact_fields_for_columns( $row->form_key ) : array();
+                    ?>
+                    <tr data-sav-submission-row class="<?php echo 'new' === $row->status ? 'is-new' : ''; ?>">
+                        <td><a class="sav-submission-title" href="<?php echo esc_url( $url ); ?>"><strong>#<?php echo esc_html( $row->id ); ?></strong></a></td>
+                        <?php foreach ( $columns as $key => $label ) : ?>
+                            <td data-hmdia-submission-column="<?php echo esc_attr( $key ); ?>" <?php echo $preferences[ $key ] ? '' : 'hidden'; ?>>
+                                <?php if ( 'subject' === $key || 'message' === $key ) : ?>
+                                    <?php $value = in_array( $key, $contact_fields, true ) && isset( $payload[ $key ] ) && is_scalar( $payload[ $key ] ) ? trim( (string) $payload[ $key ] ) : ''; ?>
+                                    <span class="sav-submission-cell-preview"><?php echo esc_html( '' === $value ? '—' : $value ); ?></span>
+                                <?php elseif ( 'form' === $key ) : ?>
+                                    <span class="sav-submission-form-chip"><?php echo esc_html( $row->form_label ); ?></span>
+                                <?php elseif ( 'sender' === $key ) : ?>
+                                    <div class="sav-submission-table-sender"><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><span><?php echo esc_html( $row->sender_email ); ?></span></div>
+                                <?php elseif ( 'status' === $key ) : ?>
+                                    <span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span>
+                                <?php elseif ( 'date' === $key ) : ?>
+                                    <time datetime="<?php echo esc_attr( mysql2date( 'c', $row->created_at, false ) ); ?>"><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time>
+                                <?php endif; ?>
+                            </td>
+                        <?php endforeach; ?>
+                        <td><a class="button sav-submission-view" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'View', 'hmdia-login-registration' ); ?></a></td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if ( ! $rows ) : ?><tr><td colspan="<?php echo esc_attr( $visible ); ?>" class="sav-submission-empty"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span><strong><?php esc_html_e( 'No submissions found', 'hmdia-login-registration' ); ?></strong><span><?php esc_html_e( 'New valid Contact Form messages will appear here.', 'hmdia-login-registration' ); ?></span></td></tr><?php endif; ?>
+            </tbody>
+        </table>
         <?php
     }
 
     public function page() {
         if ( ! self::contact_available() ) { wp_die( esc_html__( 'The HMDIA Contact Form is unavailable.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) ); }
         if ( ! current_user_can( 'manage_options' ) ) { return; }
-        HMDIA_Registration_Security::require_get_shape( array( 'status', 'period', 's', 'start', 'end', 'paged', 'submission', '_sav_read_nonce' ) );
+        HMDIA_Registration_Security::require_get_shape( array( 'status', 'period', 's', 'start', 'end', 'paged', 'submission', '_sav_read_nonce', 'hmdia_form' ) );
         self::ensure_table(); self::maybe_cleanup();
         global $wpdb;
         $filters = self::request_filters(); self::$view_filters = $filters;
@@ -497,17 +762,44 @@ final class HMDIA_Registration_Form_Submissions {
             }
         }
         $report = self::report( $filters ); $filters = $report['filters']; self::$view_filters = $filters;
+        $forms = self::form_filter_choices();
+        $columns = self::column_labels( $filters['hmdia_form'] );
+        $preferences = self::column_preferences();
         ?>
         <div class="wrap sav-admin-wrap sav-form-submissions-page">
-            <header class="sav-submissions-heading sav-submissions-primary-header"><h1><?php esc_html_e( 'Form Submissions', 'hmdia-login-registration' ); ?></h1><form method="post" data-sav-submission-export action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="hmdia_registration_export_form_submissions"><?php foreach ( array( 'status', 'period', 'search', 'start', 'end' ) as $key ) : ?><input type="hidden" name="<?php echo esc_attr( 'search' === $key ? 's' : $key ); ?>" value="<?php echo esc_attr( $filters[ $key ] ); ?>"><?php endforeach; ?><?php wp_nonce_field( 'sav_export_form_submissions' ); ?><button type="submit" class="button"><span class="dashicons dashicons-download" aria-hidden="true"></span><span><?php esc_html_e( 'Export CSV', 'hmdia-login-registration' ); ?></span></button></form></header>
+            <header class="sav-submissions-heading sav-submissions-primary-header"><h1><?php esc_html_e( 'Form Submissions', 'hmdia-login-registration' ); ?></h1><form method="post" data-sav-submission-export action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="hmdia_registration_export_form_submissions"><?php foreach ( array( 'status', 'period', 'search', 'start', 'end', 'hmdia_form' ) as $key ) : ?><input type="hidden" name="<?php echo esc_attr( 'search' === $key ? 's' : $key ); ?>" value="<?php echo esc_attr( $filters[ $key ] ); ?>"><?php endforeach; ?><?php wp_nonce_field( 'sav_export_form_submissions' ); ?><button type="submit" class="button"><span class="dashicons dashicons-download" aria-hidden="true"></span><span><?php esc_html_e( 'Export CSV', 'hmdia-login-registration' ); ?></span></button></form></header>
             <div class="sav-submission-metrics">
                 <?php foreach ( array( 'all' => array( __( 'All', 'hmdia-login-registration' ), 'dashicons-list-view' ), 'new' => array( __( 'New', 'hmdia-login-registration' ), 'dashicons-email-alt' ), 'read' => array( __( 'Read', 'hmdia-login-registration' ), 'dashicons-yes-alt' ), 'spam' => array( __( 'Spam', 'hmdia-login-registration' ), 'dashicons-shield' ), 'total' => array( __( 'Total', 'hmdia-login-registration' ), 'dashicons-forms' ) ) as $key => $metric ) : $status = 'total' === $key ? 'all' : $key; $selected = 'total' !== $key && $filters['status'] === $status; $count_key = 'all' === $key ? 'total' : $key; ?><a class="sav-submission-metric is-<?php echo esc_attr( $key ); ?><?php echo $selected ? ' is-active' : ''; ?>" data-sav-submission-status="<?php echo esc_attr( $status ); ?>" aria-current="<?php echo $selected ? 'true' : 'false'; ?>" href="<?php echo esc_url( self::filter_url( array( 'status' => $status, 'paged' => 1 ) ) ); ?>"><span class="dashicons <?php echo esc_attr( $metric[1] ); ?>" aria-hidden="true"></span><div><strong><?php echo esc_html( number_format_i18n( $report['counts'][ $count_key ] ) ); ?></strong><span><?php echo esc_html( $metric[0] ); ?></span></div></a><?php endforeach; ?>
             </div>
             <section class="sav-submission-chart"><header><h2><?php esc_html_e( 'Submission activity', 'hmdia-login-registration' ); ?></h2><div><button type="button" data-sav-submission-chart-type="line" aria-pressed="true" aria-label="<?php esc_attr_e( 'Line chart', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-chart-line" aria-hidden="true"></span></button><button type="button" data-sav-submission-chart-type="bar" aria-pressed="false" aria-label="<?php esc_attr_e( 'Bar chart', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-chart-bar" aria-hidden="true"></span></button></div></header><div data-sav-submission-chart></div><script type="application/json" id="sav-submission-chart-data"><?php echo wp_json_encode( $report['chart'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?></script></section>
             <article class="sav-card sav-submissions-card">
-                <form method="get" class="sav-submission-filters"><input type="hidden" name="page" value="hmdia-registration-form-submissions"><label class="sav-submission-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" name="s" value="<?php echo esc_attr( $filters['search'] ); ?>" aria-label="<?php esc_attr_e( 'Search submissions', 'hmdia-login-registration' ); ?>" placeholder="<?php esc_attr_e( 'Search sender, email or subject', 'hmdia-login-registration' ); ?>"></label><select name="status" aria-label="<?php esc_attr_e( 'Status', 'hmdia-login-registration' ); ?>"><option value="all"><?php esc_html_e( 'All statuses', 'hmdia-login-registration' ); ?></option><?php foreach ( array( 'new', 'read', 'spam', 'trash' ) as $status ) : ?><option value="<?php echo esc_attr( $status ); ?>" <?php selected( $filters['status'], $status ); ?>><?php echo esc_html( self::status_label( $status ) ); ?></option><?php endforeach; ?></select><span data-sav-submission-date></span><span data-sav-submission-native-dates><select name="period" aria-label="<?php esc_attr_e( 'Period', 'hmdia-login-registration' ); ?>"><?php foreach ( self::periods() as $value => $label ) : ?><option value="<?php echo esc_attr( $value ); ?>" <?php selected( $filters['period'], $value ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select><input type="date" name="start" aria-label="<?php esc_attr_e( 'Start date', 'hmdia-login-registration' ); ?>" value="<?php echo esc_attr( $filters['start'] ); ?>"><input type="date" name="end" aria-label="<?php esc_attr_e( 'End date', 'hmdia-login-registration' ); ?>" value="<?php echo esc_attr( $filters['end'] ); ?>"></span><noscript><button type="submit" class="button"><?php esc_html_e( 'Apply filters', 'hmdia-login-registration' ); ?></button></noscript></form>
+                <form method="get" class="sav-submission-filters<?php echo count( $forms ) > 1 ? ' has-form-filter' : ''; ?>"><input type="hidden" name="page" value="hmdia-registration-form-submissions"><label class="sav-submission-search"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" name="s" value="<?php echo esc_attr( $filters['search'] ); ?>" aria-label="<?php esc_attr_e( 'Search submissions', 'hmdia-login-registration' ); ?>" placeholder="<?php esc_attr_e( 'Search sender, email or subject', 'hmdia-login-registration' ); ?>"></label><select name="status" aria-label="<?php esc_attr_e( 'Status', 'hmdia-login-registration' ); ?>"><option value="all"><?php esc_html_e( 'All statuses', 'hmdia-login-registration' ); ?></option><?php foreach ( array( 'new', 'read', 'spam', 'trash' ) as $status ) : ?><option value="<?php echo esc_attr( $status ); ?>" <?php selected( $filters['status'], $status ); ?>><?php echo esc_html( self::status_label( $status ) ); ?></option><?php endforeach; ?></select>
+                    <?php if ( count( $forms ) > 1 ) : ?>
+                        <select name="hmdia_form" aria-label="<?php esc_attr_e( 'Contact form', 'hmdia-login-registration' ); ?>">
+                            <option value="all"><?php esc_html_e( 'All forms', 'hmdia-login-registration' ); ?></option>
+                            <?php foreach ( $forms as $value => $label ) : ?>
+                                <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $filters['hmdia_form'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                    <div class="sav-submission-filter-actions">
+                        <span data-sav-submission-date></span>
+                        <button type="button" class="sav-submission-columns-trigger" data-hmdia-submission-columns aria-expanded="false" aria-controls="hmdia-submission-columns" hidden><span class="dashicons dashicons-editor-table" aria-hidden="true"></span><?php esc_html_e( 'Columns', 'hmdia-login-registration' ); ?></button>
+                        <section id="hmdia-submission-columns" class="sav-submission-columns-popover" aria-labelledby="hmdia-submission-columns-heading" hidden>
+                            <header>
+                                <h2 id="hmdia-submission-columns-heading"><?php esc_html_e( 'Table columns', 'hmdia-login-registration' ); ?></h2>
+                                <button type="button" class="sav-submission-columns-close" aria-label="<?php esc_attr_e( 'Close table columns', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+                            </header>
+                            <div data-hmdia-submission-column-switches></div>
+                            <footer><button type="button" class="sav-submission-columns-reset"><?php esc_html_e( 'Reset columns', 'hmdia-login-registration' ); ?></button></footer>
+                        </section>
+                    </div>
+                    <span data-sav-submission-native-dates><select name="period" aria-label="<?php esc_attr_e( 'Period', 'hmdia-login-registration' ); ?>"><?php foreach ( self::periods() as $value => $label ) : ?><option value="<?php echo esc_attr( $value ); ?>" <?php selected( $filters['period'], $value ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select><input type="date" name="start" aria-label="<?php esc_attr_e( 'Start date', 'hmdia-login-registration' ); ?>" value="<?php echo esc_attr( $filters['start'] ); ?>"><input type="date" name="end" aria-label="<?php esc_attr_e( 'End date', 'hmdia-login-registration' ); ?>" value="<?php echo esc_attr( $filters['end'] ); ?>"></span>
+                    <noscript><button type="submit" class="button"><?php esc_html_e( 'Apply filters', 'hmdia-login-registration' ); ?></button></noscript>
+                </form>
+                <p class="sav-submission-column-error" data-hmdia-submission-column-error role="alert" hidden></p>
                 <p data-sav-submission-filter-status role="status" aria-live="polite" hidden></p>
-                <div class="sav-submission-table-wrap"><?php self::table( $report['rows'] ); ?></div>
+                <div class="sav-submission-table-wrap"><?php self::table( $report['rows'], $columns, $preferences ); ?></div>
                 <div data-sav-submission-pagination><?php self::pagination( $report['total'], $report['page'], 50 ); ?></div>
             </article>
             <?php self::drawer( $open_row ); ?>
@@ -562,7 +854,7 @@ final class HMDIA_Registration_Form_Submissions {
             wp_die( esc_html__( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) );
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( 'status', 'period', 's', 'start', 'end', '_wpnonce' ) );
+        HMDIA_Registration_Security::require_post_shape( array( 'status', 'period', 's', 'start', 'end', '_wpnonce', 'hmdia_form' ) );
         if ( ! self::contact_available() ) {
             wp_die( esc_html__( 'The HMDIA Contact Form is unavailable.', 'hmdia-login-registration' ), esc_html__( 'Contact Form unavailable', 'hmdia-login-registration' ), array( 'response' => 403 ) );
         }
@@ -599,13 +891,15 @@ final class HMDIA_Registration_Form_Submissions {
         $data = array();
         foreach ( $rows as $row ) {
             $payload = json_decode( (string) $row->payload, true );
+            $payload = is_array( $payload ) ? $payload : array();
+            $labels = self::field_labels( $row, $payload );
             $items = array(
                 array( 'name' => __( 'Form', 'hmdia-login-registration' ), 'value' => $row->form_label ),
                 array( 'name' => __( 'Subject', 'hmdia-login-registration' ), 'value' => $row->subject ),
                 array( 'name' => __( 'Submitted', 'hmdia-login-registration' ), 'value' => $row->created_at ),
             );
-            foreach ( is_array( $payload ) ? $payload : array() as $key => $value ) {
-                $items[] = array( 'name' => ucwords( str_replace( '_', ' ', $key ) ), 'value' => (string) $value );
+            foreach ( $payload as $key => $value ) {
+                $items[] = array( 'name' => self::field_label( $key, $labels ), 'value' => (string) $value );
             }
             $data[] = array( 'group_id' => 'hmdia-form-submissions', 'group_label' => __( 'HMDIA form submissions', 'hmdia-login-registration' ), 'item_id' => 'hmdia-form-submission-' . $row->id, 'data' => $items );
         }

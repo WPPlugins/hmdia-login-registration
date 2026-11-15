@@ -18,8 +18,10 @@
         if (!row) return;
         var summary = row.querySelector('[data-ui-cf-summary],[data-sav-contact-field-summary]');
         var builder = row.closest('[data-ui-registration-fields-builder],[data-sav-contact-builder]') || row.parentElement;
-        var fallback = builder.querySelector('[data-ui-add-custom-field],[data-sav-contact-add-field]');
         var previous = row.previousElementSibling, next = row.nextElementSibling;
+        var markerSelector = '.hmdia-builder-insert-gap,[data-hmdia-pro-flow-break]';
+        while (previous && previous.matches(markerSelector)) previous = previous.previousElementSibling;
+        while (next && next.matches(markerSelector)) next = next.nextElementSibling;
         var neighbour = next || previous;
         var focusAfter = neighbour && neighbour.querySelector('[data-ui-cf-toggle],[data-ui-core-toggle],[data-sav-contact-row-toggle]');
         var overlay = document.createElement('div'); overlay.className = 'hmdia-field-remove-confirm';
@@ -48,6 +50,7 @@
             document.body.style.overflow = originalOverflow;
             if (confirmed && trigger.isConnected && !trigger.disabled && row.isConnected) {
                 allowed.add(trigger); trigger.click(); allowed.delete(trigger);
+                var fallback = builder.querySelector('[data-hmdia-builder-insert="end"],[data-ui-add-custom-field],[data-sav-contact-add-field]');
                 var target = focusAfter && focusAfter.isConnected ? focusAfter : fallback;
                 if (target && target.isConnected) target.focus({preventScroll:true});
             } else if (trigger.isConnected) trigger.focus({preventScroll:true});

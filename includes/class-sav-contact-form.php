@@ -12,17 +12,30 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class HMDIA_Registration_Contact_Form {
     const OPTION = 'hmdia_registration_contact_form_settings';
+    const MULTIPLE_API_VERSION = 1;
+    const DESIGNER_PREVIEW_SHORTCODE = true;
+    const COMPLETED_FORM_HOOK = true;
+    const POST_TYPE = 'hmdia_contact_form';
+    const FORM_META = '_hmdia_contact_form_settings';
+    const COPY_RECIPIENT_KEYS = array( 'email_admin_cc', 'email_admin_bcc', 'email_user_cc', 'email_user_bcc' );
+    const SPAM_DEFAULTS = array( 'captcha_enabled' => 0, 'honeypot_enabled' => 1 );
+    const LEGACY_SPAM_OPTION = 'hmdia_registration_contact_spam_legacy_defaults';
 
     private $frontend;
+    private static $posted_fields;
+    private static $validated_fields;
 
     public function __construct( HMDIA_Registration_Frontend $frontend ) {
         $this->frontend = $frontend;
 
+        add_action( 'init', array( __CLASS__, 'capture_legacy_spam_defaults' ), 5 );
         add_action( 'init', array( $this, 'register_shortcode' ) );
         add_action( 'wp_ajax_nopriv_hmdia_registration_contact_submit', array( $this, 'submit' ) );
         add_action( 'wp_ajax_hmdia_registration_contact_submit', array( $this, 'submit' ) );
         add_action( 'hmdia_settings_saved', array( __CLASS__, 'save_settings' ), 20, 3 );
         add_action( 'hmdia_settings_section_reset', array( __CLASS__, 'reset_settings' ) );
+        add_filter( 'hmdia_registration_settings_extension_error', array( __CLASS__, 'validate_field_keys' ), 5 );
+        add_filter( 'hmdia_registration_settings_extension_error', array( __CLASS__, 'validate_default_email_copies' ), 5 );
 
         add_filter( 'hmdia_email_types', array( __CLASS__, 'email_types' ) );
         add_filter( 'hmdia_email_preview_types', array( __CLASS__, 'email_preview_types' ) );
@@ -86,11 +99,15 @@ final class HMDIA_Registration_Contact_Form {
             'email_admin_active'      => 1,
             'email_admin_subject'     => __( 'New contact message from {name}', 'hmdia-login-registration' ),
             'email_admin_body'        => __( '<h2>New contact message</h2><p>A new message was submitted through {site_name}.</p><p><strong>From:</strong> {name} ({email})</p><p><strong>Subject:</strong> {subject}</p>{all_fields}', 'hmdia-login-registration' ),
+            'email_admin_cc'          => '',
+            'email_admin_bcc'         => '',
             'email_user_active'       => 1,
             'email_user_subject'      => __( 'We received your message', 'hmdia-login-registration' ),
             'email_user_body'         => __( '<h2>Thanks for contacting us</h2><p>Hello {name},</p><p>We received your message and will reply as soon as possible.</p><p><strong>Your subject:</strong> {subject}</p>', 'hmdia-login-registration' ),
+            'email_user_cc'           => '',
+            'email_user_bcc'          => '',
             'fields'                  => self::default_fields(),
-        );
+        ) + self::SPAM_DEFAULTS;
     }
 
     private static function default_fields() {
@@ -106,9 +123,8 @@ final class HMDIA_Registration_Contact_Form {
     /**
      * Match a built-in field by its non-editable type and default label.
      *
-     * Field keys are intentionally hidden in the builder. Numeric-only keys
-     * can therefore only come from malformed or externally modified request
-     * data, never from a key chosen by an administrator.
+     * This is only used to repair legacy numeric keys. The field builder
+     * uses the original stored identity to identify the built-in fields.
      */
     private static function core_field_role( $field ) {
         if ( ! is_array( $field ) ) {
@@ -461,20 +477,133 @@ final class HMDIA_Registration_Contact_Form {
         self::purge_page_cache();
     }
 
-    public static function settings() {
+    public static function multiple_available() {
+        return class_exists( 'HMDIA_Login_Pro_Contact_Forms' ) && self::available() && HMDIA_Registration_Features::available( 'multiple-contact-forms' );
+    }
+
+    /** Read only plugin-owned records. Also used for retention after Pro is deactivated. */
+    public static function stored_form( $form_id ) {
+        $post = get_post( $form_id );
+        if ( ! $post || self::POST_TYPE !== $post->post_type || 'draft' !== $post->post_status ) {
+            return array();
+        }
+        $record = get_post_meta( $form_id, self::FORM_META, true );
+        return is_array( $record ) && isset( $record['name'], $record['settings'] ) && is_string( $record['name'] ) && is_array( $record['settings'] ) ? $record : array();
+    }
+
+    public static function form_choices() {
+        $choices = array( 0 => __( 'Default contact form', 'hmdia-login-registration' ) );
+        if ( self::multiple_available() ) {
+            foreach ( HMDIA_Login_Pro_Contact_Forms::additional_forms() as $post ) {
+                $record = self::stored_form( $post->ID );
+                if ( $record ) {
+                    $choices[ $post->ID ] = $record['name'];
+                }
+            }
+        }
+        return $choices;
+    }
+
+    public static function form_retention_days( $form_id ) {
+        $record = $form_id ? self::stored_form( $form_id ) : array( 'settings' => self::settings() );
+        return isset( $record['settings']['retention_days'] ) ? (int) $record['settings']['retention_days'] : null;
+    }
+
+    private static function selected_designer_form() {
+        if ( ! self::multiple_available() ) {
+            return 0;
+        }
+        $form_id = self::parse_form_id( HMDIA_Registration_Security::get_scalar( 'hmdia_contact_form', 20 ) );
+        return $form_id > 0 && self::stored_form( $form_id ) ? $form_id : 0;
+    }
+
+    public static function parse_form_id( $value ) {
+        if ( null === $value || '' === $value || '0' === $value ) {
+            return 0;
+        }
+        return is_scalar( $value ) && preg_match( '/\A[1-9][0-9]*\z/D', (string) $value ) && (string) (int) $value === (string) $value ? (int) $value : -1;
+    }
+
+    private static function shortcode_text( $form_id ) {
+        return $form_id ? sprintf( '[hmdia_contact_form id="%d"]', $form_id ) : '[hmdia_contact_form]';
+    }
+
+    private static function supports_email_copies( $form_id ) {
+        return ! $form_id || defined( 'HMDIA_Registration_Contact_Emails::COPY_RECIPIENTS' );
+    }
+
+    /** Preserve the effective protection of forms saved before the per-form switches. */
+    private static function legacy_spam_defaults() {
+        $saved = get_option( 'hmdia_registration_settings', false );
+        if ( false === $saved ) {
+            return self::SPAM_DEFAULTS;
+        }
+        $settings = wp_parse_args( is_array( $saved ) ? $saved : array(), HMDIA_Registration_Settings::defaults() );
+        $captcha = ! empty( $settings['captcha_contact'] );
+        return array(
+            'captcha_enabled'  => (int) $captcha,
+            'honeypot_enabled' => (int) ( $captcha && ! empty( $settings['honeypot_enabled'] ) ),
+        );
+    }
+
+    public static function capture_legacy_spam_defaults() {
+        if ( false === get_option( self::LEGACY_SPAM_OPTION, false ) ) {
+            add_option( self::LEGACY_SPAM_OPTION, self::legacy_spam_defaults(), '', false );
+        }
+    }
+
+    /**
+     * Each missing setting inherits the original policy, independently of
+     * other forms and later changes to the global honeypot.
+     */
+    private static function spam_settings( $input ) {
+        $settings = array();
+        $legacy = null;
+        foreach ( self::SPAM_DEFAULTS as $key => $default ) {
+            if ( in_array( $input[ $key ] ?? null, array( 0, '0', false, 1, '1', true ), true ) ) {
+                $settings[ $key ] = (int) $input[ $key ];
+                continue;
+            }
+            if ( null === $legacy ) {
+                $legacy = get_option( self::LEGACY_SPAM_OPTION, false );
+                $legacy = is_array( $legacy ) ? $legacy : self::legacy_spam_defaults();
+            }
+            $settings[ $key ] = isset( $legacy[ $key ] ) ? (int) (bool) $legacy[ $key ] : $default;
+        }
+        return $settings;
+    }
+
+    public static function settings( $form_id = 0 ) {
+        if ( $form_id ) {
+            $record = self::multiple_available() && $form_id > 0 ? self::stored_form( $form_id ) : array();
+            if ( ! $record ) {
+                return array();
+            }
+            $default = self::settings();
+            $email_settings = HMDIA_Registration_Contact_Emails::effective_settings( $form_id, $default );
+            $settings = array_replace( $default, $record['settings'], $email_settings, self::spam_settings( $record['settings'] ) );
+            foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
+                $settings[ $key ] = self::supports_email_copies( $form_id ) ? self::stored_email_copy_list( $email_settings[ $key ] ?? '' ) : '';
+            }
+            $settings['fields'] = self::sanitize_fields( $settings['fields'] );
+            return $settings;
+        }
         $saved = get_option( self::OPTION, array() );
         $saved = is_array( $saved ) ? $saved : array();
         $defaults = self::defaults();
         // Preserve the visual meaning of 2.0.31 settings without rewriting the
         // option: labels inherited Text color and a future button border should
         // inherit the saved Button background until the administrator chooses it.
-        if ( ! array_key_exists( 'label_color', $saved ) && isset( $saved['text'] ) && sanitize_hex_color( $saved['text'] ) ) {
-            $defaults['label_color'] = sanitize_hex_color( $saved['text'] );
+        if ( ! array_key_exists( 'label_color', $saved ) && isset( $saved['text'] ) && HMDIA_Registration_Security::sanitize_design_color( $saved['text'] ) ) {
+            $defaults['label_color'] = HMDIA_Registration_Security::sanitize_design_color( $saved['text'] );
         }
-        if ( ! array_key_exists( 'button_border', $saved ) && isset( $saved['button_background'] ) && sanitize_hex_color( $saved['button_background'] ) ) {
-            $defaults['button_border'] = sanitize_hex_color( $saved['button_background'] );
+        if ( ! array_key_exists( 'button_border', $saved ) && isset( $saved['button_background'] ) && HMDIA_Registration_Security::sanitize_design_color( $saved['button_background'] ) ) {
+            $defaults['button_border'] = HMDIA_Registration_Security::sanitize_design_color( $saved['button_background'] );
         }
-        $settings = wp_parse_args( $saved, $defaults );
+        $settings = array_replace( $defaults, $saved, self::spam_settings( $saved ) );
+        foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
+            $settings[ $key ] = self::stored_email_copy_list( $settings[ $key ] );
+        }
         $settings['fields'] = self::sanitize_fields( isset( $settings['fields'] ) ? $settings['fields'] : array() );
         return $settings;
     }
@@ -510,9 +639,24 @@ final class HMDIA_Registration_Contact_Form {
         wp_localize_script( 'hmdia-registration-contact-multiselect', 'HMDIA_Contact_Multiselect_Text', self::multiselect_strings() );
     }
 
-    public static function active() {
-        $settings = self::settings();
+    public static function active( $form_id = 0 ) {
+        $settings = self::settings( $form_id );
         return self::available() && ! empty( $settings['enabled'] );
+    }
+
+    public static function any_active() {
+        if ( self::active() ) {
+            return true;
+        }
+        if ( self::multiple_available() ) {
+            foreach ( HMDIA_Login_Pro_Contact_Forms::additional_forms() as $post ) {
+                $record = self::stored_form( $post->ID );
+                if ( ! empty( $record['settings']['enabled'] ) ) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static function field_types() {
@@ -620,7 +764,7 @@ final class HMDIA_Registration_Contact_Form {
             $field = array(
                 'key'         => $key,
                 'type'        => $type,
-                'label'       => substr( $label, 0, 80 ),
+                'label'       => function_exists( 'mb_substr' ) ? mb_substr( $label, 0, 80, 'UTF-8' ) : implode( '', array_slice( preg_split( '//u', $label, -1, PREG_SPLIT_NO_EMPTY ) ?: array(), 0, 80 ) ),
                 'placeholder' => $placeholder,
                 'required'    => ! empty( $raw['required'] ) ? 1 : 0,
                 'options'     => array_values( array_unique( $options ) ),
@@ -628,6 +772,7 @@ final class HMDIA_Registration_Contact_Form {
                 'layout'      => $layout,
                 'column'      => $column,
             );
+            $field += HMDIA_Registration_Field_Keys::metadata( $raw, $key, 'contact' );
             if ( in_array( $type, array( 'tel', 'country' ), true ) ) {
                 $field['default_country'] = self::phone_default_country( isset( $raw['default_country'] ) ? $raw['default_country'] : '' );
             }
@@ -643,13 +788,44 @@ final class HMDIA_Registration_Contact_Form {
             $fields[] = $field;
         }
 
-        return $fields;
+        return HMDIA_Registration_Field_Keys::suggest_existing( $fields, 'contact' );
+    }
+
+    public static function validate_field_keys( $error ) {
+        if ( is_wp_error( $error ) || ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value(), 'sav_save_settings' ) ) {
+            return $error;
+        }
+
+        self::$posted_fields = null;
+        self::$validated_fields = null;
+        $raw = HMDIA_Registration_Security::post_array( 'hmdia_contact' );
+        foreach ( array_intersect_key( $raw ?? array(), self::SPAM_DEFAULTS ) as $value ) {
+            if ( ! in_array( $value, array( '0', '1' ), true ) ) {
+                return new WP_Error( 'hmdia_contact_spam_setting', __( 'The spam protection settings are invalid. Reload the page and try again.', 'hmdia-login-registration' ) );
+            }
+        }
+        if ( ! array_key_exists( 'fields', $raw ?? array() ) ) {
+            return $error;
+        }
+
+        $form_id = self::parse_form_id( HMDIA_Registration_Security::post_scalar( 'hmdia_contact_edit_id', 20 ) );
+        $current = self::settings( $form_id );
+        if ( ! $current ) {
+            return $error;
+        }
+        $resolved = HMDIA_Registration_Field_Keys::resolve( $raw['fields'], $current['fields'], 'contact' );
+        if ( is_wp_error( $resolved ) ) {
+            return $resolved;
+        }
+        self::$posted_fields = $raw['fields'];
+        self::$validated_fields = $resolved;
+        return $error;
     }
 
     public static function sanitize_settings( $raw ) {
         $defaults = self::defaults();
         $raw = is_array( $raw ) ? $raw : array();
-        $out = $defaults;
+        $out = array_replace( $defaults, self::spam_settings( $raw ) );
         foreach ( array( 'enabled', 'store_submissions', 'email_admin_active', 'email_user_active' ) as $key ) {
             $out[ $key ] = ! empty( $raw[ $key ] ) ? 1 : 0;
         }
@@ -692,7 +868,7 @@ final class HMDIA_Registration_Contact_Form {
         $field_border_style = isset( $raw['field_border_style'] ) ? sanitize_key( (string) $raw['field_border_style'] ) : $defaults['field_border_style'];
         $out['field_border_style'] = in_array( $field_border_style, array( 'solid', 'dashed', 'dotted', 'double', 'none' ), true ) ? $field_border_style : $defaults['field_border_style'];
         foreach ( array( 'background', 'text', 'muted', 'border', 'label_color', 'required_mark_color', 'field_background', 'field_text', 'field_border', 'button_background', 'button_text', 'button_border' ) as $key ) {
-            $out[ $key ] = isset( $raw[ $key ] ) && sanitize_hex_color( $raw[ $key ] ) ? sanitize_hex_color( $raw[ $key ] ) : $defaults[ $key ];
+            $out[ $key ] = HMDIA_Registration_Security::sanitize_design_color( $raw[ $key ] ?? '' ) ?: $defaults[ $key ];
         }
         foreach ( array( 'email_admin_subject', 'email_user_subject' ) as $key ) {
             $out[ $key ] = isset( $raw[ $key ] ) ? substr( sanitize_text_field( (string) $raw[ $key ] ), 0, 240 ) : $defaults[ $key ];
@@ -700,7 +876,16 @@ final class HMDIA_Registration_Contact_Form {
         foreach ( array( 'email_admin_body', 'email_user_body' ) as $key ) {
             $out[ $key ] = isset( $raw[ $key ] ) ? wp_kses_post( (string) $raw[ $key ] ) : $defaults[ $key ];
         }
-        $out['fields'] = array_key_exists( 'fields', $raw ) ? self::sanitize_fields( $raw['fields'] ) : ( isset( $raw['fields_present'] ) && is_scalar( $raw['fields_present'] ) && '1' === (string) $raw['fields_present'] ? array() : self::settings()['fields'] );
+        foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
+            $out[ $key ] = self::stored_email_copy_list( $raw[ $key ] ?? '' );
+        }
+        if ( array_key_exists( 'fields', $raw ) ) {
+            // Both Core and Pro sanitize the same rows staged before the settings save.
+            $fields = null !== self::$validated_fields && self::$posted_fields === $raw['fields'] ? self::$validated_fields : $raw['fields'];
+            $out['fields'] = self::sanitize_fields( $fields );
+        } else {
+            $out['fields'] = isset( $raw['fields_present'] ) && is_scalar( $raw['fields_present'] ) && '1' === (string) $raw['fields_present'] ? array() : self::settings()['fields'];
+        }
         return $out;
     }
 
@@ -714,8 +899,24 @@ final class HMDIA_Registration_Contact_Form {
         }
         $raw = wp_unslash( $_POST['hmdia_contact'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- save_settings() calls sanitize_settings() before update_option; it runs through Core manage_options/nonce-verified saving.
         $current = self::settings();
+        $form_id = self::parse_form_id( HMDIA_Registration_Security::post_scalar( 'hmdia_contact_edit_id', 20 ) );
+        if ( 0 !== $form_id ) {
+            // The form editor and email editor share the settings page but can select different forms.
+            $email_keys = array_flip( array_merge( array( 'recipient_email' ), self::email_template_keys() ) );
+            $email_input = array_intersect_key( $raw, $email_keys );
+            if ( ! $email_input ) {
+                return;
+            }
+            $raw = array_replace( array_diff_key( $current, $email_keys ), $email_input );
+        }
         if ( ! array_key_exists( 'recipient_email', $raw ) ) {
             $raw['recipient_email'] = $current['recipient_email'];
+        }
+        $raw += array_intersect_key( $current, self::SPAM_DEFAULTS );
+        foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
+            if ( ! array_key_exists( $key, $raw ) ) {
+                $raw[ $key ] = $current[ $key ];
+            }
         }
         // The Contact email source is intentionally absent while the form is inactive.
         // Preserve its saved templates instead of treating missing inputs as a reset.
@@ -741,11 +942,11 @@ final class HMDIA_Registration_Contact_Form {
             $current = self::settings();
             $defaults = self::defaults();
             if ( 'forms' === $section ) {
-                foreach ( array( 'email_admin_active', 'email_admin_subject', 'email_admin_body', 'email_user_active', 'email_user_subject', 'email_user_body' ) as $email_key ) {
+                foreach ( self::email_template_keys() as $email_key ) {
                     $defaults[ $email_key ] = $current[ $email_key ];
                 }
             } elseif ( 'emails' === $section ) {
-                foreach ( array_diff( array_keys( $current ), array( 'email_admin_active', 'email_admin_subject', 'email_admin_body', 'email_user_active', 'email_user_subject', 'email_user_body' ) ) as $form_key ) {
+                foreach ( array_diff( array_keys( $current ), self::email_template_keys() ) as $form_key ) {
                     $defaults[ $form_key ] = $current[ $form_key ];
                 }
             }
@@ -753,6 +954,55 @@ final class HMDIA_Registration_Contact_Form {
                 self::purge_page_cache();
             }
         }
+    }
+
+    private static function email_template_keys() {
+        return array_merge( array( 'email_admin_active', 'email_admin_subject', 'email_admin_body', 'email_user_active', 'email_user_subject', 'email_user_body' ), self::COPY_RECIPIENT_KEYS );
+    }
+
+    public static function validate_email_copy_list( $value ) {
+        $error = new WP_Error( 'hmdia_contact_email_copies', __( 'Enter up to 20 valid email addresses in each Cc or Bcc field, separated by commas.', 'hmdia-login-registration' ) );
+        if ( ! is_string( $value ) || strlen( $value ) > 4096 || preg_match( '/[\x00-\x1F\x7F]/', $value ) ) {
+            return $error;
+        }
+        if ( '' === trim( $value ) ) {
+            return '';
+        }
+        $addresses = explode( ',', $value );
+        if ( count( $addresses ) > 20 ) {
+            return $error;
+        }
+        $valid = array();
+        foreach ( $addresses as $address ) {
+            $address = trim( $address );
+            if ( strlen( $address ) > 254 || ! is_email( $address ) || sanitize_email( $address ) !== $address ) {
+                return $error;
+            }
+            $valid[ strtolower( $address ) ] = $valid[ strtolower( $address ) ] ?? $address;
+        }
+        $normalized = implode( ', ', $valid );
+        return strlen( $normalized ) <= 4096 ? $normalized : $error;
+    }
+
+    private static function stored_email_copy_list( $value ) {
+        $addresses = self::validate_email_copy_list( $value );
+        return is_wp_error( $addresses ) ? '' : $addresses;
+    }
+
+    public static function validate_default_email_copies( $error ) {
+        if ( is_wp_error( $error ) || ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value(), 'sav_save_settings' ) ) {
+            return $error;
+        }
+        $raw = HMDIA_Registration_Security::post_array( 'hmdia_contact' ) ?? array();
+        foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
+            if ( array_key_exists( $key, $raw ) ) {
+                $validated = self::validate_email_copy_list( $raw[ $key ] );
+                if ( is_wp_error( $validated ) ) {
+                    return $validated;
+                }
+            }
+        }
+        return $error;
     }
 
     public function register_shortcode() {
@@ -817,12 +1067,12 @@ final class HMDIA_Registration_Contact_Form {
     }
 
     /** Resolve the assigned reusable design and expose Contact-scoped CSS vars. */
-    private static function form_style( $settings ) {
+    private static function form_style( $settings, $form_id = 0 ) {
         if ( ! class_exists( 'HMDIA_Registration_Form_Design_Templates' ) ) {
             return self::legacy_form_style( $settings );
         }
 
-        $design = HMDIA_Registration_Form_Design_Templates::resolve( 'contact' );
+        $design = HMDIA_Registration_Form_Design_Templates::resolve( HMDIA_Registration_Form_Design_Templates::contact_surface( $form_id ) );
         if ( ! is_array( $design ) ) {
             return self::legacy_form_style( $settings );
         }
@@ -950,6 +1200,8 @@ final class HMDIA_Registration_Contact_Form {
             $variables['--ui-submit-align'] = 'full' === $alignment ? 'stretch' : $alignment;
             $variables['--ui-submit-width'] = 'full' === $alignment ? '100%' : 'auto';
         }
+
+        $variables += HMDIA_Registration_Form_Design_Templates::multi_step_style_vars( $design );
 
         $style = '';
         foreach ( $variables as $name => $value ) {
@@ -1180,11 +1432,10 @@ final class HMDIA_Registration_Contact_Form {
         }
     }
 
-    private function render_form( $preview = false ) {
-        $settings = self::settings();
+    private function render_form( $settings, $preview = false, $form_id = 0 ) {
         ob_start();
         ?>
-        <div class="ui-wrap ui-contact" style="<?php echo esc_attr( self::form_style( $settings ) ); ?>" data-ui-root data-ui-contact-root data-hmdia-form-design>
+        <div class="ui-wrap ui-contact" style="<?php echo esc_attr( self::form_style( $settings, $form_id ) ); ?>" data-ui-root data-ui-contact-root data-hmdia-form-design>
             <div class="ui-card ui-contact-card">
                 <div class="ui-head"><h2 data-contact-preview-title><?php echo esc_html( $settings['title'] ); ?></h2><p data-contact-preview-subtitle><?php echo esc_html( $settings['subtitle'] ); ?></p></div>
                 <?php if ( $preview ) : ?>
@@ -1192,12 +1443,16 @@ final class HMDIA_Registration_Contact_Form {
                 <?php else : ?>
                     <form class="ui-form ui-contact-form" method="post" data-hmdia-form-guard enctype="multipart/form-data" data-ui-form="contact" data-ui-contact-form novalidate>
                         <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
+                        <?php if ( $form_id ) : ?>
+                            <input type="hidden" name="hmdia_contact_form_id" value="<?php echo esc_attr( (string) $form_id ); ?>">
+                            <input type="hidden" name="hmdia_contact_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hmdia_contact_form_' . $form_id ) ); ?>">
+                        <?php endif; ?>
                 <?php endif; ?>
                     <div class="ui-contact-fields" data-contact-preview-fields>
                         <?php self::render_fields( $settings['fields'], $preview ); ?>
                     </div>
-                    <?php do_action( 'hmdia_registration_form_flow_markup', 'contact', $settings['fields'], (bool) $preview ); ?>
-                    <?php if ( ! $preview ) : ?><?php echo wp_kses( $this->frontend->integration_captcha_widget( 'contact' ), HMDIA_Registration_Security::allowed_ui_html() ); ?><?php endif; ?>
+                    <?php if ( $form_id ) { do_action( 'hmdia_registration_additional_contact_flow_markup', $form_id, $settings['fields'], (bool) $preview ); } else { do_action( 'hmdia_registration_form_flow_markup', 'contact', $settings['fields'], (bool) $preview ); } ?>
+                    <?php if ( ! $preview ) : ?><?php echo wp_kses( $this->frontend->contact_spam_widget( $settings ), HMDIA_Registration_Security::allowed_ui_html() ); ?><?php endif; ?>
                     <div class="ui-status" role="status" aria-live="polite"></div>
                     <div class="ui-submit-spacing"><button class="ui-submit" type="submit" disabled<?php if ( ! $preview ) : ?> data-hmdia-await-handler<?php endif; ?>><span data-contact-preview-button><?php echo esc_html( $settings['button'] ); ?></span><i class="ui-spinner"></i></button></div>
                 <?php if ( $preview ) : ?>
@@ -1211,20 +1466,24 @@ final class HMDIA_Registration_Contact_Form {
         return ob_get_clean();
     }
 
-    public function shortcode() {
-        if ( ! self::active() ) {
-            return current_user_can( 'manage_options' ) ? '<div class="ui-notice ui-notice-info">' . esc_html__( 'The HMDIA Contact Form is inactive. Enable it in HMDIA Login → Forms → Contact form.', 'hmdia-login-registration' ) . '</div>' : '';
+    public function shortcode( $attributes = array() ) {
+        $attributes = shortcode_atts( array( 'id' => '0' ), $attributes, 'hmdia_contact_form' );
+        $form_id = self::parse_form_id( $attributes['id'] );
+        $settings = self::settings( $form_id );
+        if ( ! self::available() || empty( $settings['enabled'] ) ) {
+            return current_user_can( 'manage_options' ) ? '<div class="ui-notice ui-notice-info">' . esc_html__( 'This HMDIA Contact Form is unavailable. Check HMDIA Login → Forms → Contact forms.', 'hmdia-login-registration' ) . '</div>' : '';
         }
         $this->frontend->enqueue_external_assets();
         wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-front' ), self::style_version() );
         self::enqueue_multiselect_assets();
-        return $this->render_form( false );
+        return $this->render_form( $settings, false, $form_id );
     }
 
-    public static function admin_preview() {
+    public static function admin_preview( $form_id = 0 ) {
         $instance = isset( $GLOBALS['hmdia_registration_contact_form_instance'] ) && $GLOBALS['hmdia_registration_contact_form_instance'] instanceof self ? $GLOBALS['hmdia_registration_contact_form_instance'] : null;
-        if ( $instance ) {
-            return $instance->render_form( true );
+        $settings = self::settings( $form_id );
+        if ( $instance && $settings ) {
+            return $instance->render_form( $settings, true, $form_id );
         }
         return '';
     }
@@ -1368,7 +1627,7 @@ final class HMDIA_Registration_Contact_Form {
             $labels[ $field['key'] ] = $field['label'];
             $types[ $field['key'] ] = isset( $field['type'] ) ? $field['type'] : '';
         }
-        $label_color = sanitize_hex_color( HMDIA_Registration_Settings::get( 'email_button_background' ) ) ?: '#4f46e5';
+        $label_color = HMDIA_Registration_Security::sanitize_design_color( HMDIA_Registration_Settings::get( 'email_button_background' ) ) ?: '#4f46e5';
         // One full-width cell per field keeps long messages readable on small screens.
         $html = '<table class="hmdia-contact-email-fields" role="presentation" width="100%" style="width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse">';
         foreach ( $values as $key => $value ) {
@@ -1386,25 +1645,36 @@ final class HMDIA_Registration_Contact_Form {
         return $html . '</table>';
     }
 
-    private static function replace_template_vars( $text, $vars ) {
-        foreach ( $vars as $key => $value ) {
-            $text = str_replace( '{' . $key . '}', (string) $value, (string) $text );
-        }
-        return $text;
-    }
-
     private static function email_body_html( $body ) {
         return '<div class="hmdia-contact-email-body" style="max-width:100%;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . $body . '</div>';
     }
 
-    private static function send_contact_email( $to, $subject, $body, $vars, $reply_to = '' ) {
+    private static function copy_headers( $to, $cc, $bcc ) {
+        // Reserve the primary address, then Bcc so a duplicate cannot become visible.
+        $seen = array( strtolower( $to ) => true );
+        $headers = array();
+        foreach ( array( 'Bcc' => $bcc, 'Cc' => $cc ) as $header => $list ) {
+            $addresses = array();
+            foreach ( explode( ', ', self::stored_email_copy_list( $list ) ) as $address ) {
+                $identity = strtolower( $address );
+                if ( '' !== $address && ! isset( $seen[ $identity ] ) ) {
+                    $addresses[] = $address;
+                    $seen[ $identity ] = true;
+                }
+            }
+            if ( $addresses ) {
+                $headers[] = $header . ': ' . implode( ', ', $addresses );
+            }
+        }
+        return $headers;
+    }
+
+    private static function send_contact_email( $to, $subject, $body, $vars, $reply_to, $cc, $bcc ) {
         $to = sanitize_email( $to );
         if ( ! is_email( $to ) ) {
             return false;
         }
-        $subject = sanitize_text_field( self::replace_template_vars( $subject, $vars ) );
-        $body = wp_kses_post( self::replace_template_vars( $body, $vars ) );
-        $rendered = HMDIA_Registration_Mailer::render_preview( $subject, self::email_body_html( $body ), $vars );
+        $rendered = HMDIA_Registration_Mailer::render_contact( $subject, self::email_body_html( $body ), $vars );
         $headers = array( 'Content-Type: text/html; charset=UTF-8' );
         $from_name = sanitize_text_field( (string) HMDIA_Registration_Settings::get( 'email_from_name' ) );
         $from_email = sanitize_email( (string) HMDIA_Registration_Settings::get( 'email_from_email' ) );
@@ -1415,7 +1685,7 @@ final class HMDIA_Registration_Contact_Form {
         if ( is_email( $reply_to ) ) {
             $headers[] = 'Reply-To: ' . $reply_to;
         }
-        return wp_mail( $to, $rendered['subject'], $rendered['html'], $headers );
+        return wp_mail( $to, $rendered['subject'], $rendered['html'], array_merge( $headers, self::copy_headers( $to, $cc, $bcc ) ) );
     }
 
     public function submit() {
@@ -1424,20 +1694,25 @@ final class HMDIA_Registration_Contact_Form {
             wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( 'nonce', 'sav_hp_company_website', 'g-recaptcha-response', 'cf-turnstile-response' ), array( 'contact_fields', 'contact_phone_local', 'contact_phone_country' ) );
-        if ( ! self::available() || ! self::active() ) {
+        HMDIA_Registration_Security::require_post_shape( array( 'nonce', 'hmdia_contact_form_id', 'hmdia_contact_form_nonce', 'sav_hp_company_website', 'g-recaptcha-response', 'cf-turnstile-response' ), array( 'contact_fields', 'contact_phone_local', 'contact_phone_country' ) );
+        $form_id = self::parse_form_id( HMDIA_Registration_Security::post_scalar( 'hmdia_contact_form_id', 20 ) );
+        $form_nonce = HMDIA_Registration_Security::post_scalar( 'hmdia_contact_form_nonce', 64 );
+        if ( $form_id < 0 || ( $form_id && ! wp_verify_nonce( $form_nonce ?? '', 'hmdia_contact_form_' . $form_id ) ) || ( ! $form_id && null !== $form_nonce ) ) {
+            wp_send_json_error( array( 'message' => __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ) ), 403 );
+        }
+        $settings = self::settings( $form_id );
+        if ( ! self::available() || empty( $settings['enabled'] ) ) {
             wp_send_json_error( array( 'message' => __( 'This contact form is not available.', 'hmdia-login-registration' ) ), 404 );
         }
         if ( ! self::rate_limit() ) {
             wp_send_json_error( array( 'message' => __( 'Too many messages were submitted. Please wait and try again.', 'hmdia-login-registration' ) ), 429 );
         }
 
-        $captcha = $this->frontend->verify_integration_captcha( 'contact' );
+        $captcha = $this->frontend->verify_contact_spam( $settings );
         if ( is_wp_error( $captcha ) ) {
             wp_send_json_error( array( 'message' => $captcha->get_error_message() ) );
         }
 
-        $settings = self::settings();
         $posted = isset( $_POST['contact_fields'] ) && is_array( $_POST['contact_fields'] ) ? $_POST['contact_fields'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- posted_value() unslashes and sanitizes each field once according to type; unslashing the container here would double-unslash user text.
         $all_submission_fields = $settings['fields'];
         $scalar_keys = array();
@@ -1463,7 +1738,7 @@ final class HMDIA_Registration_Contact_Form {
         if ( array_diff( array_keys( $phone_local ), $phone_keys ) || array_diff( array_keys( $phone_countries ), $phone_keys ) ) {
             wp_send_json_error( array( 'message' => __( 'The phone field request is invalid. Refresh the page and try again.', 'hmdia-login-registration' ) ), 400 );
         }
-        $settings['fields'] = HMDIA_Registration_Registration_Fields::active_submission_definitions( $all_submission_fields, 'contact' );
+        $settings['fields'] = HMDIA_Registration_Registration_Fields::active_submission_definitions( $all_submission_fields, 'contact', $form_id );
         $values = array();
         foreach ( $settings['fields'] as $field ) {
             $value = self::posted_value( $field, $posted, $phone_local, $phone_countries );
@@ -1513,6 +1788,7 @@ final class HMDIA_Registration_Contact_Form {
             array(
                 'name'            => $name,
                 'email'           => $email,
+                'phone'           => $text_values['phone'] ?? '',
                 'subject'         => $subject,
                 'message'         => isset( $text_values['message'] ) ? $text_values['message'] : '',
                 'all_fields'      => self::all_fields_html( $values, $settings['fields'] ),
@@ -1523,28 +1799,26 @@ final class HMDIA_Registration_Contact_Form {
             )
         );
 
-        // Clear explicit placeholders for omitted fields without adding them to
-        // the saved payload or changing reserved identity/template variables.
-        foreach ( $all_submission_fields as $field ) {
-            if ( ! array_key_exists( $field['key'], $text_values ) && ! array_key_exists( $field['key'], $vars ) ) { $vars[ $field['key'] ] = ''; }
-        }
+        $vars = self::with_field_variables( $vars, $all_submission_fields, $text_values );
 
         $submission_id = 0;
         if ( ! empty( $settings['store_submissions'] ) && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
             $submission_id = HMDIA_Registration_Form_Submissions::insert(
                 array(
                     'form_key'     => 'contact',
-                    'form_label'   => __( 'Contact form', 'hmdia-login-registration' ),
+                    'form_id'      => $form_id,
+                    'form_label'   => $form_id ? ( self::stored_form( $form_id )['name'] ?? __( 'Contact form', 'hmdia-login-registration' ) ) : __( 'Contact form', 'hmdia-login-registration' ),
                     'user_id'      => get_current_user_id(),
                     'sender_name'  => $name,
                     'sender_email' => $email,
                     'subject'      => $subject,
                     'payload'      => $text_values,
+                    'field_labels' => array_column( $settings['fields'], 'label', 'key' ),
                 )
             );
         }
 
-        $upload_commit = HMDIA_Registration_Contact_Uploads::commit( $staged_uploads, $submission_id, $email );
+        $upload_commit = HMDIA_Registration_Contact_Uploads::commit( $staged_uploads, $submission_id, $email, $form_id );
         if ( is_wp_error( $upload_commit ) ) {
             HMDIA_Registration_Contact_Uploads::rollback( $staged_uploads );
             if ( $submission_id ) {
@@ -1565,7 +1839,7 @@ final class HMDIA_Registration_Contact_Form {
                 }
                 $admin_vars['all_fields'] .= '<ul>' . $upload_links . '</ul>';
             }
-            $admin_sent = self::send_contact_email( $settings['recipient_email'], $settings['email_admin_subject'], $settings['email_admin_body'], $admin_vars, $email );
+            $admin_sent = self::send_contact_email( $settings['recipient_email'], $settings['email_admin_subject'], $settings['email_admin_body'], $admin_vars, $email, $settings['email_admin_cc'], $settings['email_admin_bcc'] );
         }
         // A visitor receipt must follow a durable save or administrator-mail handoff.
         if ( ! $submission_id && ! $admin_sent ) {
@@ -1573,7 +1847,7 @@ final class HMDIA_Registration_Contact_Form {
             wp_send_json_error( array( 'message' => __( 'We could not send your message. Please try again. Your message has not been cleared.', 'hmdia-login-registration' ) ), 503 );
         }
         if ( ! empty( $settings['email_user_active'] ) && is_email( $email ) ) {
-            $user_sent = self::send_contact_email( $email, $settings['email_user_subject'], $settings['email_user_body'], $vars );
+            $user_sent = self::send_contact_email( $email, $settings['email_user_subject'], $settings['email_user_body'], $vars, '', $settings['email_user_cc'], $settings['email_user_bcc'] );
         }
         if ( $submission_id && class_exists( 'HMDIA_Registration_Form_Submissions' ) ) {
             HMDIA_Registration_Form_Submissions::update_delivery( $submission_id, $admin_sent, $user_sent );
@@ -1585,19 +1859,67 @@ final class HMDIA_Registration_Contact_Form {
          * @param array $values Sanitized values. Choice groups contain option strings, addresses contain named parts, and uploads contain attachment metadata. Never includes CAPTCHA tokens or uploaded file bytes.
          * @param int $submission_id Stored submission ID, or zero when storage is unavailable.
          */
-        do_action( 'hmdia_registration_contact_completed', $values, $submission_id );
+        if ( ! $form_id ) {
+            do_action( 'hmdia_registration_contact_completed', $values, $submission_id );
+        }
+        /**
+         * Observe an accepted submission for the default or a specific contact form.
+         *
+         * @param array $values Sanitized submitted values.
+         * @param int $submission_id Stored submission ID, or zero when not stored.
+         * @param int $form_id Contact form ID, or zero for the default form.
+         */
+        do_action( 'hmdia_registration_contact_form_completed', $values, $submission_id, $form_id );
 
-        $message = $admin_sent ? $settings['success_message'] : __( 'Thanks — your message has been received.', 'hmdia-login-registration' );
+        $message = ( $form_id || $admin_sent ) ? $settings['success_message'] : __( 'Thanks — your message has been received.', 'hmdia-login-registration' );
         wp_send_json_success( array( 'message' => $message ) );
     }
 
+    private static function with_field_variables( $variables, $fields, $values ) {
+        foreach ( $fields as $field ) {
+            foreach ( HMDIA_Registration_Field_Keys::tokens( $field ) as $key ) {
+                if ( ! array_key_exists( $key, $variables ) ) {
+                    $variables[ $key ] = $values[ $field['key'] ] ?? '';
+                }
+            }
+        }
+        return $variables;
+    }
+
+    private static function email_copy_fields( $form_id, $root, $prefix, $settings ) {
+        if ( ! self::supports_email_copies( $form_id ) ) {
+            return array();
+        }
+        $help = __( 'Enter email addresses separated by commas.', 'hmdia-login-registration' );
+        return array(
+            array( 'type' => 'text', 'name' => $root . '[' . $prefix . '_cc]', 'label' => __( 'Cc', 'hmdia-login-registration' ), 'value' => $settings[ $prefix . '_cc' ], 'help' => $help, 'placeholder' => 'name@example.com', 'copy_recipient' => 'cc' ),
+            array( 'type' => 'text', 'name' => $root . '[' . $prefix . '_bcc]', 'label' => __( 'Bcc', 'hmdia-login-registration' ), 'value' => $settings[ $prefix . '_bcc' ], 'help' => $help, 'placeholder' => 'name@example.com', 'copy_recipient' => 'bcc' ),
+        );
+    }
+
     public static function email_types( $types ) {
-        if ( ! self::active() ) {
+        if ( ! self::active() && count( self::form_choices() ) < 2 ) {
             return $types;
         }
-        $settings = self::settings();
-        $source = array( 'id' => 'contact_form', 'label' => __( 'Contact Form', 'hmdia-login-registration' ), 'icon' => 'dashicons-email-alt', 'priority' => 10, 'badge' => '' );
+        $form_id = class_exists( 'HMDIA_Registration_Contact_Emails' ) ? HMDIA_Registration_Contact_Emails::selected_form_id( wp_doing_ajax() ) : 0;
+        if ( null === $form_id ) {
+            return $types;
+        }
+        $settings = self::settings( $form_id );
+        if ( ! $settings ) {
+            return $types;
+        }
+        $input_root = $form_id ? 'hmdia_contact_email' : 'hmdia_contact';
+        $source = array( 'id' => 'contact_form', 'label' => __( 'Contact forms', 'hmdia-login-registration' ), 'icon' => 'dashicons-email-alt', 'priority' => 10, 'badge' => '' );
         $variables = array( '{name}', '{email}', '{phone}', '{subject}', '{message}', '{all_fields}', '{submission_date}', '{site_name}', '{site_url}', '{year}' );
+        $variable_labels = array();
+        foreach ( $settings['fields'] as $field ) {
+            $token = '{' . HMDIA_Registration_Field_Keys::public_key( $field ) . '}';
+            if ( ! in_array( $field['type'], array( 'hidden', 'divider', 'space' ), true ) && ! in_array( $token, $variables, true ) ) {
+                $variables[] = $token;
+                $variable_labels[ $token ] = $field['label'];
+            }
+        }
         $types['contact_form_user'] = array(
             'source' => $source,
             'recipient' => 'user',
@@ -1607,8 +1929,9 @@ final class HMDIA_Registration_Contact_Form {
             'subject' => $settings['email_user_subject'],
             'body' => $settings['email_user_body'],
             'variables' => $variables,
-            'input_names' => array( 'active' => 'hmdia_contact[email_user_active]', 'subject' => 'hmdia_contact[email_user_subject]', 'body' => 'hmdia_contact[email_user_body]' ),
-            'fields' => array(),
+            'variable_labels' => $variable_labels,
+            'input_names' => array( 'active' => $input_root . '[email_user_active]', 'subject' => $input_root . '[email_user_subject]', 'body' => $input_root . '[email_user_body]' ),
+            'fields' => self::email_copy_fields( $form_id, $input_root, 'email_user', $settings ),
         );
         $types['contact_form_admin'] = array(
             'source' => $source,
@@ -1619,25 +1942,38 @@ final class HMDIA_Registration_Contact_Form {
             'subject' => $settings['email_admin_subject'],
             'body' => $settings['email_admin_body'],
             'variables' => $variables,
-            'input_names' => array( 'active' => 'hmdia_contact[email_admin_active]', 'subject' => 'hmdia_contact[email_admin_subject]', 'body' => 'hmdia_contact[email_admin_body]' ),
-            'fields' => array(
-                array( 'type' => 'email', 'name' => 'hmdia_contact[recipient_email]', 'label' => __( 'Recipient email', 'hmdia-login-registration' ), 'value' => $settings['recipient_email'], 'help' => __( 'New Contact Form messages are delivered here.', 'hmdia-login-registration' ), 'placeholder' => 'admin@example.com' ),
-            ),
+            'variable_labels' => $variable_labels,
+            'input_names' => array( 'active' => $input_root . '[email_admin_active]', 'subject' => $input_root . '[email_admin_subject]', 'body' => $input_root . '[email_admin_body]' ),
+            'fields' => array_merge( array(
+                array( 'type' => 'email', 'name' => $input_root . '[recipient_email]', 'label' => __( 'Recipient email', 'hmdia-login-registration' ), 'value' => $settings['recipient_email'], 'help' => __( 'New Contact Form messages are delivered here.', 'hmdia-login-registration' ), 'placeholder' => 'admin@example.com' ),
+            ), self::email_copy_fields( $form_id, $input_root, 'email_admin', $settings ) ),
         );
         return $types;
     }
 
     public static function email_preview_types( $types ) {
-        return self::active() ? array_values( array_unique( array_merge( (array) $types, array( 'contact_form_user', 'contact_form_admin' ) ) ) ) : $types;
+        return self::active() || count( self::form_choices() ) > 1 ? array_values( array_unique( array_merge( (array) $types, array( 'contact_form_user', 'contact_form_admin' ) ) ) ) : $types;
     }
 
     public static function email_preview_template( $template, $type, $posted ) {
         if ( ! in_array( $type, array( 'contact_form_user', 'contact_form_admin' ), true ) ) {
             return $template;
         }
-        $root = isset( $posted['hmdia_contact'] ) && is_array( $posted['hmdia_contact'] ) ? wp_unslash( $posted['hmdia_contact'] ) : array();
-        $settings = self::settings();
+        $form_id = class_exists( 'HMDIA_Registration_Contact_Emails' ) ? HMDIA_Registration_Contact_Emails::selected_form_id( true ) : 0;
+        if ( null === $form_id ) {
+            return $template;
+        }
+        $settings = self::settings( $form_id );
+        if ( ! $settings ) {
+            return $template;
+        }
+        $input_root = $form_id ? 'hmdia_contact_email' : 'hmdia_contact';
+        $root = isset( $posted[ $input_root ] ) && is_array( $posted[ $input_root ] ) ? wp_unslash( $posted[ $input_root ] ) : array();
         $prefix = 'contact_form_admin' === $type ? 'email_admin' : 'email_user';
+        if ( $form_id && HMDIA_Registration_Contact_Emails::preview_uses_defaults( $prefix ) ) {
+            $settings = self::settings();
+            $root = array();
+        }
         return array(
             'subject' => isset( $root[ $prefix . '_subject' ] ) ? sanitize_text_field( $root[ $prefix . '_subject' ] ) : $settings[ $prefix . '_subject' ],
             'body' => self::email_body_html( isset( $root[ $prefix . '_body' ] ) ? wp_kses_post( $root[ $prefix . '_body' ] ) : $settings[ $prefix . '_body' ] ),
@@ -1648,7 +1984,11 @@ final class HMDIA_Registration_Contact_Form {
         if ( ! in_array( $type, array( 'contact_form_user', 'contact_form_admin' ), true ) ) {
             return $variables;
         }
-        $settings = self::settings();
+        $form_id = class_exists( 'HMDIA_Registration_Contact_Emails' ) ? HMDIA_Registration_Contact_Emails::selected_form_id( true ) : 0;
+        $settings = null === $form_id ? array() : self::settings( $form_id );
+        if ( ! $settings ) {
+            return $variables;
+        }
         $samples = array( 'name' => 'Alex Morgan', 'email' => 'alex@example.com', 'phone' => '+1 555 010 2026', 'subject' => 'Question about my account', 'message' => 'Hello, I would like some help with my account.' );
         $sample_types = array( 'name' => 'text', 'email' => 'email', 'phone' => 'tel', 'subject' => 'text', 'message' => 'textarea' );
         $values = array();
@@ -1703,25 +2043,26 @@ final class HMDIA_Registration_Contact_Form {
             $values[ $field['key'] ] = $value;
             $samples[ $field['key'] ] = self::value_text( $value, $field['type'] );
         }
-        return array_merge(
-            (array) $variables,
+        $preview_variables = array_merge(
             $samples,
             array(
                 'submission_date' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
                 'all_fields' => self::all_fields_html( $values, $settings['fields'] ),
-            )
+            ),
+            array_intersect_key( (array) $variables, array_flip( array( 'site_name', 'site_url', 'year' ) ) )
         );
+        return self::with_field_variables( $preview_variables, $settings['fields'], $samples );
     }
 
     private static function admin_field( $name, $label, $type = 'text', $value = '', $attributes = array() ) {
         if ( 'color' === $type ) {
-            $color = sanitize_hex_color( $value ) ?: '#000000';
+            $color = HMDIA_Registration_Security::sanitize_design_color( $value ) ?: '#000000';
             ?>
             <label class="sav-field sav-field-color">
                 <span><?php echo esc_html( $label ); ?></span>
                 <span class="sav-hex-color-control" data-sav-hex-color>
                     <button class="sav-hex-color-swatch" type="button" style="--sav-swatch-color:<?php echo esc_attr( $color ); ?>" aria-label="<?php echo esc_attr( $label . ' color. Open color picker.' ); ?>" data-sav-color-swatch></button>
-                    <input class="sav-hex-color-value" type="text" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="<?php echo esc_attr( strtoupper( $color ) ); ?>" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="<?php echo esc_attr( $label . ' HEX value' ); ?>" data-sav-color-value>
+                    <input class="sav-hex-color-value" type="text" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="<?php echo esc_attr( strtoupper( $color ) ); ?>" maxlength="9" spellcheck="false" autocomplete="off" inputmode="text" aria-label="<?php echo esc_attr( $label . ' HEX value' ); ?>" data-sav-color-value>
                 </span>
             </label>
             <?php
@@ -1795,8 +2136,45 @@ final class HMDIA_Registration_Contact_Form {
         <?php
     }
 
-    private static function admin_toggle( $name, $label, $checked, $help = '' ) {
-        ?><label class="sav-toggle-row"><span class="sav-option-label-line"><strong><?php echo esc_html( $label ); ?></strong><?php HMDIA_Registration_Settings::render_info_help( 'contact_' . $name, $label, array( $help ) ); ?></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="1" <?php checked( $checked ); ?>><i aria-hidden="true"></i></span></label><?php
+    private static function admin_toggle( $name, $label, $checked, $help = '', $disabled = false, $status = '' ) {
+        ?>
+        <label class="sav-toggle-row">
+            <span class="sav-option-label-line">
+                <strong><?php echo esc_html( $label ); ?></strong>
+                <?php HMDIA_Registration_Settings::render_info_help( 'contact_' . $name, $label, array( $help ) ); ?>
+                <?php if ( '' !== $status ) : ?><small class="sav-contact-captcha-status"><?php echo esc_html( $status ); ?></small><?php endif; ?>
+            </span>
+            <span class="sav-switch">
+                <input type="checkbox" name="hmdia_contact[<?php echo esc_attr( $name ); ?>]" value="1" <?php checked( $checked ); ?> <?php disabled( $disabled ); ?>>
+                <i aria-hidden="true"></i>
+            </span>
+        </label>
+        <?php
+    }
+
+    private static function render_admin_spam_settings( $settings ) {
+        $provider = HMDIA_Registration_Login_Security::captcha_configuration();
+        $labels = array(
+            'recaptcha_v3' => __( 'Google reCAPTCHA v3', 'hmdia-login-registration' ),
+            'turnstile'    => __( 'Cloudflare Turnstile', 'hmdia-login-registration' ),
+        );
+        $ready = $provider['ready'] && isset( $labels[ $provider['type'] ] );
+        $status = $ready ? $labels[ $provider['type'] ] : __( 'Not configured', 'hmdia-login-registration' );
+        $setup_url = add_query_arg( array( 'page' => 'hmdia-registration-settings', 'general_section' => 'spam' ), admin_url( 'admin.php' ) ) . '#general';
+        ?>
+        <section class="sav-contact-spam-settings" aria-labelledby="sav-contact-spam-heading">
+            <h3 id="sav-contact-spam-heading"><?php esc_html_e( 'Spam protection', 'hmdia-login-registration' ); ?></h3>
+            <?php if ( $ready ) : ?>
+                <input type="hidden" name="hmdia_contact[captcha_enabled]" value="0">
+            <?php endif; ?>
+            <?php self::admin_toggle( 'captcha_enabled', __( 'CAPTCHA', 'hmdia-login-registration' ), $ready && ! empty( $settings['captcha_enabled'] ), __( 'Use the CAPTCHA provider configured under General → Captcha to verify submissions from this form.', 'hmdia-login-registration' ), ! $ready, $status ); ?>
+            <?php if ( ! $ready ) : ?>
+                <a class="sav-contact-captcha-setup" href="<?php echo esc_url( $setup_url ); ?>" data-sav-contact-captcha-setup><?php esc_html_e( 'Set up CAPTCHA', 'hmdia-login-registration' ); ?></a>
+            <?php endif; ?>
+            <input type="hidden" name="hmdia_contact[honeypot_enabled]" value="0">
+            <?php self::admin_toggle( 'honeypot_enabled', __( 'Built-in honeypot', 'hmdia-login-registration' ), ! empty( $settings['honeypot_enabled'] ), __( 'Add an invisible field to this form to catch automated submissions.', 'hmdia-login-registration' ) ); ?>
+        </section>
+        <?php
     }
 
     private static function render_admin_field_row( $field, $index ) {
@@ -1819,7 +2197,7 @@ final class HMDIA_Registration_Contact_Form {
                 <strong data-sav-contact-field-summary><?php echo esc_html( $field['label'] ); ?></strong>
                 <span class="sav-contact-required-pill" data-sav-contact-required-pill <?php echo ! empty( $field['required'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></span>
                 <button type="button" class="sav-contact-row-remove" data-sav-contact-row-remove><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
-                <button type="button" class="sav-contact-row-toggle" data-sav-contact-row-toggle aria-expanded="false"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
+                <button type="button" class="sav-contact-row-toggle" data-sav-contact-row-toggle aria-expanded="false" aria-label="<?php esc_attr_e( 'Edit field', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
             </header>
             <div class="sav-contact-builder-body" data-sav-contact-row-body hidden>
                 <div class="sav-grid two compact sav-control-grid">
@@ -1827,6 +2205,9 @@ final class HMDIA_Registration_Contact_Form {
                     <label class="sav-field"><span><?php esc_html_e( 'Label', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][label]" value="<?php echo esc_attr( $field['label'] ); ?>" maxlength="80" data-sav-contact-field-label></label>
                     <label class="sav-field" data-sav-contact-placeholder<?php echo in_array( $field['type'], array( 'address', 'file', 'hidden' ), true ) ? ' hidden' : ''; ?>><span><?php esc_html_e( 'Placeholder', 'hmdia-login-registration' ); ?></span><input type="text" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][placeholder]" value="<?php echo esc_attr( $field['placeholder'] ); ?>" maxlength="140"></label>
                     <label class="sav-toggle-row sav-contact-required-toggle"<?php echo 'hidden' === $field['type'] ? ' hidden' : ''; ?>><span><strong><?php esc_html_e( 'Required', 'hmdia-login-registration' ); ?></strong></span><span class="sav-switch"><input type="checkbox" name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][required]" value="1" <?php checked( ! empty( $field['required'] ) ); ?> data-sav-contact-field-required><i aria-hidden="true"></i></span></label>
+                    <?php if ( ! in_array( $field['key'], array( 'name', 'email', 'phone', 'subject', 'message' ), true ) ) : ?>
+                        <?php HMDIA_Registration_Field_Keys::render_control( 'hmdia_contact[fields][' . $index . '][public_key]', $field, 'contact' ); ?>
+                    <?php endif; ?>
                 </div>
                 <label class="sav-field sav-field-full" data-sav-contact-country-default <?php echo in_array( $field['type'], array( 'tel', 'country' ), true ) ? '' : 'hidden'; ?>><span><?php esc_html_e( 'Default country', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[fields][<?php echo esc_attr( $index ); ?>][default_country]" data-sav-contact-field-country data-sav-country-searchable data-sav-search-placeholder="<?php esc_attr_e( 'Search country or calling code', 'hmdia-login-registration' ); ?>" data-sav-search-empty="<?php esc_attr_e( 'No countries found.', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Default country', 'hmdia-login-registration' ); ?>"><?php foreach ( HMDIA_Registration_Registration_Fields::countries() as $iso => $country ) : ?><option value="<?php echo esc_attr( $iso ); ?>" data-country-flag="<?php echo esc_attr( HMDIA_Registration_Registration_Fields::flag( $iso ) ); ?>" data-country-dial="<?php echo esc_attr( $country['dial'] ); ?>" data-country-name="<?php echo esc_attr( $country['name'] ); ?>" <?php selected( $default_country, $iso ); ?>><?php echo esc_html( HMDIA_Registration_Registration_Fields::flag( $iso ) . ' ' . $country['name'] . ' (' . $country['dial'] . ')' ); ?></option><?php endforeach; ?></select></label>
                 <div class="sav-grid two compact sav-control-grid" data-sav-contact-address-parts<?php echo 'address' === $field['type'] ? '' : ' hidden'; ?>>
@@ -1894,10 +2275,33 @@ final class HMDIA_Registration_Contact_Form {
         }
     }
 
-    public static function render_designer_panel() {
-        $settings = self::settings();
+    public static function render_multiple_forms_badge() {
+        ?><span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Multiple Contact Forms', 'hmdia-login-registration' ); ?>" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'Multiple Contact Forms requires Pro', 'hmdia-login-registration' ); ?>">PRO</span><?php
+    }
+
+    public static function render_designer_panel( $expanded_preview_document ) {
+        $form_id = self::selected_designer_form();
+        $settings = self::settings( $form_id );
+        $choices = self::form_choices();
+        $shortcode = self::shortcode_text( $form_id );
+        $multiple_available = self::multiple_available();
         ?>
         <section class="sav-form-designer-panel sav-contact-designer-panel" data-form-designer-panel="contact" hidden>
+            <?php if ( $multiple_available ) : ?>
+                <?php HMDIA_Login_Pro_Contact_Forms::render_toolbar( $form_id, $choices, $shortcode ); ?>
+            <?php else : ?>
+                <div class="sav-card hmdia-contact-forms-toolbar">
+                    <?php self::render_multiple_forms_badge(); ?>
+                    <label class="hmdia-contact-forms-picker">
+                        <span><?php esc_html_e( 'Form', 'hmdia-login-registration' ); ?></span>
+                        <select aria-label="<?php esc_attr_e( 'Contact form', 'hmdia-login-registration' ); ?>" disabled>
+                            <option><?php echo esc_html( $choices[0] ); ?></option>
+                        </select>
+                    </label>
+                    <button type="button" class="button button-primary" disabled><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><?php esc_html_e( 'Add New Form', 'hmdia-login-registration' ); ?></button>
+                    <button type="button" class="button" disabled><?php esc_html_e( 'Duplicate', 'hmdia-login-registration' ); ?></button>
+                </div>
+            <?php endif; ?>
             <div class="sav-contact-designer-grid<?php echo empty( $settings['enabled'] ) ? ' is-contact-disabled' : ''; ?>" data-sav-contact-designer>
                 <aside class="sav-settings-sidebar sav-contact-settings-sidebar">
                     <nav class="sav-form-settings-nav" role="tablist" aria-label="<?php esc_attr_e( 'Contact form settings', 'hmdia-login-registration' ); ?>">
@@ -1905,6 +2309,7 @@ final class HMDIA_Registration_Contact_Form {
                             <span class="sav-form-settings-group-label"><?php esc_html_e( 'Content & behavior', 'hmdia-login-registration' ); ?></span>
                             <button type="button" class="active" data-sav-contact-settings-tab="general" aria-selected="true"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span><span><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></span></button>
                             <button type="button" data-sav-contact-settings-tab="fields" aria-selected="false" <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>><span class="dashicons dashicons-list-view" aria-hidden="true"></span><span><?php esc_html_e( 'Form fields', 'hmdia-login-registration' ); ?></span></button>
+                            <button type="button" data-sav-contact-settings-tab="webhooks" aria-selected="false"><span class="dashicons dashicons-rest-api" aria-hidden="true"></span><span><?php esc_html_e( 'Webhooks', 'hmdia-login-registration' ); ?></span></button>
                         </div>
                     </nav>
                 </aside>
@@ -1912,7 +2317,8 @@ final class HMDIA_Registration_Contact_Form {
                 <div class="sav-contact-settings-content">
                     <header class="sav-form-settings-pane-header"><strong data-sav-contact-settings-title><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></strong></header>
                     <section class="sav-contact-settings-panel active" data-sav-contact-settings-panel="general">
-                        <div class="sav-contact-enable-row"><?php self::admin_toggle( 'enabled', __( 'Enable Contact Form', 'hmdia-login-registration' ), $settings['enabled'] ); ?><code data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>[hmdia_contact_form]</code></div>
+                        <div class="sav-contact-enable-row"><?php self::admin_toggle( 'enabled', __( 'Enable Contact Form', 'hmdia-login-registration' ), $settings['enabled'] ); ?></div>
+                        <?php if ( $form_id ) { self::admin_field( 'form_name', __( 'Form name', 'hmdia-login-registration' ), 'text', $choices[ $form_id ], array( 'maxlength' => 240 ) ); } ?>
                         <div class="sav-contact-general-options" data-sav-contact-enabled-only <?php echo empty( $settings['enabled'] ) ? 'hidden' : ''; ?>>
                         <div class="sav-grid two compact sav-control-grid">
                             <?php self::admin_field( 'title', __( 'Heading', 'hmdia-login-registration' ), 'text', $settings['title'], array( 'data-sav-contact-preview-input' => 'title' ) ); ?>
@@ -1921,8 +2327,8 @@ final class HMDIA_Registration_Contact_Form {
                             <?php self::admin_field( 'success_message', __( 'Success message', 'hmdia-login-registration' ), 'text', $settings['success_message'] ); ?>
                             <label class="sav-field"><span><?php esc_html_e( 'Submission retention', 'hmdia-login-registration' ); ?></span><select name="hmdia_contact[retention_days]"><option value="30" <?php selected( $settings['retention_days'], 30 ); ?>><?php esc_html_e( '30 days', 'hmdia-login-registration' ); ?></option><option value="90" <?php selected( $settings['retention_days'], 90 ); ?>><?php esc_html_e( '90 days', 'hmdia-login-registration' ); ?></option><option value="180" <?php selected( $settings['retention_days'], 180 ); ?>><?php esc_html_e( '180 days', 'hmdia-login-registration' ); ?></option><option value="365" <?php selected( $settings['retention_days'], 365 ); ?>><?php esc_html_e( '1 year', 'hmdia-login-registration' ); ?></option><option value="0" <?php selected( $settings['retention_days'], 0 ); ?>><?php esc_html_e( 'Keep until deleted', 'hmdia-login-registration' ); ?></option></select></label>
                         </div>
-                        <?php self::admin_toggle( 'store_submissions', __( 'Save valid submissions in Form Submissions', 'hmdia-login-registration' ), $settings['store_submissions'], __( 'The built-in honeypot and the Contact Form option under General → Captcha → Protected Forms control spam protection. Blocked bot requests are never stored.', 'hmdia-login-registration' ) ); ?>
-                        
+                        <?php self::admin_toggle( 'store_submissions', __( 'Save valid submissions in Form Submissions', 'hmdia-login-registration' ), $settings['store_submissions'], __( 'When on, valid entries are stored in Form Submissions. When off, valid entries are accepted only if the admin notification email is enabled and WordPress sends it successfully.', 'hmdia-login-registration' ) ); ?>
+                        <?php self::render_admin_spam_settings( $settings ); ?>
                         </div>
                     </section>
 
@@ -1932,28 +2338,15 @@ final class HMDIA_Registration_Contact_Form {
                             <div class="sav-contact-builder-list" data-sav-contact-builder-list>
                                 <?php self::render_admin_builder_items( $settings['fields'] ); ?>
                             </div>
-                            <div class="ui-custom-fields-head ui-registration-fields-head sav-contact-builder-footer">
-                                <div><strong class="sav-option-label-line"><span><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'contact_fields', __( 'Fields', 'hmdia-login-registration' ), array( __( 'Every field is full width by default. Drag fields into a 2-column layout only when you want them side by side.', 'hmdia-login-registration' ) ) ); ?></strong></div>
-                                <div class="ui-add-field-wrap" data-sav-contact-add-wrap>
-                                    <button type="button" class="button button-primary ui-add-custom-field" data-sav-contact-add-field aria-expanded="false"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span><span><?php esc_html_e( 'Add field', 'hmdia-login-registration' ); ?></span></button>
-                                    <div class="ui-add-field-menu" data-sav-contact-add-menu hidden>
-                                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Fields', 'hmdia-login-registration' ); ?></span>
-                                        <div class="sav-help-menu-option"><button type="button" class="ui-add-field-menu-option" data-sav-contact-add-custom>
-                                            <span class="dashicons dashicons-edit" aria-hidden="true"></span>
-                                            <span><strong><?php esc_html_e( 'Custom field', 'hmdia-login-registration' ); ?></strong></span>
-                                        </button><?php HMDIA_Registration_Settings::render_info_help( 'builder_class-sav-contact-form.phpCustom field', __( 'Custom field', 'hmdia-login-registration' ), array( __( 'Add a new contact form input.', 'hmdia-login-registration' ) ) ); ?></div>
-                                        <span class="ui-add-field-menu-label"><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></span>
-                                        <div class="sav-help-menu-option"><button type="button" class="ui-add-field-menu-option" data-sav-contact-add-two-columns>
-                                            <span class="dashicons dashicons-screenoptions" aria-hidden="true"></span>
-                                            <span><strong><?php esc_html_e( '2 Columns', 'hmdia-login-registration' ); ?></strong></span>
-                                        </button><?php HMDIA_Registration_Settings::render_info_help( 'builder_class-sav-contact-form.php2 Columns', __( '2 Columns', 'hmdia-login-registration' ), array( __( 'Place two fields on the same row.', 'hmdia-login-registration' ) ) ); ?></div>
-                                    </div>
-                                </div>
-                            </div>
+                            <?php HMDIA_Registration_Settings::render_builder_add_menu( 'contact', $form_id ); ?>
                             <template data-sav-contact-field-template><?php self::render_admin_field_row( array( 'key' => '__KEY__', 'type' => 'text', 'label' => '', 'placeholder' => '', 'required' => 0, 'options' => array(), 'layout' => '', 'column' => 0 ), '__INDEX__' ); ?></template>
                             <template data-sav-contact-layout-template><?php self::render_admin_layout_row( '__LAYOUT_ID__', array() ); ?></template>
                         </div>
-                        <?php do_action( 'hmdia_registration_form_flow_editor', 'contact', $settings['fields'] ); ?>
+                        <?php if ( $form_id ) { do_action( 'hmdia_registration_additional_contact_flow_editor', $form_id, $settings['fields'] ); } else { do_action( 'hmdia_registration_form_flow_editor', 'contact', $settings['fields'] ); } ?>
+                    </section>
+
+                    <section class="sav-contact-settings-panel" data-sav-contact-settings-panel="webhooks" hidden>
+                        <?php HMDIA_Registration_Settings::render_form_webhooks( 'contact', $form_id ); ?>
                     </section>
 
                     <section class="sav-contact-settings-panel" data-sav-contact-legacy-design hidden aria-hidden="true">
@@ -2019,9 +2412,20 @@ final class HMDIA_Registration_Contact_Form {
                     </section>
                 </div>
 
-                <section class="sav-card sav-contact-live-preview">
-                    <header class="sav-form-preview-toolbar"><span class="sav-form-preview-toolbar-title"><?php esc_html_e( 'Preview', 'hmdia-login-registration' ); ?></span><div class="sav-form-preview-meta"><code>[hmdia_contact_form]</code><strong><?php esc_html_e( 'Contact form', 'hmdia-login-registration' ); ?></strong></div></header>
-                    <div class="sav-contact-preview-stage" data-sav-contact-preview><?php echo wp_kses( self::admin_preview(), HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
+                <section class="sav-card sav-contact-live-preview" data-sav-contact-preview-pane>
+                    <header class="sav-form-preview-toolbar">
+                        <span class="sav-form-preview-toolbar-title"><?php esc_html_e( 'Preview', 'hmdia-login-registration' ); ?></span>
+                        <div class="sav-form-preview-meta">
+                            <div class="sav-preview-device-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview width', 'hmdia-login-registration' ); ?>">
+                                <button type="button" class="active" data-sav-contact-preview-device="desktop" aria-pressed="true" aria-label="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Desktop', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-desktop" aria-hidden="true"></span></button>
+                                <button type="button" data-sav-contact-preview-device="mobile" aria-pressed="false" aria-label="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Mobile', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span></button>
+                            </div>
+                            <button type="button" class="sav-preview-expand" data-sav-preview-expand data-sav-preview-title="<?php echo esc_attr( $form_id ? $choices[ $form_id ] : __( 'Contact form', 'hmdia-login-registration' ) ); ?>" aria-label="<?php esc_attr_e( 'Open full form preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Open full preview', 'hmdia-login-registration' ); ?>"><span class="sav-preview-expand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"></path></svg></span></button>
+                            <?php HMDIA_Registration_Settings::render_form_preview_shortcode( $shortcode ); ?>
+                        </div>
+                    </header>
+                    <template data-sav-contact-preview-document><iframe sandbox srcdoc="<?php echo esc_attr( $expanded_preview_document ); ?>" title="<?php esc_attr_e( 'Contact form preview', 'hmdia-login-registration' ); ?>"></iframe></template>
+                    <div class="sav-contact-preview-stage" data-sav-contact-preview><?php echo wp_kses( self::admin_preview( $form_id ), HMDIA_Registration_Security::allowed_ui_html() ); ?></div>
                 </section>
             </div>
         </section>

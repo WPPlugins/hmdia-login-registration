@@ -175,6 +175,7 @@
 .ui-registration-fields-builder .ui-custom-field-body{padding:12px!important;background:#fbfcff}
 .ui-registration-fields-builder .ui-custom-field-grid{gap:10px!important}
 .ui-registration-fields-builder [data-sav-registration-email-toggle][hidden],
+.ui-registration-fields-builder [data-sav-registration-email-locked][hidden],
 .ui-registration-fields-builder [data-sav-registration-email-required][hidden]{display:none!important}
 @media(max-width:700px){
   .ui-registration-fields-builder .ui-custom-field-row-top{grid-template-columns:28px minmax(0,1fr) auto!important}
@@ -306,16 +307,14 @@
 .ui-registration-fields-builder .ui-custom-address-settings>.ui-custom-country-default{margin-top:12px}
 
 .sav-admin-wrap .hmdia-field-condition-slot{display:block;grid-column:1/-1;margin:16px 0 0;padding:16px 0 0;border-top:1px solid #e7ebf0;min-width:0}
-.sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row,.sav-admin-wrap .hmdia-free-form-behavior .sav-toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:0;color:#374151;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3}
+.sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:0;color:#374151;font-family:inherit;font-size:13px;font-weight:600;line-height:1.3}
 .sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row>span:first-child{display:inline-flex;align-items:center;gap:8px}
-.sav-admin-wrap .hmdia-free-form-behavior{display:block;margin:20px 0 0;padding:20px 0 0;border-top:1px solid #e7ebf0}
 .sav-admin-wrap .hmdia-field-pro-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 20px;padding:3px;border-radius:50%;background:#0bd608;color:#fff;box-sizing:border-box}
 .sav-admin-wrap .hmdia-field-pro-icon svg{display:block;width:14px;height:14px;fill:currentColor}
 .sav-admin-wrap .hmdia-field-condition-locked .sav-switch{opacity:.55;cursor:not-allowed}
 .sav-admin-wrap .hmdia-field-condition-locked input:disabled{cursor:not-allowed}
 
-/* Keep feature controls after ordered rows; crowns share the canonical Pro popover. */
-.sav-admin-wrap .ui-registration-fields-builder>.hmdia-free-form-behavior{order:3}
+/* Conditional field crowns share the canonical Pro popover. */
 .sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line{display:inline-flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:8px!important;min-width:0}
 .sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line>strong{display:inline!important;margin:0!important;padding:0!important;line-height:1.3!important}
 .sav-admin-wrap .hmdia-field-condition-locked>.sav-option-label-line>.sav-pro-badge{display:inline-flex!important;flex-shrink:0!important;margin:0!important;vertical-align:middle!important}
@@ -325,6 +324,7 @@
 .sav-admin-wrap .ui-registration-required-pill{white-space:nowrap;flex:0 0 auto}
 .sav-admin-wrap .ui-registration-core-control>.sav-switch,
 .sav-admin-wrap .ui-registration-core-control>.ui-custom-field-actions{flex:0 0 auto}
+.sav-admin-wrap .ui-registration-core-control>[data-ui-core-visibility-locked]{opacity:.55}
 
 /* Core and custom rows share the same Required status and edit state. */
 .sav-admin-wrap .ui-registration-fields-builder .ui-registration-required-pill,
@@ -347,4 +347,128 @@
 }
 .sav-admin-wrap .ui-registration-fields-builder .ui-custom-field-edit:focus-visible{
   border:1px solid #4f46e5;box-shadow:none;outline:1px solid #4f46e5;outline-offset:2px;
+}
+
+/* Builder insertion controls share the approved-status palette. */
+.sav-admin-wrap [data-hmdia-builder-inserter] {
+  position:relative;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-gap {
+  position:absolute;
+  inset-inline:0;
+  z-index:3;
+  display:grid;
+  justify-items:center;
+  margin:0;
+  padding:0;
+  transform:translateY(-50%);
+  pointer-events:none;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-gap.is-end {
+  position:relative;
+  inset:auto;
+  transform:none;
+}
+
+.sav-admin-wrap [data-hmdia-builder-inserter] .hmdia-builder-insert-button {
+  appearance:none;
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  width:28px;
+  min-width:28px;
+  height:28px;
+  min-height:28px;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:#15803d;
+  font:normal 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  box-shadow:none;
+  cursor:pointer;
+  pointer-events:auto;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-button > .dashicons {
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  width:20px;
+  height:20px;
+  margin:0;
+  padding:0;
+  border:1px solid #bbf7d0;
+  border-radius:50%;
+  background:#f0fdf4;
+  color:#15803d;
+  font-size:13px;
+  line-height:1;
+  pointer-events:none;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-button > .dashicons::before {
+  display:block;
+  line-height:1;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-button:is(:hover,[aria-expanded="true"]) > .dashicons {
+  background:#dcfce7;
+}
+
+.sav-admin-wrap .hmdia-builder-insert-button:focus-visible {
+  outline:2px solid #15803d;
+  outline-offset:0;
+}
+
+.sav-admin-wrap [data-hmdia-builder-inserter] > .hmdia-pro-flow-break.is-add-overlay {
+  margin-inline-start:36px;
+}
+
+body > .hmdia-builder-add-popup.ui-add-field-menu {
+  position:fixed;
+  right:auto;
+  bottom:auto;
+  z-index:99990;
+  width:min(280px,calc(100vw - 24px));
+  max-height:calc(100vh - 24px);
+  margin:0;
+  overflow:auto;
+  color:#111827;
+  font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  text-align:start;
+}
+
+body > .hmdia-builder-add-popup .sav-help-menu-option {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+body > .hmdia-builder-add-popup .ui-add-field-menu-option {
+  flex:1 1 auto;
+  min-width:0;
+  margin:0;
+  font:inherit;
+  text-align:start;
+}
+
+body > .hmdia-builder-add-popup .ui-add-field-menu-option:disabled {
+  background:#f8fafc;
+  color:#64748b;
+  cursor:not-allowed;
+  opacity:1;
+}
+
+body > .hmdia-builder-add-popup .ui-add-field-menu-option:focus-visible {
+  outline:2px solid #4f46e5;
+  outline-offset:-2px;
+}
+
+.sav-admin-wrap .ui-registration-fields-builder [data-ui-registration-field-row].is-open {
+  border:1px solid #4f46e5;
+  box-shadow:none;
 }

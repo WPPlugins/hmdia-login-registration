@@ -291,7 +291,19 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-captcha-test-row{grid-column:1 / -1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:2px}
 .sav-wizard-captcha-test{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:38px!important;padding:0 14px!important;border-radius:10px!important;background:var(--sav-wizard-primary)!important;border-color:var(--sav-wizard-primary)!important;color:#FFF!important;font-size:12.5px!important;font-weight:650!important}
 .sav-wizard-captcha-test:hover,.sav-wizard-captcha-test:focus{background:var(--sav-wizard-primary-dark)!important;border-color:var(--sav-wizard-primary-dark)!important;color:#FFF!important}
-.sav-wizard-captcha-test .dashicons{width:16px;height:16px;font-size:16px;color:#FFF!important}
+.sav-wizard-shell :is(.sav-wizard-captcha-test,.sav-wizard-next,.sav-wizard-finish) > .dashicons{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 16px;
+  width:16px;
+  height:16px;
+  font-size:16px;
+  line-height:1!important;
+  vertical-align:middle;
+  color:#fff!important;
+}
+.sav-wizard-shell :is(.sav-wizard-captcha-test,.sav-wizard-next,.sav-wizard-finish) > .dashicons::before{display:block;line-height:1!important}
 .sav-wizard-captcha-test.is-loading{opacity:.75;pointer-events:none}
 .sav-wizard-captcha-test-status{flex:1 1 260px;padding:8px 10px;border-radius:9px;font-size:11.5px;font-weight:600;line-height:1.45}
 .sav-wizard-captcha-test-status[hidden]{display:none!important}
@@ -321,7 +333,6 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-back[hidden],.sav-wizard-next[hidden],.sav-wizard-finish[hidden]{display:none!important}
 .sav-wizard-next,.sav-wizard-finish{background:var(--sav-wizard-primary)!important;border-color:var(--sav-wizard-primary)!important;color:#FFF!important}
 .sav-wizard-next:hover,.sav-wizard-next:focus,.sav-wizard-finish:hover,.sav-wizard-finish:focus{background:var(--sav-wizard-primary-dark)!important;border-color:var(--sav-wizard-primary-dark)!important;color:#FFF!important}
-.sav-wizard-next .dashicons,.sav-wizard-finish .dashicons{width:16px;height:16px;font-size:16px;color:#FFF!important}
 .sav-wizard-finish.is-loading{opacity:.78;pointer-events:none}
 .sav-wizard-finish.is-loading .dashicons{animation:savWizardSpin .7s linear infinite}
 @keyframes savWizardSpin{to{transform:rotate(360deg)}}

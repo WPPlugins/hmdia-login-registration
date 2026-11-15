@@ -232,27 +232,27 @@ class HMDIA_Registration_Account {
         $max_width_value = '%' === $max_width_unit ? min( 100, max( 20, $max_width_value ) ) : min( 1400, max( 560, $max_width_value ) );
         $style  = self::css_var( 'max-width', $max_width_value . $max_width_unit );
         $style .= self::css_var( 'nav-width', absint( $s['account_nav_width'] ) . 'px' );
-        $style .= self::css_var( 'background', sanitize_hex_color( $s['account_background'] ) ?: '#ffffff' );
-        $style .= self::css_var( 'card', sanitize_hex_color( $s['account_card_background'] ) ?: '#ffffff' );
-        $style .= self::css_var( 'text', sanitize_hex_color( $s['account_text'] ) ?: '#111827' );
+        $style .= self::css_var( 'background', HMDIA_Registration_Security::sanitize_design_color( $s['account_background'] ) ?: '#ffffff' );
+        $style .= self::css_var( 'card', HMDIA_Registration_Security::sanitize_design_color( $s['account_card_background'] ) ?: '#ffffff' );
+        $style .= self::css_var( 'text', HMDIA_Registration_Security::sanitize_design_color( $s['account_text'] ) ?: '#111827' );
         $style .= self::css_var( 'title-font-size', absint( $s['account_title_font_size'] ) . 'px' );
-        $style .= self::css_var( 'title-color', sanitize_hex_color( $s['account_title_color'] ) ?: '#111827' );
+        $style .= self::css_var( 'title-color', HMDIA_Registration_Security::sanitize_design_color( $s['account_title_color'] ) ?: '#111827' );
         $style .= self::css_var( 'heading-font-size', absint( $s['account_heading_font_size'] ) . 'px' );
         $style .= self::css_var( 'heading-display', ! empty( $s['account_show_headings'] ) ? 'block' : 'none' );
-        $style .= self::css_var( 'muted', sanitize_hex_color( $s['account_muted'] ) ?: '#64748b' );
-        $style .= self::css_var( 'border', sanitize_hex_color( $s['account_border'] ) ?: '#dbe4ff' );
+        $style .= self::css_var( 'muted', HMDIA_Registration_Security::sanitize_design_color( $s['account_muted'] ) ?: '#64748b' );
+        $style .= self::css_var( 'border', HMDIA_Registration_Security::sanitize_design_color( $s['account_border'] ) ?: '#dbe4ff' );
         $style .= self::css_var( 'radius', absint( $s['account_radius'] ) . 'px' );
         $style .= self::css_var( 'padding', absint( $s['account_padding'] ) . 'px' );
         $style .= self::css_var( 'gap', absint( $s['account_gap'] ) . 'px' );
-        $style .= self::css_var( 'nav-background', sanitize_hex_color( $s['account_nav_background'] ) ?: '#ffffff' );
-        $style .= self::css_var( 'nav-text', sanitize_hex_color( $s['account_nav_text'] ) ?: '#374151' );
+        $style .= self::css_var( 'nav-background', HMDIA_Registration_Security::sanitize_design_color( $s['account_nav_background'] ) ?: '#ffffff' );
+        $style .= self::css_var( 'nav-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_nav_text'] ) ?: '#374151' );
         $style .= self::css_var( 'nav-font-size', absint( $s['account_nav_font_size'] ) . 'px' );
         $style .= self::css_var( 'nav-font-weight', absint( $s['account_nav_font_weight'] ) );
-        $style .= self::css_var( 'nav-active-background', sanitize_hex_color( $s['account_nav_active_background'] ) ?: '#4f46e5' );
-        $style .= self::css_var( 'nav-active-text', sanitize_hex_color( $s['account_nav_active_text'] ) ?: '#ffffff' );
-        $style .= self::css_var( 'secondary-background', sanitize_hex_color( $s['account_secondary_background'] ) ?: '#ffffff' );
-        $style .= self::css_var( 'secondary-text', sanitize_hex_color( $s['account_secondary_text'] ) ?: '#374151' );
-        $style .= self::css_var( 'danger', sanitize_hex_color( $s['account_danger'] ) ?: '#dc2626' );
+        $style .= self::css_var( 'nav-active-background', HMDIA_Registration_Security::sanitize_design_color( $s['account_nav_active_background'] ) ?: '#4f46e5' );
+        $style .= self::css_var( 'nav-active-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_nav_active_text'] ) ?: '#ffffff' );
+        $style .= self::css_var( 'secondary-background', HMDIA_Registration_Security::sanitize_design_color( $s['account_secondary_background'] ) ?: '#ffffff' );
+        $style .= self::css_var( 'secondary-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_secondary_text'] ) ?: '#374151' );
+        $style .= self::css_var( 'danger', HMDIA_Registration_Security::sanitize_design_color( $s['account_danger'] ) ?: '#dc2626' );
 
         if ( $design ) {
             // Account-only template values override legacy appearance settings;
@@ -266,7 +266,7 @@ class HMDIA_Registration_Account {
             );
             foreach ( $account_colors as $key => $variable ) {
                 if ( array_key_exists( $key, $design ) ) {
-                    $color = sanitize_hex_color( $design[ $key ] );
+                    $color = HMDIA_Registration_Security::sanitize_design_color( $design[ $key ] );
                     if ( $color ) { $style .= self::css_var( $variable, $color ); }
                 }
             }
@@ -352,25 +352,25 @@ class HMDIA_Registration_Account {
             // Compatibility fallback for a partial/mixed-version install.
             $style .= self::css_var( 'field-label-font-size', absint( $s['account_field_label_font_size'] ) . 'px' );
             $style .= self::css_var( 'field-label-font-weight', absint( $s['account_field_label_font_weight'] ) );
-            $style .= self::css_var( 'field-label-color', sanitize_hex_color( $s['account_field_label_color'] ) ?: '#111827' );
+            $style .= self::css_var( 'field-label-color', HMDIA_Registration_Security::sanitize_design_color( $s['account_field_label_color'] ) ?: '#111827' );
             $style .= self::css_var( 'field-font-size', absint( $s['account_field_font_size'] ) . 'px' );
             $style .= self::css_var( 'field-font-weight', absint( $s['account_field_font_weight'] ) );
-            $style .= self::css_var( 'field-background', sanitize_hex_color( $s['account_field_background'] ) ?: '#ffffff' );
-            $style .= self::css_var( 'field-text', sanitize_hex_color( $s['account_field_text'] ) ?: '#111827' );
+            $style .= self::css_var( 'field-background', HMDIA_Registration_Security::sanitize_design_color( $s['account_field_background'] ) ?: '#ffffff' );
+            $style .= self::css_var( 'field-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_field_text'] ) ?: '#111827' );
             $style .= self::css_var( 'field-border-width', absint( $s['account_field_border_width'] ) . 'px' );
             $style .= self::css_var( 'field-border-style', 'solid' );
-            $style .= self::css_var( 'field-border', sanitize_hex_color( $s['account_field_border'] ) ?: '#d1d5db' );
+            $style .= self::css_var( 'field-border', HMDIA_Registration_Security::sanitize_design_color( $s['account_field_border'] ) ?: '#d1d5db' );
             $style .= self::css_var( 'field-radius', absint( $s['account_field_radius'] ) . 'px' );
-            $style .= self::css_var( 'primary', sanitize_hex_color( $s['account_primary'] ) ?: '#4f46e5' );
-            $style .= self::css_var( 'primary-hover', sanitize_hex_color( $s['account_primary_hover'] ) ?: '#4338ca' );
-            $style .= self::css_var( 'primary-text', sanitize_hex_color( $s['account_primary_text'] ) ?: '#ffffff' );
-            $style .= self::css_var( 'primary-hover-text', sanitize_hex_color( $s['account_primary_text'] ) ?: '#ffffff' );
-            $style .= self::css_var( 'button-background', sanitize_hex_color( $s['account_primary'] ) ?: '#4f46e5' );
+            $style .= self::css_var( 'primary', HMDIA_Registration_Security::sanitize_design_color( $s['account_primary'] ) ?: '#4f46e5' );
+            $style .= self::css_var( 'primary-hover', HMDIA_Registration_Security::sanitize_design_color( $s['account_primary_hover'] ) ?: '#4338ca' );
+            $style .= self::css_var( 'primary-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_primary_text'] ) ?: '#ffffff' );
+            $style .= self::css_var( 'primary-hover-text', HMDIA_Registration_Security::sanitize_design_color( $s['account_primary_text'] ) ?: '#ffffff' );
+            $style .= self::css_var( 'button-background', HMDIA_Registration_Security::sanitize_design_color( $s['account_primary'] ) ?: '#4f46e5' );
             $style .= self::css_var( 'button-font-size', absint( $s['account_button_font_size'] ) . 'px' );
             $style .= self::css_var( 'button-font-weight', absint( $s['account_button_font_weight'] ) );
             $style .= self::css_var( 'button-border-width', absint( $s['account_button_border_width'] ) . 'px' );
             $style .= self::css_var( 'button-border-style', 'solid' );
-            $style .= self::css_var( 'button-border-color', sanitize_hex_color( $s['account_button_border_color'] ) ?: '#d1d5db' );
+            $style .= self::css_var( 'button-border-color', HMDIA_Registration_Security::sanitize_design_color( $s['account_button_border_color'] ) ?: '#d1d5db' );
             $style .= self::css_var( 'button-radius', absint( $s['account_button_radius'] ) . 'px' );
         }
         return $style;

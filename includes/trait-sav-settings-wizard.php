@@ -87,7 +87,8 @@ trait HMDIA_Registration_Settings_Wizard {
     }
 
     public function enqueue_setup_wizard_assets() {
-        wp_enqueue_style( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/css/setup-wizard.css', array( 'hmdia-registration-admin' ), HMDIA_REGISTRATION_VERSION );
+        $wizard_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/setup-wizard.css' ), 0, 12 );
+        wp_enqueue_style( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/css/setup-wizard.css', array( 'hmdia-registration-admin' ), $wizard_css_version );
         hmdia_registration_enqueue_browser_compat();
         $wizard_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/setup-wizard.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-setup-wizard', HMDIA_REGISTRATION_URL . 'assets/js/setup-wizard.js', array( 'hmdia-registration-browser-compat' ), $wizard_js_version, true );

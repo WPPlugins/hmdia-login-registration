@@ -7,6 +7,26 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Shared security primitives used by authentication and rate-limiting flows.
  */
 final class HMDIA_Registration_Security {
+    /** Allow only CSS hex colors, including an optional eight-digit alpha value. */
+    public static function sanitize_design_color( $value ) {
+        return is_string( $value ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $value ) ? $value : '';
+    }
+
+    /** Multiply a validated hex color's opacity and return CSS hex with alpha. */
+    public static function design_color_with_opacity( $value, $opacity ) {
+        $color = self::sanitize_design_color( $value );
+        if ( '' === $color ) {
+            return '';
+        }
+        $hex = substr( $color, 1 );
+        if ( 3 === strlen( $hex ) ) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        $alpha = 8 === strlen( $hex ) ? hexdec( substr( $hex, -2 ) ) : 255;
+        $alpha = (int) round( $alpha * min( 1, max( 0, $opacity ) ) );
+        return sprintf( '#%s%02X', substr( $hex, 0, 6 ), $alpha );
+    }
+
     /**
      * Normalize request transports in one place. These accessors do not authorize
      * an action; owning controllers verify their nonce/capability before mutation.

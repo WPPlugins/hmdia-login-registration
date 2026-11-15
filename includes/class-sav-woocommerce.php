@@ -218,10 +218,9 @@ class HMDIA_Registration_WooCommerce {
             $default_tab = HMDIA_Registration_Frontend::auth_initial_tab( $login_content . $register_content, $default_tab );
         }
         $blur             = min( 30, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_blur' ) ) ) );
-        $background_hex   = sanitize_hex_color( HMDIA_Registration_Settings::get( 'woo_popup_background' ) ) ?: '#0F172A';
+        $background_hex   = HMDIA_Registration_Security::sanitize_design_color( HMDIA_Registration_Settings::get( 'woo_popup_background' ) ) ?: '#0F172A';
         $background_opacity = min( 100, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_background_opacity' ) ) ) );
-        $background_rgb   = sscanf( ltrim( $background_hex, '#' ), '%02x%02x%02x' );
-        $background_rgba  = sprintf( 'rgba(%d,%d,%d,%.2F)', $background_rgb[0], $background_rgb[1], $background_rgb[2], $background_opacity / 100 );
+        $background_color = HMDIA_Registration_Security::design_color_with_opacity( $background_hex, $background_opacity / 100 );
         $locked           = (bool) HMDIA_Registration_Settings::get( 'woo_popup_force_open' );
         $button_enabled   = (bool) HMDIA_Registration_Settings::get( 'woo_popup_button_enabled' );
         $button_label     = sanitize_text_field( (string) HMDIA_Registration_Settings::get( 'woo_popup_button_label' ) );
@@ -232,9 +231,9 @@ class HMDIA_Registration_WooCommerce {
         if ( ! $button_url ) {
             $button_url = esc_url( home_url( '/' ) );
         }
-        $button_background   = sanitize_hex_color( HMDIA_Registration_Settings::get( 'woo_popup_button_background' ) ) ?: '#4F46E5';
-        $button_color        = sanitize_hex_color( HMDIA_Registration_Settings::get( 'woo_popup_button_color' ) ) ?: '#FFFFFF';
-        $button_border_color = sanitize_hex_color( HMDIA_Registration_Settings::get( 'woo_popup_button_border_color' ) ) ?: '#D1D5DB';
+        $button_background   = HMDIA_Registration_Security::sanitize_design_color( HMDIA_Registration_Settings::get( 'woo_popup_button_background' ) ) ?: '#4F46E5';
+        $button_color        = HMDIA_Registration_Security::sanitize_design_color( HMDIA_Registration_Settings::get( 'woo_popup_button_color' ) ) ?: '#FFFFFF';
+        $button_border_color = HMDIA_Registration_Security::sanitize_design_color( HMDIA_Registration_Settings::get( 'woo_popup_button_border_color' ) ) ?: '#D1D5DB';
         $button_font_size    = min( 32, max( 10, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_font_size' ) ) ) );
         $button_font_weight  = min( 900, max( 100, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_font_weight' ) ) ) );
         $button_border_width = min( 10, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_border_width' ) ) ) );
@@ -245,7 +244,7 @@ class HMDIA_Registration_WooCommerce {
         $button_margin_bottom = min( 80, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_margin_bottom' ) ) ) );
         $button_margin_left   = min( 80, max( 0, absint( HMDIA_Registration_Settings::get( 'woo_popup_button_margin_left' ) ) ) );
         ?>
-        <div class="ui-woo-popup" data-ui-woo-popup data-hmdia-popup-form-mode="<?php echo esc_attr( $form_mode ); ?>" data-hmdia-popup-default-tab="<?php echo esc_attr( $default_tab ); ?>" data-ui-popup-locked="<?php echo $locked ? '1' : '0'; ?>" hidden aria-hidden="true" style="--ui-woo-popup-blur:<?php echo esc_attr( $blur ); ?>px;--ui-woo-popup-bg:<?php echo esc_attr( $background_rgba ); ?>;">
+        <div class="ui-woo-popup" data-ui-woo-popup data-hmdia-popup-form-mode="<?php echo esc_attr( $form_mode ); ?>" data-hmdia-popup-default-tab="<?php echo esc_attr( $default_tab ); ?>" data-ui-popup-locked="<?php echo $locked ? '1' : '0'; ?>" hidden aria-hidden="true" style="--ui-woo-popup-blur:<?php echo esc_attr( $blur ); ?>px;--ui-woo-popup-bg:<?php echo esc_attr( $background_color ); ?>;">
             <div class="ui-woo-popup-backdrop"<?php echo $locked ? '' : ' data-ui-woo-popup-close'; ?>></div>
             <div class="ui-woo-popup-dialog" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Sign in or register', 'hmdia-login-registration' ); ?>">
                 <?php if ( ! $locked ) : ?><button type="button" class="ui-woo-popup-close" data-ui-woo-popup-close aria-label="<?php esc_attr_e( 'Close', 'hmdia-login-registration' ); ?>">×</button><?php endif; ?>

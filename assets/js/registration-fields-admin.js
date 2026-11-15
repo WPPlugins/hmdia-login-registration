@@ -80,13 +80,14 @@
         builder.dataset.savCustomReady = '1';
         var list = builder.querySelector('[data-ui-registration-fields-list]') || builder.querySelector('[data-ui-custom-fields-list]');
         var template = builder.querySelector('[data-ui-custom-field-template]');
-        var add = builder.querySelector('[data-ui-add-custom-field]');
-        var addMenu = builder.querySelector('[data-ui-add-field-menu]');
-        var addCustom = builder.querySelector('[data-ui-add-custom-input]');
+        var layoutTemplate = builder.querySelector('[data-ui-two-column-template]');
+        var menu = builder.querySelector('[data-hmdia-builder-menu]');
         var preview = document.querySelector('[data-form-designer-panel="reg"] [data-preview-custom-fields]');
         var maxFields = 20;
+        var maxLayouts = 20;
         var draggedItem = null;
-        if (!list || !template || !add) return;
+        var draggedType = '';
+        if (!list || !template || !menu) return;
 
         function customRows() {
             return Array.prototype.slice.call(list.querySelectorAll('[data-ui-custom-field-row]'));
@@ -96,7 +97,37 @@
             return Array.prototype.slice.call(list.querySelectorAll('[data-ui-registration-field-row]'));
         }
 
-        function topLevelItems() { return Array.prototype.slice.call(list.children).filter(function (el) { return el.hasAttribute('data-ui-registration-field-row'); }); }
+        function layoutRows() {
+            return Array.prototype.slice.call(list.querySelectorAll('[data-ui-registration-layout-row]'));
+        }
+
+        function topLevelItems() {
+            return Array.prototype.slice.call(list.children).filter(function (child) {
+                return child.hasAttribute('data-ui-registration-field-row') || child.hasAttribute('data-ui-registration-layout-row');
+            });
+        }
+
+        function directField(slot) {
+            if (!slot) return null;
+            for (var i = 0; i < slot.children.length; i++) {
+                if (slot.children[i].hasAttribute && slot.children[i].hasAttribute('data-ui-registration-field-row')) return slot.children[i];
+            }
+            return null;
+        }
+
+        function updateLayoutSlots() {
+            layoutRows().forEach(function (layout) {
+                var slots = Array.prototype.slice.call(layout.querySelectorAll('[data-ui-layout-slot]'));
+                if (slots.length >= 2 && !directField(slots[0]) && directField(slots[1])) {
+                    slots[0].appendChild(directField(slots[1]));
+                }
+                slots.forEach(function (slot) {
+                    slot.classList.toggle('is-empty', !directField(slot));
+                    if (!draggedItem) slot.classList.remove('is-drop-target');
+                });
+            });
+        }
+
         function setConditional(row) {
             if (!row || !row.hasAttribute('data-ui-custom-field-row')) return;
             var type = row.querySelector('[data-ui-cf-type]');
@@ -133,7 +164,6 @@
 
         function reindex() {
             var all = fieldRows();
-            var customs = customRows();
             var customIndex = 0;
 
             all.forEach(function (row, overallIndex) {
@@ -150,11 +180,7 @@
                 }
             });
 
-            if (addCustom) {
-                addCustom.disabled = customs.length >= maxFields;
-                addCustom.title = customs.length >= maxFields ? 'Maximum 20 custom fields' : '';
-            }
-            add.disabled = !!(addCustom && addCustom.disabled);
+            updateLayoutSlots();
         }
 
         function addressPreviewMarkup(row) {
@@ -271,44 +297,49 @@
             if (body) body.hidden = !open;
             if (toggle) {
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                var icon = toggle.querySelector('.dashicons');
+                if (icon) { icon.classList.toggle('dashicons-edit', !open); icon.classList.toggle('dashicons-yes-alt', open); }
             }
         }
 
-        function closeAddMenu() {
-            if (addMenu) addMenu.hidden = true;
-            add.setAttribute('aria-expanded', 'false');
-        }
-
-        function toggleAddMenu() {
-            if (!addMenu) {
-                addRow();
-                return;
-            }
-            var opening = addMenu.hidden;
-            addMenu.hidden = !opening;
-            add.setAttribute('aria-expanded', opening ? 'true' : 'false');
-            if (opening) {
-                var first = addMenu.querySelector('button:not([disabled])');
-                if (first) first.focus();
-            }
-        }
-
-        function addRow() {
+        function addRow(before) {
             if (customRows().length >= maxFields) return;
             var index = customRows().length;
             var key = uid();
             var html = template.innerHTML.replace(/__INDEX__/g, String(index)).replace(/__KEY__/g, key).replace(/__key__/g, key);
-            list.insertAdjacentHTML('beforeend', html);
-            var rows = customRows();
-            var row = rows.length ? rows[rows.length - 1] : null;
-            if (row) {
-                setConditional(row);
-                setOpen(row, true);
-                var label = row.querySelector('[data-ui-cf-label]');
-                if (label) label.focus();
-            }
+            var holder = document.createElement('template');
+            holder.innerHTML = html;
+            var row = holder.content.firstElementChild;
+            list.insertBefore(row, before || null);
+            setConditional(row);
+            setOpen(row, true);
+            var label = row.querySelector('[data-ui-cf-label]');
+            if (label) label.focus();
             reindex();
             syncPreview();
+            return row;
+        }
+
+        function addLayoutRow(before) {
+            if (!layoutTemplate || layoutRows().length >= maxLayouts) return;
+            var id = 'layout_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+            var holder = document.createElement('template');
+            holder.innerHTML = layoutTemplate.innerHTML.replace(/__LAYOUT_ID__/g, id);
+            var layout = holder.content.firstElementChild;
+            list.insertBefore(layout, before || null);
+            reindex();
+            syncPreview();
+            var handle = layout.querySelector('[data-ui-layout-drag-handle]');
+            if (handle) handle.focus();
+        }
+
+        function topLevelItemFor(node) {
+            if (!node || !node.closest) return null;
+            var layout = node.closest('[data-ui-registration-layout-row]');
+            var field = node.closest('[data-ui-registration-field-row]');
+            if (field && field.parentNode === list) return field;
+            if (layout && layout.parentNode === list) return layout;
+            return null;
         }
 
         function moveTopLevel(item, direction) {
@@ -325,23 +356,37 @@
             syncPreview();
         }
 
-        add.addEventListener('click', function (event) {
-            event.preventDefault();
-            toggleAddMenu();
-        });
-        if (addCustom) addCustom.addEventListener('click', function () { addRow(); closeAddMenu(); });
-        document.addEventListener('click', function (event) {
-            if (!addMenu || addMenu.hidden) return;
-            if (!builder.contains(event.target) || !event.target.closest('[data-ui-add-field-wrap]')) closeAddMenu();
-        });
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && addMenu && !addMenu.hidden) {
-                closeAddMenu();
-                add.focus();
-            }
+        function removeLayout(layout) {
+            if (!layout || layout.parentNode !== list) return;
+            layout.querySelectorAll('[data-ui-layout-slot]').forEach(function (slot) {
+                var field = directField(slot);
+                if (field) list.insertBefore(field, layout);
+            });
+            layout.remove();
+            reindex();
+            syncPreview();
+        }
+
+        function clearDropTargets() {
+            list.querySelectorAll('[data-ui-layout-slot].is-drop-target').forEach(function (slot) {
+                slot.classList.remove('is-drop-target');
+            });
+        }
+
+        window.HMDIA_Registration_Builder_Inserter(list, menu, {
+            rows: '[data-ui-registration-field-row],[data-ui-registration-layout-row]',
+            fieldLimit: function () { return customRows().length >= maxFields ? menu.dataset.fieldLimit : ''; },
+            layoutLimit: function () { return layoutRows().length >= maxLayouts ? menu.dataset.layoutLimit : ''; },
+            addField: addRow,
+            addLayout: addLayoutRow
         });
 
         list.addEventListener('click', function (event) {
+            var layout = event.target.closest('[data-ui-registration-layout-row]');
+            if (layout && event.target.closest('[data-ui-layout-remove]')) {
+                removeLayout(layout);
+                return;
+            }
             var row = event.target.closest('[data-ui-registration-field-row]');
             if (!row) return;
             if (event.target.closest('[data-ui-cf-toggle], [data-ui-core-toggle]')) {
@@ -376,31 +421,97 @@
         });
 
         list.addEventListener('dragstart', function (event) {
-            var handle = event.target.closest('[data-ui-field-drag-handle]');
-            if (!handle) { event.preventDefault(); return; }
-            draggedItem = handle.closest('[data-ui-registration-field-row]');
-            if (draggedItem) { draggedItem.classList.add('is-dragging'); if (event.dataTransfer) event.dataTransfer.setData('text/plain','sav-registration-field'); }
+            var layoutHandle = event.target.closest('[data-ui-layout-drag-handle]');
+            var fieldHandle = event.target.closest('[data-ui-field-drag-handle]');
+            if (layoutHandle) {
+                draggedItem = layoutHandle.closest('[data-ui-registration-layout-row]');
+                draggedType = 'layout';
+            } else if (fieldHandle) {
+                draggedItem = fieldHandle.closest('[data-ui-registration-field-row]');
+                draggedType = 'field';
+            } else {
+                event.preventDefault();
+                return;
+            }
+            if (!draggedItem) return;
+            draggedItem.classList.add('is-dragging');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                try { event.dataTransfer.setData('text/plain', draggedType === 'layout' ? 'sav-registration-layout' : 'sav-registration-field'); } catch (e) {}
+            }
         });
+
         list.addEventListener('dragover', function (event) {
             if (!draggedItem) return;
             event.preventDefault();
-            var row = event.target.closest('[data-ui-registration-field-row]');
-            if (row && row !== draggedItem && row.parentNode === list) {
-                var rect = row.getBoundingClientRect();
-                list.insertBefore(draggedItem, event.clientY < rect.top + rect.height/2 ? row : row.nextSibling);
+            clearDropTargets();
+
+            if (draggedType === 'field') {
+                var slot = event.target.closest('[data-ui-layout-slot]');
+                if (slot) {
+                    var existing = directField(slot);
+                    if (!existing || existing === draggedItem) {
+                        slot.classList.add('is-drop-target');
+                        if (existing !== draggedItem) slot.appendChild(draggedItem);
+                        updateLayoutSlots();
+                        slot.classList.add('is-drop-target');
+                        return;
+                    }
+                }
             }
+
+            var target = topLevelItemFor(event.target);
+            if (!target || target === draggedItem) {
+                if (event.target === list && draggedType === 'field') list.appendChild(draggedItem);
+                return;
+            }
+            if (draggedType === 'field') {
+                var ownLayout = draggedItem.closest('[data-ui-registration-layout-row]');
+                if (ownLayout && target === ownLayout) return;
+            }
+            var rect = target.getBoundingClientRect();
+            var before = event.clientY < rect.top + rect.height / 2;
+            list.insertBefore(draggedItem, before ? target : target.nextSibling);
+            updateLayoutSlots();
         });
+
         function finishDrag() {
-            if (draggedItem) draggedItem.classList.remove('is-dragging');
-            draggedItem = null; reindex(); syncPreview();
+            if (!draggedItem) return;
+            draggedItem.classList.remove('is-dragging');
+            draggedItem = null;
+            draggedType = '';
+            clearDropTargets();
+            reindex();
+            syncPreview();
         }
         list.addEventListener('drop', function (event) { event.preventDefault(); finishDrag(); });
         list.addEventListener('dragend', finishDrag);
+
         list.addEventListener('keydown', function (event) {
+            var layoutHandle = event.target.closest('[data-ui-layout-drag-handle]');
+            if (layoutHandle && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+                event.preventDefault();
+                var layout = layoutHandle.closest('[data-ui-registration-layout-row]');
+                moveTopLevel(layout, event.key === 'ArrowUp' ? -1 : 1);
+                layoutHandle.focus();
+                return;
+            }
             var handle = event.target.closest('[data-ui-field-drag-handle]');
             if (!handle || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-            event.preventDefault(); moveTopLevel(handle.closest('[data-ui-registration-field-row]'), event.key === 'ArrowUp' ? -1 : 1); handle.focus();
+            var row = handle.closest('[data-ui-registration-field-row]');
+            var parentLayout = row ? row.closest('[data-ui-registration-layout-row]') : null;
+            event.preventDefault();
+            if (parentLayout && parentLayout.parentNode === list) {
+                if (event.key === 'ArrowUp') list.insertBefore(row, parentLayout);
+                else list.insertBefore(row, parentLayout.nextSibling);
+                reindex();
+                syncPreview();
+            } else {
+                moveTopLevel(row, event.key === 'ArrowUp' ? -1 : 1);
+            }
+            handle.focus();
         });
+
         // Authentication UI may lock Phone as required when its registration method changes.
         // Read the existing controls after that UI has synchronized; do not change their values.
         document.addEventListener('change', function (event) {

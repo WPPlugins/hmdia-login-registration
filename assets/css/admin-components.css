@@ -176,7 +176,7 @@
   max-width:none;
   min-width:0;
   margin:0 0 0 50px;
-  padding:0;
+  padding:12px 0;
 }
 .sav-admin-wrap .sav-user-directory-tracking-setting .sav-online-tracking-field{
   display:flex;
@@ -451,7 +451,18 @@
 .sav-admin-wrap .sav-license-availability{display:inline-flex;margin-top:7px;padding:3px 9px;border:1px solid #e2e8f0;border-radius:999px;background:#f8fafc;color:#64748b;font-size:12px;font-weight:600;line-height:1.4}
 .sav-admin-wrap .sav-license-intro-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}
 .sav-admin-wrap .sav-license-intro-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;border-radius:9px;font-weight:650}
-.sav-admin-wrap .sav-license-intro-actions .dashicons{width:17px;height:17px;font-size:17px;line-height:17px}
+.sav-admin-wrap .sav-license-intro-actions .button > .dashicons{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 17px;
+  width:17px;
+  height:17px;
+  font-size:17px;
+  line-height:1!important;
+  vertical-align:middle;
+}
+.sav-admin-wrap .sav-license-intro-actions .button > .dashicons::before{display:block;line-height:1!important}
 .sav-admin-wrap .sav-license-intro-actions .button-primary .dashicons{color:#fff!important}
 .sav-admin-wrap .sav-license-install-unavailable{color:#64748b;font-size:13px}
 .sav-admin-wrap .sav-license-addons-workspace .sav-license-ajax-status:empty{min-height:0;margin-top:0}
@@ -483,6 +494,22 @@
 .sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body{padding:4px 25px 25px;min-width:0}
 .sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body>p{margin:10px 0;padding:0;color:#475569;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px}
+.sav-admin-wrap .sav-webhooks-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sav-admin-wrap .sav-webhooks-preview > .sav-option-label-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.sav-admin-wrap .sav-webhooks-preview > .button {
+  margin-inline-start: 8px;
+}
 .sav-admin-wrap .sav-webhooks-preview .button:disabled{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:auto;min-height:34px;padding:5px 12px;border:1px solid #d9dee7!important;border-radius:8px;background:#f1f5f9!important;color:#64748b!important;font:600 12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:none;text-shadow:none;cursor:not-allowed;opacity:1}
 .sav-admin-wrap .sav-webhooks-preview .button .dashicons{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;width:16px;height:16px;margin:0;padding:0;font-size:16px;line-height:1!important;vertical-align:middle}
 @media(max-width:640px){.sav-admin-wrap .sav-webhooks-preview .sav-webhooks-preview-body{padding:4px 14px 18px}}

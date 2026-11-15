@@ -54,6 +54,21 @@
       return fields().map(function (field) { return [field.name, value(field)]; });
     }
     function dirty() { return baseline !== null && JSON.stringify(snapshot()) !== JSON.stringify(baseline); }
+    function changedNames() {
+      if (baseline === null) return [];
+      function byName(entries) {
+        var grouped = Object.create(null);
+        entries.forEach(function (entry) {
+          if (!grouped[entry[0]]) grouped[entry[0]] = [];
+          grouped[entry[0]].push(entry[1]);
+        });
+        return grouped;
+      }
+      var before = byName(baseline), after = byName(snapshot());
+      return Object.keys(Object.assign({}, before, after)).filter(function (name) {
+        return JSON.stringify(before[name]) !== JSON.stringify(after[name]);
+      });
+    }
     function refresh() {
       if (baseline === null) return;
       var visible = busy || dirty();
@@ -149,6 +164,6 @@
       if (node.hasAttribute('data-sav-settings-dirty-fields') || node.querySelector('[data-sav-settings-dirty-fields]') || isTrackedField(node, true)) return true;
       return Array.prototype.some.call(node.querySelectorAll('input,select,textarea'), function (field) { return isTrackedField(field, true); });
     }
-    return { refresh: schedule, isDirty: dirty, isBusy: function () { return busy; }, setBusy: setBusy };
+    return { refresh: schedule, isDirty: dirty, changedNames: changedNames, isBusy: function () { return busy; }, setBusy: setBusy };
   };
 })();

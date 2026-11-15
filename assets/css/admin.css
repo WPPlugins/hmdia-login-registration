@@ -49,6 +49,23 @@
 }
 .sav-admin-wrap .sav-email-source-tabs>button:focus-visible{outline:2px solid #6366f1;outline-offset:2px}
 .sav-admin-wrap .sav-email-source-tabs .dashicons{width:17px;height:17px;font-size:17px;line-height:17px;color:#4f46e5}
+.sav-admin-wrap .sav-contact-email-inheritance{margin-bottom:16px}
+.sav-admin-wrap .sav-contact-email-editor-fields{min-width:0;padding:0;border:0}
+.sav-admin-wrap :is([data-sav-contact-email-selector],[data-sav-contact-email-edit-only])[hidden]{display:none!important}
+.sav-admin-wrap [data-email-source-panel="contact_form"] .hmdia-contact-copy-recipients{min-width:0;margin:0 0 12px}
+.sav-admin-wrap [data-email-source-panel="contact_form"] .hmdia-contact-copy-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.sav-admin-wrap [data-email-source-panel="contact_form"] [data-hmdia-contact-copy-toggle]{
+  min-height:32px;
+  min-width:38px;
+  padding:0 8px;
+  border-radius:8px;
+  font-size:13px;
+}
+.sav-admin-wrap [data-email-source-panel="contact_form"] [data-hmdia-contact-copy-toggle]:hover,
+.sav-admin-wrap [data-email-source-panel="contact_form"] [data-hmdia-contact-copy-toggle][aria-expanded="true"]{background:#eef2ff;color:#3730a3;text-decoration:none}
+.sav-admin-wrap [data-email-source-panel="contact_form"] [data-hmdia-contact-copy-toggle]:focus-visible{outline:2px solid #6366f1;outline-offset:1px}
+.sav-admin-wrap [data-email-source-panel="contact_form"] .hmdia-contact-copy-recipients>.sav-field{margin-top:8px}
+.sav-admin-wrap [data-email-source-panel="contact_form"] .hmdia-contact-copy-recipients>.sav-field[hidden]{display:none!important}
 .sav-admin-wrap .sav-email-source-badge,
 .sav-admin-wrap .sav-email-source-inline-badge{
   display:inline-flex;
@@ -336,11 +353,12 @@
   font-size:13px;
   line-height:1.55;
 }
-/* Simple HEX color control: a passive color preview plus editable HEX text.
-   No native/system color-dialog popup is used. */
+/* Plugin-owned color control with an editable HEX value and swatch. */
 .sav-field-color{align-content:start}
 .sav-hex-color-control{display:grid!important;grid-template-columns:42px minmax(0,1fr);gap:8px;align-items:center;width:100%;min-height:42px!important;font-weight:400!important}
-.sav-field .sav-hex-color-swatch{appearance:none;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:4px!important;border:1px solid #d1d5db!important;border-radius:9px!important;cursor:pointer;box-sizing:border-box;background:linear-gradient(var(--sav-swatch-color,#000),var(--sav-swatch-color,#000)) content-box,#fff!important;box-shadow:none!important}
+.sav-field .sav-hex-color-swatch,
+.sav-color-popover{--sav-picker-checkerboard:conic-gradient(#dbe1ea 25%,#fff 0 50%,#dbe1ea 0 75%,#fff 0) left top/8px 8px}
+.sav-field .sav-hex-color-swatch{appearance:none;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:4px!important;border:1px solid #d1d5db!important;border-radius:9px!important;cursor:pointer;box-sizing:border-box;background:linear-gradient(var(--sav-swatch-color,#000),var(--sav-swatch-color,#000)) content-box,var(--sav-picker-checkerboard) content-box,#fff!important;box-shadow:none!important}
 .sav-field .sav-hex-color-swatch:focus{outline:2px solid #818cf8;outline-offset:1px}
 .sav-field .sav-hex-color-value{height:42px!important;min-height:42px!important;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:.02em}
 .sav-field .sav-hex-color-value.is-invalid{border-color:#dc2626!important;box-shadow:0 0 0 1px #dc2626!important}
@@ -350,12 +368,13 @@
 .sav-color-popover{
   position:fixed;
   z-index:100000;
-  width:360px;
-  max-width:calc(100vw - 24px);
+  width:min(324px,calc(90vw - 21.6px));
+  max-height:calc(100vh - 24px);
+  overflow:auto;
   box-sizing:border-box;
-  padding:14px;
+  padding:10px;
   border:1px solid #e2e8f0;
-  border-radius:16px;
+  border-radius:12px;
   background:#fff;
   box-shadow:0 18px 45px rgba(15,23,42,.20),0 3px 10px rgba(15,23,42,.08);
 }
@@ -363,15 +382,21 @@
 .sav-color-sv{
   position:relative;
   width:100%;
-  aspect-ratio:1.62/1;
+  aspect-ratio:5/3;
   overflow:hidden;
-  border-radius:12px;
+  border-radius:9px;
   cursor:crosshair;
   touch-action:none;
-  background:
-    linear-gradient(to top,#000,transparent),
-    linear-gradient(to right,#fff,var(--sav-picker-hue,#f00));
+  background:var(--sav-picker-checkerboard);
   box-shadow:inset 0 0 0 1px rgba(15,23,42,.08);
+}
+.sav-color-sv::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,var(--sav-picker-hue,#f00));
+  opacity:var(--sav-picker-alpha,1);
+  pointer-events:none;
 }
 .sav-color-sv-handle{
   position:absolute;
@@ -384,11 +409,12 @@
   box-shadow:0 1px 5px rgba(15,23,42,.65),0 0 0 1px rgba(15,23,42,.28);
   pointer-events:none;
 }
-.sav-color-picker-row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}
-.sav-color-picker-preview{display:block;width:48px;height:48px;border-radius:50%;border:1px solid #dbe1ea;box-shadow:inset 0 0 0 3px #fff,0 0 0 1px #eef2f7}
+.sav-color-picker-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:9px;align-items:center;margin-top:8px}
+.sav-color-picker-preview{display:block;width:34px;height:34px;border-radius:50%;border:1px solid #dbe1ea;background:linear-gradient(var(--sav-picker-color,#000),var(--sav-picker-color,#000)),var(--sav-picker-checkerboard);box-shadow:0 0 0 1px #eef2f7}
+.sav-color-picker-sliders{display:grid;gap:4px;min-width:0}
 .sav-color-hue{
   position:relative;
-  height:20px;
+  height:16px;
   border-radius:999px;
   cursor:ew-resize;
   touch-action:none;
@@ -398,18 +424,63 @@
 .sav-color-hue-handle{
   position:absolute;
   top:50%;
-  width:20px;
-  height:20px;
-  border:4px solid #fff;
+  width:18px;
+  height:18px;
+  border:3px solid #fff;
   border-radius:50%;
   box-sizing:border-box;
   transform:translate(-50%,-50%);
   box-shadow:0 1px 5px rgba(15,23,42,.65),0 0 0 1px rgba(15,23,42,.28);
   pointer-events:none;
 }
-.sav-color-picker-hex{display:grid!important;grid-template-columns:56px minmax(0,1fr)!important;gap:12px!important;align-items:center!important;margin-top:14px!important;font-weight:600!important;color:#64748b!important}
-.sav-color-picker-hex>span{font-size:14px;letter-spacing:.04em}
-.sav-color-picker-hex input{width:100%!important;min-width:0!important;height:44px!important;min-height:44px!important;margin:0!important;padding:8px 12px!important;border:1px solid #cbd5e1!important;border-radius:11px!important;background:#f8faff!important;color:#0f172a!important;font:600 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace!important;text-transform:uppercase!important;box-sizing:border-box!important}
+.sav-color-popover .sav-color-opacity{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) 4ch;
+  gap:7px;
+  align-items:center;
+  color:#475569;
+  font-size:12px;
+  font-weight:600;
+  text-align:start;
+}
+.sav-color-popover .sav-color-opacity span:last-child{font-variant-numeric:tabular-nums;text-align:end}
+.sav-color-popover input[data-sav-picker-opacity]{direction:ltr;width:100%;height:24px;margin:0;padding:0;cursor:ew-resize}
+.sav-color-popover input[data-sav-picker-opacity]:focus-visible{outline:2px solid #818cf8;outline-offset:1px;border-radius:4px}
+@media(forced-colors:none){
+  .sav-color-popover input[data-sav-picker-opacity]{appearance:none;background:transparent;border:0;box-shadow:none}
+  .sav-color-popover input[data-sav-picker-opacity]::-webkit-slider-runnable-track{
+    height:12px;
+    border-radius:999px;
+    background:linear-gradient(to right,transparent,var(--sav-picker-opaque-color,#000)),var(--sav-picker-checkerboard);
+  }
+  .sav-color-popover input[data-sav-picker-opacity]::-moz-range-track{
+    height:12px;
+    border-radius:999px;
+    background:linear-gradient(to right,transparent,var(--sav-picker-opaque-color,#000)),var(--sav-picker-checkerboard);
+  }
+  .sav-color-popover input[data-sav-picker-opacity]::-webkit-slider-thumb{
+    appearance:none;
+    width:16px;
+    height:16px;
+    margin-top:-2px;
+    border:3px solid #fff;
+    border-radius:50%;
+    background:var(--sav-picker-opaque-color,#000);
+    box-shadow:0 1px 4px rgba(15,23,42,.5);
+  }
+  .sav-color-popover input[data-sav-picker-opacity]::-moz-range-thumb{
+    box-sizing:border-box;
+    width:16px;
+    height:16px;
+    border:3px solid #fff;
+    border-radius:50%;
+    background:var(--sav-picker-opaque-color,#000);
+    box-shadow:0 1px 4px rgba(15,23,42,.5);
+  }
+}
+.sav-color-picker-hex{display:grid!important;grid-template-columns:44px minmax(0,1fr)!important;gap:9px!important;align-items:center!important;margin-top:8px!important;font-weight:600!important;color:#64748b!important}
+.sav-color-picker-hex>span{font-size:12px;letter-spacing:.04em}
+.sav-color-picker-hex input{width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;margin:0!important;padding:5px 9px!important;border:1px solid #cbd5e1!important;border-radius:8px!important;background:#f8faff!important;color:#0f172a!important;font:600 14px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace!important;text-transform:uppercase!important;box-sizing:border-box!important}
 .sav-color-picker-hex input:focus{outline:2px solid #818cf8!important;outline-offset:1px!important;border-color:#6366f1!important;box-shadow:none!important}
 .sav-color-picker-hex input.is-invalid{border-color:#dc2626!important;outline-color:#fca5a5!important}
 .sav-field-full{grid-column:1/-1}
@@ -882,6 +953,37 @@
 .sav-form-preview-meta code{display:inline-block;padding:4px 7px;border:1px solid #dbe3f0;border-radius:7px;background:#fff;color:#4f46e5;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
 .sav-form-preview-meta .sav-preview-copy{width:28px;height:28px;min-width:28px;border-radius:7px}
 .sav-form-preview-meta .sav-preview-copy .dashicons{width:15px;height:15px;font-size:15px;line-height:15px}
+.sav-admin-wrap .sav-forms-workbench .sav-form-preview-shortcode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sav-admin-wrap .sav-forms-workbench .sav-form-preview-shortcode code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 14px;
+  font-weight: 800;
+}
+.sav-admin-wrap .sav-forms-workbench .sav-form-preview-shortcode .sav-preview-copy {
+  flex: 0 0 auto;
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+.sav-admin-wrap .sav-forms-workbench .sav-form-preview-shortcode .sav-preview-copy:is(:hover, :focus-visible, .is-copied) {
+  border-color: #86efac;
+  background: #dcfce7;
+}
+.sav-admin-wrap .sav-forms-workbench .sav-form-preview-shortcode .sav-preview-copy:focus-visible {
+  outline: 2px solid #166534;
+  outline-offset: 2px;
+}
 .sav-preview-terms{align-items:center!important;flex-wrap:nowrap!important}
 .sav-preview-terms-copy{display:inline-flex;align-items:center;gap:4px;min-width:0;padding-top:0!important;white-space:nowrap}
 .sav-form-preview-card{
@@ -1245,7 +1347,20 @@
 .sav-license-key-row input{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;letter-spacing:.02em}
 .sav-license-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px}
 .sav-license-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 15px;border-radius:9px;font-weight:650}
-.sav-license-actions .dashicons{width:16px;height:16px;font-size:16px}
+.sav-license-actions .button > .dashicons,
+.sav-license-key-toggle > .dashicons{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  width:16px;
+  height:16px;
+  font-size:16px;
+  line-height:1!important;
+  vertical-align:middle;
+}
+.sav-license-actions .button > .dashicons::before,
+.sav-license-key-toggle > .dashicons::before{display:block;line-height:1!important}
 .sav-license-actions .button-primary{background:#4f46e5!important;border-color:#4f46e5!important;color:#fff!important}
 .sav-license-actions .sav-license-deactivate{color:#b42318;border-color:#f0b8b4;background:#fff}
 .sav-license-action.is-loading{opacity:.65;cursor:wait}
@@ -2314,7 +2429,7 @@
   cursor:pointer;
 }
 .sav-license-key-toggle:hover,.sav-license-key-toggle:focus-visible{background:#eef2ff;color:#4338ca;outline:0}
-.sav-license-key-toggle .dashicons{width:18px;height:18px;font-size:18px;line-height:18px}
+.sav-license-key-toggle > .dashicons{width:18px;height:18px;font-size:18px}
 
 .sav-send-test-email.button-primary{border-radius:5px!important}
 
@@ -4308,8 +4423,10 @@
 .sav-email-section[data-email-section-panel="content"] .sav-email-setting-group>h3,
 .sav-email-section[data-email-section-panel="footer"] .sav-email-setting-group>h3{margin-bottom:8px}
 
-/* v1.9.154 — user-supplied circular crown icon for every Pro indicator and softer upgrade CTA styling. */
-.sav-admin-wrap .sav-pro-badge{
+/* Use the same crown inside the settings surface and its portalled builder menus. */
+.sav-admin-wrap .sav-pro-badge,
+.hmdia-builder-add-popup .sav-pro-badge,
+.sav-field-type-menu .sav-admin-select-pro-badge{
   display:inline-flex!important;
   align-items:center!important;
   justify-content:center!important;
@@ -4335,7 +4452,8 @@
 }
 .sav-admin-wrap .sav-pro-badge::before{content:none!important;display:none!important}
 .sav-admin-wrap .sav-pro-badge:hover,
-.sav-admin-wrap .sav-pro-badge:focus-visible{
+.sav-admin-wrap .sav-pro-badge:focus-visible,
+.hmdia-builder-add-popup .sav-pro-badge:is(:hover,:focus-visible){
   filter:brightness(.97);
   transform:translateY(-1px);
   box-shadow:0 0 0 3px rgba(29,212,0,.16)!important;
@@ -4820,15 +4938,6 @@
   border-radius:var(--sav-ui-control-radius)!important;
 }
 .sav-field .sav-hex-color-value{height:36px!important;min-height:36px!important;font-size:13px!important}
-.sav-color-popover{width:316px;padding:12px;border-radius:13px}
-.sav-color-sv{border-radius:9px}
-.sav-color-picker-row{grid-template-columns:38px minmax(0,1fr);gap:11px;margin-top:11px}
-.sav-color-picker-preview{width:38px;height:38px}
-.sav-color-hue{height:16px}
-.sav-color-hue-handle{width:18px;height:18px;border-width:3px}
-.sav-color-picker-hex{grid-template-columns:44px minmax(0,1fr)!important;gap:9px!important;margin-top:11px!important}
-.sav-color-picker-hex>span{font-size:var(--sav-ui-text-sm)}
-.sav-color-picker-hex input{height:36px!important;min-height:36px!important;padding:5px 9px!important;border-radius:8px!important;font-size:14px!important}
 .sav-switch{width:40px;height:22px}
 .sav-switch i:before{width:16px;height:16px;left:3px;top:3px}
 .sav-switch input:checked+i:before{transform:translateX(18px)}
@@ -4908,7 +5017,6 @@
   .sav-email-nav-group>summary,
   .sav-email-nav-direct,
   .sav-email-nav-items button{font-size:var(--sav-ui-text-sm)!important}
-  .sav-color-popover{width:min(300px,calc(100vw - 20px));padding:10px}
   .sav-admin-rule-toast{font-size:var(--sav-ui-text);padding:14px 16px}
 }
 @media(max-width:600px){
@@ -4926,7 +5034,9 @@
 }
 
 /* v1.9.165 — clearer Free previews, compact status icons, and polished tools. */
-.sav-admin-wrap .sav-pro-badge{
+.sav-admin-wrap .sav-pro-badge,
+.hmdia-builder-add-popup .sav-pro-badge,
+.sav-field-type-menu .sav-admin-select-pro-badge{
   flex-basis:19px!important;
   width:19px!important;
   height:19px!important;
@@ -11070,6 +11180,18 @@ body.sav-account-preview-modal-open{overflow:hidden!important}
 }
 
 
+/* Webhook settings and delivery history use the space beside the form sidebar. */
+@media (min-width:1101px){
+  .sav-admin-wrap .sav-forms-workbench .sav-form-designer[data-active-settings-section="webhooks"]>.sav-form-live-preview,
+  .sav-admin-wrap [data-sav-contact-designer][data-active-settings-section="webhooks"] .sav-contact-live-preview{
+    display:none!important;
+  }
+  .sav-admin-wrap .sav-forms-workbench .sav-form-designer[data-active-settings-section="webhooks"] .sav-form-settings-content,
+  .sav-admin-wrap [data-sav-contact-designer][data-active-settings-section="webhooks"] .sav-contact-settings-content{
+    grid-column:2 / -1!important;
+  }
+}
+
 /* v1.9.366 — keep the Forms editor in the requested side-by-side desktop layout.
    v1.9.368 keeps that layout from 1101px upward with a fixed 200px navigation
    rail while Settings and live Preview divide the remaining width equally. */
@@ -11318,6 +11440,10 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 .sav-preview-modal-close:hover,.sav-preview-modal-close:focus-visible{background:#f8faff!important;color:#4f46e5!important;outline:0!important}
 .sav-preview-modal-body{flex:1!important;min-height:0!important;overflow:hidden!important;background:#f8faff!important}
 .sav-preview-modal-frame{display:block!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;border:0!important;margin:0!important;background:#f8faff!important;transform:none!important}
+.sav-preview-modal.is-contact-mobile .sav-preview-modal-frame {
+  max-width: 390px !important;
+  margin-inline: auto !important;
+}
 @media(max-width:782px){
   .sav-preview-modal{padding:0!important;height:100dvh!important}
   .sav-preview-modal-dialog{width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:none!important;border:0!important;border-radius:0!important}
@@ -11395,7 +11521,7 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   background:#f2fff0!important;
   color:#263244!important;
 }
-.sav-admin-wrap .sav-field-type-option .sav-admin-select-pro-badge{margin-left:auto!important;flex:0 0 22px!important}
+.sav-field-type-menu .sav-field-type-option .sav-admin-select-pro-badge{margin-inline-start:auto!important}
 .sav-admin-wrap .sav-field-type-select .sav-admin-select-trigger [data-sav-admin-select-label]{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
 .ui-registration-fields-builder .ui-add-field-menu-option.is-pro-locked{cursor:pointer!important;color:#64748b!important}
 .ui-registration-fields-builder .ui-add-field-menu-option.is-pro-locked:hover,
@@ -11920,145 +12046,73 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   min-width:0!important;
   margin:0!important;
 }
-.sav-admin-wrap .sav-design-template-grid{
-  display:grid!important;
-  grid-template-columns:250px minmax(420px,1fr) minmax(380px,1fr)!important;
-  gap:16px!important;
-  align-items:start!important;
-  width:100%!important;
-  min-width:0!important;
+.sav-admin-wrap .sav-design-template-navigation{
+  position:relative;
+  z-index:8;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  border:1px solid #dbe4ff;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 4px 18px rgba(15,23,42,.055);
 }
-.sav-admin-wrap .sav-design-template-sidebar,
-.sav-admin-wrap .sav-design-template-editor,
-.sav-admin-wrap .sav-design-template-preview{
-  position:sticky!important;
-  top:102px!important;
-  min-width:0!important;
-  max-height:calc(100vh - 122px)!important;
-  margin:0!important;
-  overflow:auto!important;
-  scrollbar-gutter:stable!important;
-  box-sizing:border-box!important;
+.sav-admin-wrap .sav-design-template-navigation-heading{
+  margin:0;
+  padding:14px 12px;
+  border-block-end:1px solid #e8edf5;
+  color:#111827;
+  font-size:15px;
+  font-weight:700;
+  line-height:1.3;
 }
-.sav-admin-wrap .sav-design-template-sidebar{
-  padding:0!important;
-  border:1px solid #dbe4ff!important;
-  border-radius:12px!important;
-  background:#fff!important;
-  box-shadow:0 4px 18px rgba(15,23,42,.055)!important;
-}
-.sav-admin-wrap .sav-design-template-sidebar-head{
-  position:sticky;
-  z-index:3;
-  top:0;
-  display:grid;
-  gap:10px;
-  padding:14px 12px 12px;
-  border-bottom:1px solid #e8edf5;
-  background:rgba(255,255,255,.98);
-  backdrop-filter:blur(8px);
-}
-.sav-admin-wrap .sav-design-template-sidebar-head>div{display:grid;gap:2px;min-width:0}
-.sav-admin-wrap .sav-design-template-sidebar-head strong{color:#111827;font-size:15px;font-weight:700;line-height:1.3}
-.sav-admin-wrap .sav-design-template-sidebar-head span:not(.dashicons){color:#64748b;font-size:12px;font-weight:500;line-height:1.4}
-.sav-admin-wrap .sav-design-template-sidebar-actions .button{
-  width:100%!important;
-  min-height:38px!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:7px!important;
-  margin:0!important;
-  padding:6px 8px!important;
-  border-radius:8px!important;
-  font-size:12px!important;
-  font-weight:650!important;
-  line-height:1.3!important;
-  box-sizing:border-box!important;
-}
-.sav-admin-wrap .sav-design-template-sidebar-actions .button .dashicons{flex:0 0 16px;width:16px;height:16px;font-size:16px;line-height:1!important;color:currentColor!important}
 .sav-admin-wrap .sav-design-template-list{
-  display:grid!important;
-  grid-template-columns:1fr!important;
-  grid-auto-rows:max-content!important;
-  align-content:start!important;
-  gap:5px!important;
-  width:100%!important;
-  margin:0!important;
-  padding:8px!important;
-  border:0!important;
-  background:#fff!important;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  padding:8px;
+}
+.sav-admin-wrap .sav-design-template-list>button,
+.sav-admin-wrap .sav-design-template-create-options>button{
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  max-width:100%;
+  min-height:38px;
+  margin:0;
+  padding:8px 12px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:#111827;
+  font:inherit;
+  font-weight:600;
+  line-height:1.3;
+  text-align:start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  cursor:pointer;
 }
 .sav-admin-wrap .sav-design-template-list>button{
-  position:relative!important;
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr) auto!important;
-  grid-template-rows:auto auto auto!important;
-  align-items:center!important;
-  gap:4px 8px!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:54px!important;
-  height:auto!important;
-  margin:0!important;
-  padding:8px 9px!important;
-  border:0!important;
-  border-radius:9px!important;
-  background:transparent!important;
-  color:#334155!important;
-  box-shadow:none!important;
-  cursor:pointer!important;
-  text-align:left!important;
-  font:inherit!important;
-  box-sizing:border-box!important;
-}
-.sav-admin-wrap .sav-design-template-list>button:hover,
-.sav-admin-wrap .sav-design-template-list>button:focus-visible{
-  outline:0!important;
-  background:#f8faff!important;
-  color:#111827!important;
-}
-.sav-admin-wrap .sav-design-template-list>button:focus-visible{box-shadow:0 0 0 2px #818cf8!important}
-.sav-admin-wrap .sav-design-template-list>button.active{
-  background:#eef2ff!important;
-  color:#4338ca!important;
-  box-shadow:inset 0 0 0 1px #dbe4ff!important;
-}
-.sav-admin-wrap .sav-design-template-list>button>.dashicons{
-  grid-column:1;
-  grid-row:1/3;
-  align-self:center;
-  width:18px;
-  height:18px;
-  color:#4f46e5;
-  font-size:18px;
-  line-height:18px;
-}
-.sav-admin-wrap .sav-design-template-list-copy{display:contents}
-.sav-admin-wrap .sav-design-template-list-copy strong{grid-column:1/-1;grid-row:1;min-width:0;color:inherit;font-size:13px;font-weight:650;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
-.sav-admin-wrap .sav-design-template-list-copy small{grid-column:1/-1;grid-row:2;min-width:0;overflow:hidden;color:#64748b;font-size:11px;font-weight:500;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
-.sav-admin-wrap .sav-design-template-list>button>em{
-  grid-column:2;
-  grid-row:3;
   display:grid;
-  place-items:center;
-  min-width:20px;
-  height:20px;
-  padding:0 5px;
-  border:1px solid #dbe4ff;
-  border-radius:999px;
-  background:#fff;
-  color:#64748b;
-  font-size:10px;
-  font-style:normal;
-  font-weight:750;
-  line-height:18px;
-  box-sizing:border-box;
+  justify-items:start;
+  gap:4px;
+  min-width:0;
+  padding:9px 10px;
 }
-.sav-admin-wrap .sav-design-template-list>button>.sav-design-template-badge{
-  grid-column:1;
-  grid-row:3;
-  justify-self:start;
+.sav-admin-wrap .sav-design-template-tab-title{
+  font-size:13px;
+  font-weight:700;
+}
+.sav-admin-wrap .sav-design-template-tab-usage{
+  color:#64748b;
+  font-size:11px;
+  font-weight:500;
+  line-height:1.4;
+}
+.sav-admin-wrap .sav-design-template-badge{
   display:inline-flex;
   align-items:center;
   min-height:20px;
@@ -12070,12 +12124,95 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   font-size:10px;
   font-weight:700;
   line-height:1.2;
+  text-transform:uppercase;
   box-sizing:border-box;
 }
-.sav-admin-wrap .sav-design-template-list>button>.sav-design-template-badge.is-custom{
+.sav-admin-wrap .sav-design-template-badge.is-custom{
   border-color:#bbf7d0;
   background:#f0fdf4;
   color:#15803d;
+}
+.sav-admin-wrap .sav-design-template-create{
+  position:relative;
+  min-width:0;
+  padding:12px;
+  border-block-start:1px solid #e8edf5;
+}
+.sav-admin-wrap .sav-design-template-create [data-sav-design-add]{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  width:100%;
+  min-height:38px!important;
+  max-width:100%;
+  margin:0!important;
+  padding:7px 12px!important;
+  border-radius:8px!important;
+  line-height:1.3!important;
+  white-space:normal;
+}
+.sav-admin-wrap .sav-design-template-create [data-sav-design-add]:not(:disabled)>.dashicons{
+  color:#fff!important;
+}
+.sav-admin-wrap .sav-design-template-create .dashicons{
+  flex:0 0 16px;
+  width:16px;
+  height:16px;
+  font-size:16px;
+  line-height:1;
+}
+.sav-admin-wrap .sav-design-template-create-options{
+  position:absolute;
+  inset-block-start:calc(100% - 6px);
+  inset-inline-start:12px;
+  z-index:1;
+  display:grid;
+  gap:2px;
+  width:min(310px,calc(100vw - 52px));
+  padding:8px;
+  border:1px solid #dbe4ff;
+  border-radius:10px;
+  background:#fff;
+  color:#111827;
+  box-shadow:0 16px 38px rgba(15,23,42,.20);
+  box-sizing:border-box;
+}
+.sav-admin-wrap .sav-design-template-create-options>h2{
+  margin:5px 10px 4px!important;
+  padding:0!important;
+  color:#111827!important;
+  font-size:13px!important;
+  font-weight:700!important;
+  line-height:1.4!important;
+}
+.sav-admin-wrap .sav-design-template-create-options>button:hover{
+  background:#eef2ff;
+  color:#4338ca;
+}
+.sav-admin-wrap .sav-design-template-create-options>button:focus-visible{
+  outline:2px solid #6366f1;
+  outline-offset:-2px;
+}
+.sav-admin-wrap .sav-design-template-create-options .dashicons{color:#4f46e5}
+.sav-admin-wrap .sav-design-template-grid{
+  display:grid!important;
+  grid-template-columns:250px minmax(0,1fr) minmax(0,1fr)!important;
+  gap:16px!important;
+  align-items:start!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.sav-admin-wrap .sav-design-template-editor,
+.sav-admin-wrap .sav-design-template-preview{
+  position:sticky!important;
+  top:102px!important;
+  min-width:0!important;
+  max-height:calc(100vh - 122px)!important;
+  margin:0!important;
+  overflow:auto!important;
+  scrollbar-gutter:stable!important;
+  box-sizing:border-box!important;
 }
 .sav-admin-wrap .sav-design-template-editor{
   border:1px solid #dbe4ff!important;
@@ -12100,6 +12237,7 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   background:rgba(255,255,255,.98);
   backdrop-filter:blur(8px);
 }
+.sav-admin-wrap .sav-design-template-editor-header>.sav-design-template-title{align-self:center;margin:0!important;padding:0!important;color:#111827!important;font-size:15px!important;font-weight:700!important;line-height:1.35!important;overflow-wrap:anywhere}
 .sav-admin-wrap .sav-design-template-editor-header>.sav-field{margin:0!important}
 .sav-admin-wrap .sav-design-template-editor-header>.sav-field>span{font-size:11px!important;font-weight:700!important;color:#64748b!important}
 .sav-admin-wrap .sav-design-template-editor-header input{height:38px!important;min-height:38px!important;font-size:14px!important;font-weight:650!important}
@@ -12147,6 +12285,9 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   font-weight:500;
   line-height:1;
 }
+.sav-admin-wrap .sav-design-template-groups>.sav-design-template-accordion[open]{
+  border-color:#4f46e5!important;
+}
 .sav-admin-wrap .sav-design-template-accordion[open]>summary{
   border-bottom:1px solid #e1e7f0;
   border-radius:9px 9px 0 0;
@@ -12164,17 +12305,6 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 .sav-admin-wrap .sav-design-template-groups .sav-box-values-field,
 .sav-admin-wrap .sav-design-template-groups .sav-radius-control{margin-top:14px!important}
 .sav-admin-wrap .sav-design-template-groups .sav-toggle-row{margin-top:14px!important}
-.sav-admin-wrap .sav-design-template-editor-panel.is-readonly .sav-design-template-groups input:disabled,
-.sav-admin-wrap .sav-design-template-editor-panel.is-readonly .sav-design-template-groups select:disabled,
-.sav-admin-wrap .sav-design-template-editor-panel.is-readonly [data-sav-design-template-name][readonly]{
-  border-color:#dce2ea!important;
-  background:#f8fafc!important;
-  color:#64748b!important;
-  opacity:1!important;
-  cursor:not-allowed!important;
-}
-.sav-admin-wrap .sav-design-template-editor-panel.is-readonly .sav-switch{opacity:.72}
-.sav-admin-wrap .sav-design-template-editor-panel.is-readonly [data-sav-color-swatch]{cursor:not-allowed!important;opacity:.72}
 
 .sav-admin-wrap .sav-design-assignment-card{
   display:grid!important;
@@ -12283,20 +12413,15 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 html.sav-design-confirm-open{overflow:hidden!important}
 
 @media(max-width:1320px){
-  .sav-admin-wrap .sav-design-template-grid{grid-template-columns:250px minmax(390px,1fr)!important}
-  .sav-admin-wrap .sav-design-template-preview{position:static!important;grid-column:1/-1!important;max-height:none!important}
+  .sav-admin-wrap .sav-design-template-preview{position:static!important;max-height:none!important}
   .sav-admin-wrap .sav-design-preview-stage{min-height:560px}
 }
 @media(max-width:900px){
-  .sav-admin-wrap .sav-design-template-grid{grid-template-columns:1fr!important}
-  .sav-admin-wrap .sav-design-template-sidebar,
   .sav-admin-wrap .sav-design-template-editor,
   .sav-admin-wrap .sav-design-template-preview{position:static!important;max-height:none!important}
-  .sav-admin-wrap .sav-design-template-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .sav-admin-wrap .sav-design-template-editor-header{position:static!important}
 }
 @media(max-width:600px){
-  .sav-admin-wrap .sav-design-template-list{grid-template-columns:1fr!important}
   .sav-admin-wrap .sav-design-template-editor-panel{padding:0 12px 14px}
   .sav-admin-wrap .sav-design-template-editor-header{grid-template-columns:1fr;margin:0 -12px 14px;padding:12px}
   .sav-admin-wrap .sav-design-template-actions{display:grid;grid-template-columns:1fr 1fr}
@@ -12559,17 +12684,7 @@ html.sav-design-confirm-open{overflow:hidden!important}
 }
 
 /* 2.0.34–2.0.35 — unified navigation icons and exact live-form template preview. */
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add],
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add]>span,
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add]>.dashicons,
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add-account],
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add-account]>span,
-.sav-admin-wrap .sav-design-template-sidebar-actions [data-sav-design-add-account]>.dashicons{
-  color:#fff!important;
-}
-
-/* Every Forms navigation surface follows one control template. Template-library
-   rows keep their two-line height, while sharing the same states and icon scale. */
+/* Shared control states across Forms navigation and previews. */
 .sav-admin-wrap .sav-form-source-tabs>button,
 .sav-admin-wrap .sav-forms-workbench>.sav-form-accordion [data-sav-form-accordion-group] .sav-form-accordion-nav button,
 .sav-admin-wrap .sav-account-settings-sidebar>.sav-account-settings-nav>button,
@@ -12657,18 +12772,11 @@ html.sav-design-confirm-open{overflow:hidden!important}
   outline-offset:1px!important;
 }
 
-.sav-admin-wrap .sav-design-template-list>button{
-  min-height:54px!important;
-  border:1px solid transparent!important;
-  color:#111827!important;
-  transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease!important;
-}
 .sav-admin-wrap .sav-form-source-tabs>button>.dashicons,
 .sav-admin-wrap .sav-forms-workbench>.sav-form-accordion [data-sav-form-accordion-group] .sav-form-accordion-nav button>.dashicons,
 .sav-admin-wrap .sav-account-settings-sidebar>.sav-account-settings-nav>button>.dashicons,
 .sav-admin-wrap .sav-popup-settings-sidebar [data-sav-popup-settings-tab]>.dashicons,
 .sav-admin-wrap .sav-contact-settings-sidebar [data-sav-contact-settings-tab]>.dashicons,
-.sav-admin-wrap .sav-design-template-list>button>.dashicons,
 .sav-admin-wrap .sav-design-template-preview [data-sav-design-preview-type]>.dashicons,
 .sav-admin-wrap .sav-email-source-tabs>button>.dashicons,
 .sav-admin-wrap .sav-email-design-tabs [data-email-section-tab]>.dashicons,
@@ -12698,7 +12806,6 @@ html.sav-design-confirm-open{overflow:hidden!important}
 .sav-admin-wrap .sav-account-settings-sidebar>.sav-account-settings-nav>button:is(:hover,:focus-visible)>.dashicons,
 .sav-admin-wrap .sav-popup-settings-sidebar [data-sav-popup-settings-tab]:is(:hover,:focus-visible)>.dashicons,
 .sav-admin-wrap .sav-contact-settings-sidebar [data-sav-contact-settings-tab]:is(:hover,:focus-visible)>.dashicons,
-.sav-admin-wrap .sav-design-template-list>button:is(:hover,:focus-visible)>.dashicons,
 .sav-admin-wrap .sav-design-template-preview [data-sav-design-preview-type]:is(:hover,:focus-visible)>.dashicons,
 .sav-admin-wrap .sav-email-source-tabs>button:is(:hover,:focus-visible)>.dashicons,
 .sav-admin-wrap .sav-email-design-tabs [data-email-section-tab]:is(:hover,:focus-visible)>.dashicons,
@@ -12837,7 +12944,6 @@ html.sav-design-confirm-open{overflow:hidden!important}
   .sav-admin-wrap .sav-account-settings-sidebar>.sav-account-settings-nav>button>.dashicons,
   .sav-admin-wrap .sav-popup-settings-sidebar [data-sav-popup-settings-tab]>.dashicons,
   .sav-admin-wrap .sav-contact-settings-sidebar [data-sav-contact-settings-tab]>.dashicons,
-  .sav-admin-wrap .sav-design-template-list>button>.dashicons,
   .sav-admin-wrap .sav-design-template-preview [data-sav-design-preview-type]>.dashicons,
   .sav-admin-wrap .sav-email-source-tabs>button>.dashicons,
   .sav-admin-wrap .sav-email-design-tabs [data-email-section-tab]>.dashicons,
@@ -12918,7 +13024,6 @@ html.sav-design-confirm-open{overflow:hidden!important}
 
 /* Central form-design workbench and checkbox assignment popup. */
 .sav-admin-wrap [data-sav-design-templates] [hidden]{display:none!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:250px minmax(300px,1fr) minmax(320px,1fr)!important;gap:16px!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{grid-template-columns:minmax(0,1fr) auto!important;gap:12px!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header>.sav-field>span{font-size:13px!important;line-height:1.3!important;font-weight:600!important;color:#374151!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header input{height:36px!important;min-height:36px!important;font-size:13px!important;font-weight:500!important}
@@ -12934,8 +13039,8 @@ html.sav-design-confirm-open{overflow:hidden!important}
 .sav-design-apply-menu{position:fixed;z-index:100001;display:grid;gap:2px;box-sizing:border-box;max-width:calc(100vw - 24px);overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid #dce2eb;border-radius:10px;background:#fff;color:#263244;box-shadow:0 16px 38px rgba(15,23,42,.20);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;line-height:1.4}
 .sav-design-apply-menu[hidden]{display:none!important}
 .sav-design-apply-menu .sav-design-apply-option{display:flex;align-items:center;gap:9px;min-height:34px;margin:0;padding:7px 10px;border-radius:7px;color:#263244;font-size:13px;font-weight:500;line-height:1.3;cursor:pointer}
-.sav-design-apply-menu .sav-design-apply-option:hover,.sav-design-apply-menu .sav-design-apply-option:focus-within{background:#4f46e5;color:#fff}
-.sav-design-apply-menu .sav-design-apply-option:has(input:checked),.sav-design-apply-menu .sav-design-apply-option:has(input:checked):hover,.sav-design-apply-menu .sav-design-apply-option:has(input:checked):focus-within{background:#f8faff;color:#263244;font-weight:600}
+.sav-design-apply-menu .sav-design-apply-option:has(input:checked){font-weight:600}
+.sav-design-apply-menu .sav-design-apply-option:hover{background:#4f46e5;color:#fff}
 .sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]{-webkit-appearance:none!important;appearance:none!important;position:relative!important;inset:auto!important;display:inline-block!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;border:1.5px solid #cbd5e1!important;border-radius:4px!important;background:#fff!important;background-image:none!important;box-shadow:none!important;box-sizing:border-box!important;cursor:pointer}
 .sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]:checked{border-color:#4f46e5!important;background:#4f46e5!important}
 .sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]:focus-visible{outline:2px solid #818cf8;outline-offset:2px}
@@ -12947,17 +13052,17 @@ html.sav-design-confirm-open{overflow:hidden!important}
 .sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant].active{background:#eef2ff;border-color:#c7d2fe;color:#4338ca}
 .sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant]:focus-visible{outline:2px solid #818cf8;outline-offset:2px}
 .sav-admin-wrap .sav-design-templates-panel [data-sav-design-popup-variant]:disabled{opacity:.45;cursor:default}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{min-height:0!important;padding-bottom:0!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly .sav-design-template-usage{margin:0!important}
-@media(max-width:1250px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:250px minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar{grid-column:1;grid-row:1/3}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview{grid-column:2;position:static!important;max-height:none!important}}
-@media(max-width:900px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-grid{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview{grid-column:1;grid-row:auto;position:static!important;max-height:none!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-list{max-height:240px;overflow:auto}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{position:static!important}}
+@media(max-width:1250px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor,.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview{position:static!important;max-height:none!important}}
+@media (min-width:901px) and (max-width:1199px){
+  .sav-admin-wrap .sav-design-template-grid{grid-template-columns:250px minmax(0,1fr)!important}
+  .sav-admin-wrap .sav-design-template-navigation{grid-column:1;grid-row:1 / span 2}
+  .sav-admin-wrap .sav-design-template-editor,
+  .sav-admin-wrap .sav-design-template-preview{grid-column:2}
+}
+@media(max-width:900px){.sav-admin-wrap .sav-design-template-grid{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{position:static!important}}
 @media(max-width:600px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-header{grid-template-columns:minmax(0,1fr)!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions{display:flex;flex-wrap:wrap;gap:8px}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{flex:1 1 auto}.sav-admin-wrap .sav-design-templates-panel .sav-form-preview-meta{width:100%;flex-wrap:wrap!important;gap:8px!important}.sav-admin-wrap .sav-design-templates-panel [data-sav-design-preview-type]{flex:0 0 auto!important}}
 
-/* Keep workbench headings ahead of their content at every viewport width. */
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar{display:flex!important;flex-direction:column!important;align-items:stretch!important;overflow:hidden!important;scrollbar-gutter:auto!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar-head{order:0!important;grid-row:auto!important;flex:0 0 auto!important;width:100%!important;box-sizing:border-box!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-list{order:1!important;grid-row:auto!important;position:static!important;flex:1 1 auto!important;min-height:0!important;overflow:auto!important;overscroll-behavior:contain!important;align-content:start!important;box-sizing:border-box!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-sidebar-actions{order:2!important;display:grid!important;gap:8px!important;flex:0 0 auto!important;width:100%!important;margin-top:auto!important;padding:12px!important;border-top:1px solid #e8edf5!important;background:#fff!important;box-sizing:border-box!important}
+/* Keep the preview heading ahead of its controls at every viewport width. */
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-toolbar{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:10px!important;padding:14px!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-toolbar-title{position:static!important;order:0!important;display:block!important;align-self:flex-start!important;width:100%!important;margin:0!important;font-size:14px!important;line-height:1.3!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta{order:1!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:8px!important;width:100%!important;min-width:0!important;margin:0!important}
@@ -12972,13 +13077,15 @@ html.sav-design-confirm-open{overflow:hidden!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-preview-controls button:focus-visible{outline:2px solid #6366f1;outline-offset:1px}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-preview-scale button:disabled{opacity:.45;cursor:default}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-apply-field[hidden]{display:none!important}
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>[data-sav-design-popup-variants][hidden]{display:none!important}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>[data-sav-design-popup-variants][hidden],
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-preview .sav-form-preview-meta>[data-hmdia-design-regular-preview-choices][hidden],
+.sav-admin-wrap .sav-design-templates-panel .hmdia-design-contact-preview-choice[hidden]{display:none!important}
+.sav-admin-wrap .sav-design-templates-panel .hmdia-design-contact-preview-choice .sav-field{margin:0;max-width:320px}
 .sav-design-apply-menu .sav-design-apply-option{box-sizing:border-box}
 .sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]::before,.sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]::after{content:none!important;display:none!important}
 .sav-design-apply-menu .sav-design-apply-option input[type="checkbox"]:checked::after{content:""!important;position:absolute!important;display:block!important;width:5px!important;height:9px!important;top:1px!important;left:5px!important;margin:0!important;border:solid #fff!important;border-width:0 2px 2px 0!important;background:none!important;box-shadow:none!important;transform:rotate(45deg)!important;box-sizing:border-box!important}
 
 /* Template usage and compact editor controls. */
-.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{padding:18px!important;box-sizing:border-box!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage{align-items:center!important;padding:14px 16px!important;border:1px solid #dbe4ff!important;border-radius:10px!important;background:#f8faff!important;box-shadow:none!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage>.dashicons{flex:0 0 18px!important;width:18px!important;height:18px!important;margin:0!important;font-size:18px!important;line-height:1!important;color:#4f46e5!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-usage>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:1;min-width:0}
@@ -13013,7 +13120,7 @@ html.sav-design-confirm-open{overflow:hidden!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions{display:flex!important;align-items:stretch!important;align-self:end!important;gap:8px!important;margin:0!important;padding:0!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;height:36px!important;min-height:36px!important;box-sizing:border-box!important;margin:0!important;padding:0 12px!important;line-height:1.3!important;vertical-align:middle!important}
 .sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions[hidden]{display:none!important}
-@media(max-width:600px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-editor-panel.is-readonly{padding:12px!important}.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{flex:1 1 auto!important}}
+@media(max-width:600px){.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions .button{flex:1 1 auto!important}}
 
 /* Account General pairs heading and layout controls within the available pane. */
 .sav-admin-wrap .sav-account-general-panel{container:sav-account-general / inline-size}
@@ -13093,3 +13200,25 @@ html.hmdia-user-create-open{overflow:hidden}
 .sav-admin-wrap .sav-popup-preview-stage{border-radius:12px}
 
 .sav-admin-wrap [data-sav-popup-default-tab][hidden]{display:none!important}
+
+.sav-admin-wrap [data-form-settings-panel="links"] > .sav-login-nav-option {
+  padding-block: 8px !important;
+}
+
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions [data-sav-design-reset],
+.sav-design-confirm .sav-design-confirm-actions [data-sav-design-confirm-reset] {
+  background:#fef2f2!important;
+  border-color:#fecaca!important;
+  color:#991b1b!important;
+  box-shadow:none!important;
+}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions [data-sav-design-reset]:hover,
+.sav-design-confirm .sav-design-confirm-actions [data-sav-design-confirm-reset]:hover {
+  background:#fee2e2!important;
+  border-color:#fca5a5!important;
+}
+.sav-admin-wrap .sav-design-templates-panel .sav-design-template-actions [data-sav-design-reset]:focus-visible,
+.sav-design-confirm .sav-design-confirm-actions .button:focus-visible {
+  outline:2px solid #6366f1!important;
+  outline-offset:2px!important;
+}

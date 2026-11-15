@@ -1,10 +1,10 @@
-=== User Registration & Login – Magic Links & Email OTP Verification, Passkeys & 2FA, Cloudflare Turnstile, Google reCAPTCHA & Honeypot – HMDIA ===
+=== User Registration & Login – Magic Links & Email OTP Verification, Passkeys & 2FA, Form Builder, Cloudflare Turnstile, Google reCAPTCHA ===
 Contributors: hmdiateam
 Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.2
+Stable tag: 2.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,12 +14,13 @@ Build custom registration, login, account and contact forms with free Email OTP 
 
 HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
-The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds advanced login and registration fields, authenticator app and passkey or SMS OTP two-factor methods, primary passkey login and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
+The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds more contact forms with multi-step layouts, separate email and spam protection settings, and submission filtering by form. Pro also adds passkey login, two-factor authentication with passkeys, an authenticator app or SMS OTP, and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
 = Free features =
 
 * Custom login, registration, password reset and account pages.
 * Combined login and registration forms with tabs.
+* Registration forms with all field types, two-column layouts, and multiple steps.
 * Centralized form design templates with form selection and live previews.
 * Customizable email templates, branding, previews and test emails.
 * Settings import and export using portable JSON files.
@@ -34,7 +35,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Hide the WordPress admin bar and restrict dashboard access by role.
 * Frontend profile editing, profile images and password management.
 * Built-in honeypot protection, Google reCAPTCHA v3 and Cloudflare Turnstile.
-* Contact forms with configurable fields, saved submissions and email notifications.
+* Form Builder for one customizable contact form, with multi-step layouts, desktop and mobile previews, saved submissions, and email notifications.
 * Form Submissions dashboard with activity charts, date-range selection and AJAX filtering.
 
 = Pro features =
@@ -48,8 +49,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Force user logout.
 * Monitor users’ online/offline status and last activity.
 * Role-based redirects.
-* Advanced login and registration fields.
-* Multi-step registration and contact forms.
+* Multiple contact forms with multi-step layouts, separate email and spam protection settings, and submission filtering by form.
 * Conditional fields for registration and contact forms.
 * Additional account and registration options.
 * Outgoing webhooks with event selection, field mapping, delivery tests and history.
@@ -151,6 +151,10 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 [Terms](https://www.twilio.com/en-us/legal/tos)
 
 == Changelog ==
+
+= 2.2.3 =
+* Create multiple contact forms, configure email and spam protection for each, and filter submissions by form (Pro).
+* Redesigned the field editor in Registration form and Form Builder.
 
 = 2.2.2 =
 * General improvements and bug fixes.

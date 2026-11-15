@@ -59,6 +59,20 @@ function hmdia_login_uninstall_cleanup_site() {
 
     HMDIA_Registration_Profile_Image::cleanup_owned();
 
+    require_once __DIR__ . '/includes/class-sav-form-flows.php';
+    HMDIA_Registration_Form_Flows::remove_registration_settings();
+
+    // Column preferences are stored as a separate user option for each site.
+    delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'hmdia_registration_submission_columns', '', true );
+
+    $contact_form_ids = get_posts( array(
+        'post_type' => 'hmdia_contact_form', 'post_status' => 'draft', 'fields' => 'ids',
+        'numberposts' => -1, 'meta_key' => '_hmdia_contact_form_settings',
+    ) );
+    foreach ( $contact_form_ids as $contact_form_id ) {
+        wp_delete_post( absint( $contact_form_id ), true );
+    }
+
     // Remove only private attachments explicitly created by Contact uploads.
     // Preserve unrelated media and registration uploads, including on multisite.
     do {

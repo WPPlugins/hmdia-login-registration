@@ -59,7 +59,7 @@ final class HMDIA_Registration_Features {
                 'email-two-factor'             => array( 'label' => 'Email OTP two-factor authentication', 'tier' => 'free' ),
                 'activity'                     => array( 'label' => 'Authentication Activity', 'tier' => 'pro' ),
                 'temporary-access'             => array( 'label' => 'Temporary Access', 'tier' => 'pro' ),
-                'advanced-registration-fields' => array( 'label' => 'Advanced Registration Fields', 'tier' => 'pro' ),
+                'advanced-registration-fields' => array( 'label' => 'Advanced Registration Fields', 'tier' => 'free' ),
                 'advanced-registration-layout' => array( 'label' => 'Advanced Registration Layout', 'tier' => 'pro' ),
                 'security-alerts'              => array( 'label' => 'Security Alerts', 'tier' => 'pro' ),
                 'advanced-sessions'            => array( 'label' => 'Advanced Sessions', 'tier' => 'pro' ),
@@ -67,6 +67,7 @@ final class HMDIA_Registration_Features {
                 'advanced-redirects'           => array( 'label' => 'Advanced Redirects', 'tier' => 'pro' ),
                 'advanced-account-builder'     => array( 'label' => 'Advanced Account Builder', 'tier' => 'pro' ),
                 'contact-form'                 => array( 'label' => 'Contact Form', 'tier' => 'free' ),
+                'multiple-contact-forms'       => array( 'label' => 'Multiple Contact Forms', 'tier' => 'pro' ),
                 'advanced-users'               => array( 'label' => 'Advanced User Controls', 'tier' => 'pro' ),
                 'import-export'                => array( 'label' => 'Import & Export', 'tier' => 'free' ),
             )

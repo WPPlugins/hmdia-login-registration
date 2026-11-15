@@ -376,7 +376,7 @@ class HMDIA_Registration_Frontend {
 
     }
 
-    /** Enqueue before wp_head when a singular page contains an authentication form. */
+    /** Enqueue before wp_head when a singular page contains a supported form. */
     public function maybe_enqueue_assets() {
         if ( ! is_singular() ) {
             return;
@@ -389,9 +389,33 @@ class HMDIA_Registration_Frontend {
         foreach ( array( 'hmdia_registration_register', 'hmdia_registration_login', 'hmdia_registration_auth', 'hmdia_registration_reset_password', 'hmdia_contact_form' ) as $shortcode ) {
             if ( HMDIA_Registration_Compatibility::has_shortcode( $content, $shortcode ) ) {
                 $this->assets();
-                if ( 'hmdia_contact_form' === $shortcode && class_exists( 'HMDIA_Registration_Contact_Form' ) && HMDIA_Registration_Contact_Form::active() ) {
+                $this->maybe_enqueue_contact_captcha_assets( $content );
+                if ( 'hmdia_contact_form' === $shortcode && class_exists( 'HMDIA_Registration_Contact_Form' ) && HMDIA_Registration_Contact_Form::any_active() ) {
                     wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-front' ), HMDIA_Registration_Contact_Form::style_version() );
                 }
+                return;
+            }
+        }
+    }
+
+    /** Start the provider in the head when the selected form is known from the page content. */
+    private function maybe_enqueue_contact_captcha_assets( $content ) {
+        $tag = 'hmdia_contact_form';
+        if ( ! class_exists( 'HMDIA_Registration_Contact_Form' ) || ! HMDIA_Registration_Contact_Form::available() ) {
+            return;
+        }
+        if ( false === strpos( $content, '[' . $tag ) || ! preg_match_all( '/' . get_shortcode_regex( array( $tag ) ) . '/', $content, $matches, PREG_SET_ORDER ) ) {
+            return;
+        }
+        foreach ( $matches as $match ) {
+            if ( '[' === $match[1] && ']' === $match[6] ) {
+                continue;
+            }
+            $attributes = shortcode_atts( array( 'id' => '0' ), shortcode_parse_atts( $match[3] ), $tag );
+            $form_id = HMDIA_Registration_Contact_Form::parse_form_id( $attributes['id'] ?? '0' );
+            $settings = HMDIA_Registration_Contact_Form::settings( $form_id );
+            if ( ! empty( $settings['enabled'] ) && ! empty( $settings['captcha_enabled'] ) ) {
+                $this->contact_captcha_assets();
                 return;
             }
         }
@@ -402,11 +426,34 @@ class HMDIA_Registration_Frontend {
     }
 
     public function integration_captcha_widget( $scope ) {
-        return $this->captcha_widget( sanitize_key( (string) $scope ) );
+        $scope = sanitize_key( (string) $scope );
+        if ( 'contact' === $scope && $this->captcha_enabled_for( $scope ) ) {
+            $this->contact_captcha_assets();
+        }
+        return $this->captcha_widget( $scope );
     }
 
     public function verify_integration_captcha( $scope ) {
         return $this->verify_captcha( sanitize_key( (string) $scope ) );
+    }
+
+    /** Render the protections selected in the saved settings of this contact form. */
+    public function contact_spam_widget( $settings ) {
+        $markup = $this->honeypot_field( ! empty( $settings['honeypot_enabled'] ) );
+        if ( ! empty( $settings['captcha_enabled'] ) ) {
+            $provider = $this->contact_captcha_assets();
+            $markup .= $this->captcha_provider_widget( 'contact', $provider );
+        }
+        return $markup;
+    }
+
+    /** The caller resolves the saved contact form before verifying its submission. */
+    public function verify_contact_spam( $settings ) {
+        $honeypot = $this->verify_honeypot( ! empty( $settings['honeypot_enabled'] ) );
+        if ( is_wp_error( $honeypot ) || empty( $settings['captcha_enabled'] ) ) {
+            return $honeypot;
+        }
+        return $this->verify_provider_captcha( 'contact', sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) ) );
     }
 
     /**
@@ -771,8 +818,8 @@ class HMDIA_Registration_Frontend {
         return (bool) HMDIA_Registration_Settings::get( 'honeypot_enabled' );
     }
 
-    private function honeypot_field() {
-        if ( ! $this->honeypot_enabled() ) {
+    private function honeypot_field( $enabled = null ) {
+        if ( ! ( $enabled ?? $this->honeypot_enabled() ) ) {
             return '';
         }
         return '<div class="sav-honeypot-field" aria-hidden="true" style="position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;" data-sav-honeypot>'
@@ -780,8 +827,8 @@ class HMDIA_Registration_Frontend {
             . '</div>';
     }
 
-    private function verify_honeypot() {
-        if ( ! $this->honeypot_enabled() ) {
+    private function verify_honeypot( $enabled = null ) {
+        if ( ! ( $enabled ?? $this->honeypot_enabled() ) ) {
             return true;
         }
         // Native forms also use this validator without the AJAX shape gate.
@@ -797,7 +844,7 @@ class HMDIA_Registration_Frontend {
     private function captcha_assets( $security_provider = '' ) {
         $provider = $security_provider ?: sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) );
         $has_scope = HMDIA_Registration_Settings::get( 'captcha_registration' ) || HMDIA_Registration_Settings::get( 'captcha_login' ) || HMDIA_Registration_Settings::get( 'captcha_reset' )
-            || HMDIA_Registration_Settings::get( 'captcha_popup' ) || HMDIA_Registration_Settings::get( 'captcha_contact' )
+            || HMDIA_Registration_Settings::get( 'captcha_popup' )
             || HMDIA_Registration_Settings::get( 'captcha_wp_registration' ) || HMDIA_Registration_Settings::get( 'captcha_wp_login' ) || HMDIA_Registration_Settings::get( 'captcha_wp_reset' )
             || HMDIA_Registration_Settings::get( 'captcha_woo_registration' ) || HMDIA_Registration_Settings::get( 'captcha_woo_login' ) || HMDIA_Registration_Settings::get( 'captcha_woo_reset' );
         if ( ( ! $has_scope && ! $security_provider ) || ! $this->captcha_is_configured( $provider ) ) {
@@ -829,6 +876,17 @@ class HMDIA_Registration_Frontend {
             wp_enqueue_script( $handle, 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=HMDIA_Registration_Turnstile_Ready', array( $startup_handle ), null, $in_footer ); // phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent,PluginCheck.CodeAnalysis.Offloading.OffloadedContent,WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Optional vendor-maintained CAPTCHA API; null deliberately avoids adding a local plugin version to the service URL.
             wp_script_add_data( $handle, 'strategy', 'async' );
         }
+    }
+
+    private function contact_captcha_assets() {
+        $provider = sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) );
+        if ( $this->captcha_is_configured( $provider ) ) {
+            $handle = 'recaptcha_v3' === $provider ? 'hmdia-registration-google-recaptcha-v3' : 'hmdia-registration-cloudflare-turnstile';
+            if ( ! wp_script_is( $handle, 'enqueued' ) && ! wp_script_is( $handle, 'done' ) ) {
+                $this->captcha_assets( $provider );
+            }
+        }
+        return $provider;
     }
 
     /** Establish the external connection only when this request enqueues Turnstile. */
@@ -874,8 +932,11 @@ class HMDIA_Registration_Frontend {
             return '';
         }
         $provider = true === $security_provider ? 'turnstile' : ( $security_provider ?: sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) ) );
+        return $this->honeypot_field() . $this->captcha_provider_widget( $scope, $provider );
+    }
+
+    private function captcha_provider_widget( $scope, $provider ) {
         $site_key = 'recaptcha_v3' === $provider ? HMDIA_Registration_Settings::get( 'recaptcha_site_key' ) : ( 'turnstile' === $provider ? HMDIA_Registration_Settings::get( 'turnstile_site_key' ) : '' );
-        $honeypot = $this->honeypot_field();
 
         // WordPress and WooCommerce My Account forms use normal browser
         // submissions, so the authentication layer can prepare CAPTCHA and then submit them.
@@ -891,13 +952,13 @@ class HMDIA_Registration_Frontend {
         $status = $is_native ? '<div class="ui-native-captcha-status" aria-live="polite"></div>' : '';
 
         if ( 'recaptcha_v3' === $provider && $site_key && $this->captcha_is_configured( $provider ) ) {
-            return $honeypot . '<div class="ui-captcha ui-captcha-v3"' . $native_attribute . '>' . $woo_scope_field . '<input type="hidden" name="g-recaptcha-response" value="" data-ui-recaptcha-v3 data-action="sav_' . esc_attr( $scope ) . '"></div>' . $status;
+            return '<div class="ui-captcha ui-captcha-v3"' . $native_attribute . '>' . $woo_scope_field . '<input type="hidden" name="g-recaptcha-response" value="" data-ui-recaptcha-v3 data-action="sav_' . esc_attr( $scope ) . '"></div>' . $status;
         }
         if ( 'turnstile' === $provider && $site_key && $this->captcha_is_configured( $provider ) ) {
             $widget_id = wp_unique_id( 'ui-turnstile-' );
-            return $honeypot . '<div class="ui-captcha ui-captcha-turnstile"' . $native_attribute . '>' . $woo_scope_field . '<div id="' . esc_attr( $widget_id ) . '" data-ui-captcha="turnstile" data-sitekey="' . esc_attr( $site_key ) . '" data-action="sav_' . esc_attr( $scope ) . '"></div></div>' . $status;
+            return '<div class="ui-captcha ui-captcha-turnstile"' . $native_attribute . '>' . $woo_scope_field . '<div id="' . esc_attr( $widget_id ) . '" data-ui-captcha="turnstile" data-sitekey="' . esc_attr( $site_key ) . '" data-action="sav_' . esc_attr( $scope ) . '"></div></div>' . $status;
         }
-        return $honeypot . $woo_scope_field;
+        return $woo_scope_field;
     }
 
     private function verify_captcha( $scope, $security_provider = false ) {
@@ -911,6 +972,10 @@ class HMDIA_Registration_Frontend {
         }
 
         $provider = true === $security_provider ? 'turnstile' : ( $security_provider ?: sanitize_key( (string) HMDIA_Registration_Settings::get( 'captcha_provider' ) ) );
+        return $this->verify_provider_captcha( $scope, $provider, $security_provider );
+    }
+
+    private function verify_provider_captcha( $scope, $provider, $security_provider = false ) {
         // Installed identity providers may exempt only a server-verified request.
         // The honeypot above and all other registration/authentication checks remain required.
         if ( 'turnstile' === $provider && true === apply_filters( 'hmdia_registration_skip_turnstile', false, $scope ) ) {
@@ -1022,7 +1087,7 @@ class HMDIA_Registration_Frontend {
      * variable contract. This is presentation-only and deliberately has no
      * influence on form processing or authentication.
      */
-    private function template_style_vars( $design ) {
+    private function template_style_vars( $design, $surface ) {
         $design = HMDIA_Registration_Form_Design_Templates::sanitize_values( $design );
         $shadow = ! empty( $design['main_shadow'] ) ? '0 18px 50px rgba(15,23,42,.10)' : 'none';
         $values = array(
@@ -1135,6 +1200,10 @@ class HMDIA_Registration_Frontend {
             $values['--ui-submit-width'] = 'full' === $alignment ? '100%' : 'auto';
         }
 
+        if ( 'registration' === $surface ) {
+            $values += HMDIA_Registration_Form_Design_Templates::multi_step_style_vars( $design );
+        }
+
         $style = '';
         foreach ( $values as $property => $value ) {
             $style .= $property . ':' . esc_attr( $value ) . ';';
@@ -1150,7 +1219,7 @@ class HMDIA_Registration_Frontend {
         }
         if ( is_callable( array( 'HMDIA_Registration_Form_Design_Templates', 'resolve' ) ) && is_callable( array( 'HMDIA_Registration_Form_Design_Templates', 'sanitize_values' ) ) ) {
             $variant = 'reg' === $prefix ? 'registration' : 'login';
-            return $this->template_style_vars( HMDIA_Registration_Form_Design_Templates::resolve( $surface, $variant ) );
+            return $this->template_style_vars( HMDIA_Registration_Form_Design_Templates::resolve( $surface, $variant ), $surface );
         }
 
         $shadow = HMDIA_Registration_Settings::get( $prefix . '_shadow' ) ? '0 18px 50px rgba(15,23,42,.10)' : 'none';
@@ -1563,10 +1632,15 @@ class HMDIA_Registration_Frontend {
                         <div class="ui-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
                         <?php if ( $popup ) : ?><input type="hidden" name="sav_popup_form" value="registration"><input type="hidden" name="sav_popup_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'sav_popup_form' ) ); ?>"><?php endif; ?>
                         <?php if ( $auth_context ) : ?><input type="hidden" name="sav_context" value="<?php echo esc_attr( $auth_context ); ?>"><?php endif; ?>
-                        <?php $registration_columns_open = false; ?>
                         <?php foreach ( $registration_field_order as $field_token ) : ?>
-                            <?php $layout_html = apply_filters( 'hmdia_registration_layout_token', false, $field_token ); ?>
-                            <?php if ( false !== $layout_html ) { echo wp_kses( $layout_html, array( 'div' => array( 'class' => true ) ) ); continue; } ?>
+                            <?php
+                            $layout_default = class_exists( 'HMDIA_Registration_Registration_Fields' ) ? HMDIA_Registration_Registration_Fields::layout_markup( $field_token ) : false;
+                            $layout_html = apply_filters( 'hmdia_registration_layout_token', $layout_default, $field_token );
+                            if ( false !== $layout_html ) {
+                                echo wp_kses( $layout_html, array( 'div' => array( 'class' => true ) ) );
+                                continue;
+                            }
+                            ?>
                             <?php if ( 'username' === $field_token && $show_username ) : ?>
                                 <?php $this->input( 'username', __( 'Username', 'hmdia-login-registration' ), 'text', 'username', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_username' ) : '' ); ?>
                             <?php elseif ( 'first_name' === $field_token && $show_first_name ) : ?>
@@ -1585,7 +1659,6 @@ class HMDIA_Registration_Frontend {
                                 <?php HMDIA_Registration_Registration_Fields::render_custom_field_by_key( substr( $field_token, 7 ), $show_labels, $custom_field_definitions ); ?>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php if ( $registration_columns_open ) : ?></div><?php endif; ?>
                         <?php
                         /** Presentation-only form-flow configuration; registered providers own escaping their markup. */
                         do_action( 'hmdia_registration_form_flow_markup', 'registration', $custom_field_definitions, is_admin() );

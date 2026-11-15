@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.2.2
+ * Version: 2.2.3
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.2.2' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.2.3' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -137,7 +137,10 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-request-limiter.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-delivery-limiter.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sensitive-actions.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-privacy.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-field-keys.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-fields.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-flows.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-flow-portability.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-private-files.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-contact-uploads.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-design-templates.php';
@@ -194,6 +197,8 @@ function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Form_Design_Templates::bootstrap();
 }
 add_action( 'plugins_loaded', 'hmdia_login_registration_services_boot', 5 );
+add_action( 'plugins_loaded', array( 'HMDIA_Registration_Form_Flows', 'bootstrap' ), 17 );
+add_action( 'plugins_loaded', array( 'HMDIA_Registration_Form_Flow_Portability', 'bootstrap' ), 17 );
 
 // Pro registers its full provider at priority 15. Core supplies only the free
 // email provider when no Pro implementation was loaded for this request.

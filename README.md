@@ -2,7 +2,19 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.2
+**Current version:** 2.2.3
+
+**Forms → Design** includes a default contact template and reusable templates assigned only to contact forms. Free users can style the default contact form. With Pro 2.2.3 or newer, additional forms can share a template or use their own.
+
+The email editor lists variables for saved fields on the selected contact form and for supported post-registration emails. Click a field label to insert its variable in the subject or body.
+
+Custom registration and contact fields have an editable **Field key** for their email variable. New keys are suggested from the field label. Changing the label keeps the saved key, and renaming a key keeps its previous email variables working.
+
+Form Builder retains the default `[hmdia_contact_form]` shortcode. With Pro 2.2.3, administrators can add separate forms and manage their emails and submissions by form.
+
+Use **Cc** or **Bcc** in **Emails → Contact forms** to add recipients to the selected notification or confirmation. Separate multiple addresses with commas. Additional forms can inherit the default template or set their own recipients with the matching Pro build.
+
+In **Form Submissions**, the **Columns** menu beside the date filter remembers each administrator’s choices. **Subject** and **Message** are available when the selected form includes those fields. The submission number opens the full entry.
 
 The matching Core and Pro 2.2.2 update preserves the server-selected registration method for activity logging, including verification continuations and automatic sign-in. Historical activity rows are unchanged. Account passkey switches follow the administrator-enabled methods; saved passkeys and preferences are retained.
 
@@ -24,13 +36,13 @@ Use `layout="grid"` to retain the earlier side-by-side layout. Popup content can
 
 In **Forms → Account → General**, **Mobile navigation** offers Wrapped tabs, Scrollable tabs, Dropdown menu, and Icon menu. Wrapped tabs is the default; desktop navigation keeps its existing layout. Changing Mobile navigation switches the preview to Mobile; changing Layout switches it to Desktop. The Icon menu opens a hamburger-button popup with section icons and labels. These presentation options are available in Free. SMS help icons are also available in Free; sending SMS requires Pro.
 
-Conditions and Multi-step controls are visible but disabled with a green Pro icon in Free. With active Pro, use each field’s pencil editor to configure conditional visibility. Contact fields, including Email and Message, can be removed; forms without a sender email skip Reply-To and confirmation email delivery.
+Use **Add step** in the Registration form or default contact form to split it into multiple steps in Free. Pro supports steps on additional contact forms and conditional visibility, which you configure in each field’s editor. Contact fields, including Email and Message, can be removed; forms without a sender email skip Reply-To and confirmation email delivery.
 
 ## Form design templates
 
-Manage reusable styles in **Forms → Design**. The read-only **Default Forms template** and **Default Account template** are separate. **Add form template** starts with editable form defaults; choose **Global** as the fallback across Registration, Login, Popup and Contact, or select individual forms. Account templates offer only **Account** in **Apply to**. **Add Account template** selects Account by default. Selecting Account on another template moves the assignment; clearing Account restores the Default Account template. Save settings to keep changes.
+Manage reusable styles in **Forms → Design**. Registration, Login and Popup share the **Default Forms template**. **Add form template** lets you choose **Global** for those three forms or select individual forms. Account and Contact forms have their own default templates. **Add Account template** offers only Account in **Apply to**. **Add Contact Form Template** offers only contact forms in **Apply to**. Save settings to keep changes.
 
-The template list uses green **CUSTOM** and indigo **DEFAULT** badges. Both add buttons stay below the scrolling list. The sidebar is **250px** wide on desktop and tablet and stacks at full width on small screens. Preview tabs follow the applied forms, and the **50%**, **75%** and **100%** controls change the preview scale without changing the saved design. Account starts at **75%**; other forms start at **100%**, with separate scale choices during editing.
+The template list uses green **CUSTOM** and indigo **DEFAULT** badges. The add buttons stay below the scrolling list. The sidebar is **250px** wide on desktop and tablet and stacks at full width on small screens. Preview tabs follow the applied forms, and the **50%**, **75%** and **100%** controls change the preview scale without changing the saved design. Account starts at **75%**; other forms start at **100%**, with separate scale choices during editing.
 
 Design controls follow the template's selected forms. Account omits checkbox, required-marker and link controls. Contact-only templates omit link controls and secondary text settings without matching elements. Accent controls are omitted from both editors, while saved accent colors remain intact. Custom registration checkbox and radio styling uses the assigned template's choice controls. Hidden and omitted settings retain their saved values.
 
