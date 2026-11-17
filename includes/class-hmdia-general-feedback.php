@@ -56,7 +56,7 @@ final class HMDIA_Registration_General_Feedback {
                             $failed = isset( $_GET['hmdia_feedback_error'] ) && is_string( $_GET['hmdia_feedback_error'] ) && '1' === $_GET['hmdia_feedback_error'];
                             ?>
                             <p class="hmdia-general-feedback__status<?php echo $failed ? ' is-error' : ''; ?>" data-hmdia-general-feedback-status role="<?php echo $failed ? 'alert' : 'status'; ?>" aria-live="<?php echo $failed ? 'assertive' : 'polite'; ?>" <?php echo ! $sent && ! $failed ? 'hidden' : ''; ?>><?php echo esc_html( $sent ? __( 'Thank you! Your feedback has been sent.', 'hmdia-login-registration' ) : ( $failed ? __( 'Your feedback could not be sent. Please try again.', 'hmdia-login-registration' ) : '' ) ); ?></p>
-                            <div class="hmdia-general-feedback__actions"><button type="submit" class="button button-primary"><span data-hmdia-general-feedback-label><?php esc_html_e( 'Send feedback', 'hmdia-login-registration' ); ?></span></button></div>
+                            <div class="hmdia-general-feedback__actions"><button type="submit" class="button button-primary"><span data-hmdia-general-feedback-label><?php esc_html_e( 'Send feedback to HMDIA', 'hmdia-login-registration' ); ?></span></button></div>
                         </form>
                     </div>
                 </section>
@@ -69,7 +69,7 @@ final class HMDIA_Registration_General_Feedback {
                             <p><?php esc_html_e( 'Unlock passkey login, Google Sign-In, passwordless email and SMS login, and additional two-factor methods. Build multi-step forms with advanced and conditional fields, manage user sessions, and connect your workflows with webhooks and powerful add-ons.', 'hmdia-login-registration' ); ?></p>
                         </div>
                         <div class="sav-addon-promo-footer">
-                            <a class="button sav-addon-promo-action" href="https://hmdia.com/wp-login-registration/pricing/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Pro Features', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( HMDIA_Registration_Addons_Admin::PRICING_URL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Pro Features', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                         </div>
                     </section>
                     <?php endif; ?>
@@ -81,7 +81,7 @@ final class HMDIA_Registration_General_Feedback {
                         </div>
                         <div class="sav-addon-promo-footer">
                             <p class="sav-addon-promo-coupon"><?php esc_html_e( 'Less clutter. More control.', 'hmdia-login-registration' ); ?></p>
-                            <a class="button sav-addon-promo-action" href="https://hmdia.com/wordpress-admin-menu-access-manager/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Admin Controls', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( 'https://hmdia.com/wordpress-admin-menu-access-manager/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=cross_promotion&utm_content=admin_menu_access_manager' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore Admin Controls', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                         </div>
                     </section>
                     <section class="sav-addon-promo hmdia-general-feedback__promo" aria-labelledby="hmdia-feedback-note-heading">
@@ -96,7 +96,7 @@ final class HMDIA_Registration_General_Feedback {
                             <strong class="hmdia-feedback-downloads"><?php esc_html_e( '2,000+ downloads', 'hmdia-login-registration' ); ?></strong>
                         </div>
                         <div class="sav-addon-promo-footer">
-                            <a class="button sav-addon-promo-action" href="https://hmdia.com/hmdia-note/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore HMDIA Note', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( 'https://hmdia.com/hmdia-note/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=cross_promotion&utm_content=hmdia_note' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore HMDIA Note', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                         </div>
                     </section>
                 </aside>
@@ -110,7 +110,7 @@ final class HMDIA_Registration_General_Feedback {
             if ( $success ) { wp_send_json_success( array( 'sent' => true, 'message' => $message ) ); }
             wp_send_json_error( array( 'code' => $code, 'message' => $message ), $status );
         }
-        if ( ! current_user_can( 'manage_options' ) || 403 === $status || 405 === $status ) { wp_die( esc_html( $message ), '', array( 'response' => $status ) ); }
+        if ( ! current_user_can( 'manage_options' ) || 403 === $status || 405 === $status ) { wp_die( esc_html( $message ), '', array( 'response' => absint( $status ) ) ); }
         wp_safe_redirect( add_query_arg( array( 'page' => 'hmdia-registration-settings', $success ? 'hmdia_feedback_sent' : 'hmdia_feedback_error' => '1' ), admin_url( 'admin.php' ) ) . '#feedback' );
         exit;
     }
@@ -118,14 +118,15 @@ final class HMDIA_Registration_General_Feedback {
     public static function submit() {
         if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { self::result( false, 'invalid_request', __( 'Use a POST request to send feedback.', 'hmdia-login-registration' ), 405 ); }
         if ( ! current_user_can( 'manage_options' ) ) { self::result( false, 'not_allowed', __( 'You are not allowed to send plugin feedback.', 'hmdia-login-registration' ), 403 ); }
-        if ( ! isset( $_POST['nonce'] ) || ! is_string( $_POST['nonce'] ) || ! wp_verify_nonce( wp_unslash( $_POST['nonce'] ), self::ACTION ) ) { self::result( false, 'invalid_nonce', __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), 403 ); }
+        if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value( 'nonce' ), self::ACTION ) ) { self::result( false, 'invalid_nonce', __( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), 403 ); }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate each key, type, length and value below.
+        $post = wp_unslash( $_POST );
         $limits = array( 'title' => 200, 'name' => 100, 'email' => 254, 'message' => 2000 );
-        if ( array_diff( array_keys( $_POST ), array_merge( array( 'action', 'nonce' ), array_keys( $limits ) ) ) ) { self::result( false, 'invalid_feedback', __( 'The feedback fields are invalid.', 'hmdia-login-registration' ), 400 ); }
+        if ( array_diff( array_keys( $post ), array_merge( array( 'action', 'nonce' ), array_keys( $limits ) ) ) ) { self::result( false, 'invalid_feedback', __( 'The feedback fields are invalid.', 'hmdia-login-registration' ), 400 ); }
         $payload = array( 'schema_version' => 1, 'product' => 'hmdia-login-registration', 'version' => HMDIA_REGISTRATION_VERSION, 'type' => 'general' );
         foreach ( $limits as $key => $limit ) {
-            $value = array_key_exists( $key, $_POST ) ? $_POST[ $key ] : '';
+            $value = array_key_exists( $key, $post ) ? $post[ $key ] : '';
             if ( ! is_string( $value ) || strlen( $value ) > $limit * 4 ) { self::result( false, 'invalid_feedback', __( 'The feedback fields are invalid or too long.', 'hmdia-login-registration' ), 400 ); }
-            $value = wp_unslash( $value );
             if ( 1 !== preg_match( '//u', $value ) || preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value ) ) { self::result( false, 'invalid_feedback', __( 'The feedback fields are invalid.', 'hmdia-login-registration' ), 400 ); }
             $length = function_exists( 'mb_strlen' ) ? mb_strlen( $value, 'UTF-8' ) : preg_match_all( '/./us', $value );
             if ( false === $length || $length > $limit ) { self::result( false, 'invalid_feedback', __( 'The feedback fields are too long.', 'hmdia-login-registration' ), 400 ); }

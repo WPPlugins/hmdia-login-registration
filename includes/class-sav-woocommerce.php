@@ -25,6 +25,7 @@ class HMDIA_Registration_WooCommerce {
         add_action( 'woocommerce_register_form', array( $this, 'render_native_registration_captcha' ), 30 );
         add_action( 'woocommerce_lostpassword_form', array( $this, 'render_native_reset_captcha' ), 30 );
         add_filter( 'woocommerce_process_login_errors', array( $this, 'verify_native_login_captcha' ), 5, 3 );
+        add_action( 'woocommerce_save_account_details_errors', array( $this, 'protect_two_factor_email' ), 10, 2 );
         add_filter( 'woocommerce_registration_errors', array( $this, 'verify_native_registration_captcha' ), 5, 3 );
         add_action( 'lostpassword_post', array( $this, 'verify_native_reset_captcha' ), 5, 2 );
 
@@ -118,6 +119,7 @@ class HMDIA_Registration_WooCommerce {
         if ( ! HMDIA_Registration_Settings::get( 'captcha_woo_login' ) ) {
             return;
         }
+        $this->frontend->enqueue_external_assets();
         echo wp_kses( $this->frontend->integration_captcha_widget( self::native_captcha_scope( self::CONTEXT_MYACCOUNT, 'login' ) ), HMDIA_Registration_Security::allowed_ui_html() );
     }
 
@@ -153,14 +155,26 @@ class HMDIA_Registration_WooCommerce {
         if ( 'POST' !== HMDIA_Registration_Security::request_method() ) {
             return $errors;
         }
-        $scope = $this->posted_native_scope( 'login' );
-        if ( ! $scope && ! $this->request_is_myaccount() ) {
-            return $errors;
+        // WooCommerce processes its login form independently of the page route.
+        return $this->add_captcha_error( $errors, self::native_captcha_scope( self::CONTEXT_MYACCOUNT, 'login' ), 'captcha_woo_login' );
+    }
+
+    public function protect_two_factor_email( $errors, $proposed ) {
+        if ( ! ( $errors instanceof WP_Error ) || ! is_object( $proposed ) || ! isset( $proposed->ID, $proposed->user_email ) ) {
+            return;
         }
-        if ( ! $scope ) {
-            $scope = self::native_captcha_scope( self::CONTEXT_MYACCOUNT, 'login' );
+        $user = wp_get_current_user();
+        if ( ! $user->exists() || $user->ID !== (int) $proposed->ID || 0 === strcasecmp( $user->user_email, (string) $proposed->user_email ) ) {
+            return;
         }
-        return $this->add_captcha_error( $errors, $scope, 'captcha_woo_login' );
+        $factor = HMDIA_Registration_Features::pro_class( 'strong-auth' );
+        if ( '1' === (string) get_user_meta( $user->ID, 'sav_2fa_email_enabled', true )
+            || ( is_callable( array( $factor, 'user_must_enroll' ) ) && $factor::user_must_enroll( $user ) ) ) {
+            $errors->add(
+                'hmdia_verified_email_change_required',
+                __( 'Change your email through the HMDIA Account profile so you can verify your new address.', 'hmdia-login-registration' )
+            );
+        }
     }
 
     public function verify_native_registration_captcha( $errors, $username = '', $email = '' ) {

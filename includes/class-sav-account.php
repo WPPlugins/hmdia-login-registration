@@ -14,7 +14,7 @@ class HMDIA_Registration_Account {
     public function __construct() {
         add_action( 'init', array( $this, 'register_shortcode' ) );
         add_action( 'template_redirect', array( $this, 'redirect_logged_out_account' ), 2 );
-        add_action( 'template_redirect', array( $this, 'handle_email_change_verification' ), 1 );
+        add_action( 'template_redirect', array( $this, 'handle_email_change_verification' ), -1 );
         add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_assets' ) );
 
         add_action( 'wp_ajax_hmdia_registration_account_profile_update', array( $this, 'ajax_profile_update' ) );
@@ -809,7 +809,7 @@ class HMDIA_Registration_Account {
         ?>
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_profile_label'] ); ?></h3></div>
         <form class="ui-account-avatar-form" method="post" enctype="multipart/form-data" data-hmdia-form-guard data-ui-account-avatar-form data-ui-has-custom-avatar="<?php echo $has_custom_image ? '1' : '0'; ?>">
-            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
+            <?php HMDIA_Registration_Security::render_form_script_notice( 'account' ); ?>
             <span class="ui-account-avatar ui-account-profile-avatar"><?php $this->render_profile_image( $this->profile_image_url( $user->ID ) ); ?></span>
             <div class="ui-account-avatar-controls">
                 <span class="ui-account-avatar-label-row"><label class="ui-account-avatar-label" for="<?php echo esc_attr( $image_input_id ); ?>"><?php esc_html_e( 'Profile image', 'hmdia-login-registration' ); ?></label><?php $this->render_profile_image_help( $image_help_id ); ?></span>
@@ -822,7 +822,7 @@ class HMDIA_Registration_Account {
             </div>
         </form>
         <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-profile-form>
-            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
+            <?php HMDIA_Registration_Security::render_form_script_notice( 'account' ); ?>
             <div class="ui-account-grid two">
                 <label><span><?php esc_html_e( 'First name', 'hmdia-login-registration' ); ?></span><input type="text" name="first_name" value="<?php echo esc_attr( $user->first_name ); ?>" autocomplete="given-name"></label>
                 <label><span><?php esc_html_e( 'Last name', 'hmdia-login-registration' ); ?></span><input type="text" name="last_name" value="<?php echo esc_attr( $user->last_name ); ?>" autocomplete="family-name"></label>
@@ -845,7 +845,7 @@ class HMDIA_Registration_Account {
         ?>
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_password_label'] ); ?></h3></div>
         <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-password-form>
-            <?php echo HMDIA_Registration_Security::form_script_notice( 'account' ); ?>
+            <?php HMDIA_Registration_Security::render_form_script_notice( 'account' ); ?>
             <?php if ( ! $setting_initial_password ) : ?>
                 <label><span><?php esc_html_e( 'Current password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password', '', true ); ?></label>
             <?php endif; ?>
@@ -1028,9 +1028,7 @@ class HMDIA_Registration_Account {
         $this->clear_pending_email_change( $user->ID );
         $token = wp_generate_password( 64, false, false );
         $key   = $this->email_change_flow_key( $token );
-        $base  = self::page_url();
-        $base  = $base ? $base : home_url( '/' );
-        $verification_link = add_query_arg( array( 'hmdia_registration_email_change' => '1', 'hmdia_registration_token' => $token ), $base );
+        $verification_link = add_query_arg( array( 'hmdia_registration_email_change' => '1', 'hmdia_registration_token' => $token ), home_url( '/' ) );
         $flow = array(
             'user_id'   => $user->ID,
             'old_email' => $user->user_email,
@@ -1068,21 +1066,41 @@ class HMDIA_Registration_Account {
     }
 
     public function handle_email_change_verification() {
-        $token = HMDIA_Registration_Security::get_token_alias( array( 'hmdia_registration_token', 'sav_token' ) );
-        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_email_change', 'sav_email_change' ) ) || '' === $token ) {
+        if ( ! HMDIA_Registration_Security::get_flag_alias( array( 'hmdia_registration_email_change', 'sav_email_change' ) ) ) {
             return;
         }
-        // The emailed credential is purpose-bound, expiring and consumed once; it
-        // authorizes this unauthenticated confirmation independently of browser state.
+        $method = HMDIA_Registration_Security::request_method();
+        $token = 'POST' === $method
+            ? HMDIA_Registration_Security::post_token( 'hmdia_registration_token' )
+            : HMDIA_Registration_Security::get_token_alias( array( 'hmdia_registration_token', 'sav_token' ) );
+        if ( '' === $token || ! in_array( $method, array( 'GET', 'HEAD', 'POST' ), true ) ) {
+            return;
+        }
+
         nocache_headers();
         header( 'Referrer-Policy: no-referrer' );
-        $key   = $this->email_change_flow_key( $token );
-        $flow  = HMDIA_Registration_Compatibility::consume_transient(
-            $key,
-            static function ( $value ) {
-                return is_array( $value ) && isset( $value['user_id'], $value['new_email'], $value['old_email'] );
+        $key = $this->email_change_flow_key( $token );
+        $valid_flow = static function ( $value ) {
+            return is_array( $value ) && isset( $value['user_id'], $value['new_email'], $value['old_email'] );
+        };
+        if ( 'POST' !== $method ) {
+            if ( ! $valid_flow( HMDIA_Registration_Compatibility::get_transient( $key ) ) ) {
+                wp_die( esc_html__( 'This email-change link is invalid or has expired.', 'hmdia-login-registration' ), esc_html__( 'Email change expired', 'hmdia-login-registration' ), array( 'response' => 403 ) );
             }
-        );
+            // Mail scanners can follow the link without accepting the change.
+            $target = add_query_arg( 'hmdia_registration_email_change', '1', home_url( '/' ) );
+            $form = '<form method="post" action="' . esc_url( $target ) . '">'
+                . '<input type="hidden" name="hmdia_registration_token" value="' . esc_attr( $token ) . '">'
+                . wp_nonce_field( $key, '_wpnonce', false, false )
+                . '<button type="submit">' . esc_html__( 'Confirm email change', 'hmdia-login-registration' ) . '</button></form>';
+            wp_die( $form, esc_html__( 'Confirm email change', 'hmdia-login-registration' ), array( 'response' => 200 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- All form values and attributes are escaped above.
+        }
+        if ( ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value(), $key ) ) {
+            wp_die( esc_html__( 'Open the email-change link again to confirm the change.', 'hmdia-login-registration' ), esc_html__( 'Email change expired', 'hmdia-login-registration' ), array( 'response' => 403 ) );
+        }
+
+        // The emailed credential binds confirmation to the intended change.
+        $flow = HMDIA_Registration_Compatibility::consume_transient( $key, $valid_flow );
         if ( ! is_array( $flow ) ) {
             wp_die( esc_html__( 'This email-change link is invalid or has expired.', 'hmdia-login-registration' ), esc_html__( 'Email change expired', 'hmdia-login-registration' ), array( 'response' => 403 ) );
         }

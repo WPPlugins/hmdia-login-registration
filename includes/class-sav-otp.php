@@ -4,6 +4,101 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class HMDIA_Registration_OTP {
+    private const EMAIL_REVISION_META = 'hmdia_registration_email_identity_revision';
+
+    public static function bootstrap() {
+        add_action( 'profile_update', array( __CLASS__, 'email_identity_changed' ), 10, 2 );
+    }
+
+    public static function email_identity_changed( $user_id, WP_User $previous ) {
+        $user = get_user_by( 'id', $user_id );
+        if ( $user instanceof WP_User && 0 !== strcasecmp( $previous->user_email, $user->user_email ) ) {
+            update_user_meta( $user_id, self::EMAIL_REVISION_META, wp_generate_uuid4() );
+        }
+    }
+
+    private static function email_identity( WP_User $user, $method ) {
+        if ( ! is_email( $user->user_email ) ) {
+            return '';
+        }
+        $data = array( $method, $user->ID, strtolower( $user->user_email ), get_user_meta( $user->ID, self::EMAIL_REVISION_META, true ) );
+        if ( 'magic_link' === $method ) {
+            $data[] = $user->user_pass;
+        }
+        return hash_hmac( 'sha256', implode( '|', $data ), wp_salt( 'auth' ) );
+    }
+
+    private static function current_email_user( $user_id ) {
+        wp_cache_delete( $user_id, 'users' );
+        wp_cache_delete( $user_id, 'user_meta' );
+        return get_user_by( 'id', $user_id );
+    }
+
+    private static function email_proof_is_current( $user_id, $method, $reference ) {
+        if ( ! is_string( $reference ) || '' === $reference ) {
+            return false;
+        }
+        $user = self::current_email_user( $user_id );
+        return $user instanceof WP_User && hash_equals( $reference, self::email_identity( $user, $method ) );
+    }
+
+    public static function primary_login_proof_is_current( $user_id, $method, $reference ) {
+        if ( 'sms_code' === $method ) {
+            return HMDIA_Registration_SMS::primary_proof_is_current( $user_id, $reference );
+        }
+        if ( ! in_array( $method, array( 'email_code', 'magic_link' ), true ) ) {
+            return true;
+        }
+        return HMDIA_Registration_Settings::get( 'signin_' . $method . '_enabled' ) && self::email_proof_is_current( $user_id, $method, $reference );
+    }
+
+    /** Create the flow from the exact recipient snapshot that the transport mails. */
+    public static function create_login_link_flow( WP_User $user, $remember, array $extra, $ttl_seconds ) {
+        $reference = self::email_identity( $user, 'magic_link' );
+        if ( ! self::primary_login_proof_is_current( $user->ID, 'magic_link', $reference ) ) {
+            return new WP_Error( 'login_link_unavailable', __( 'This sign-in request is no longer available. Please start again.', 'hmdia-login-registration' ) );
+        }
+        $extra['login_email_reference'] = $reference;
+        $token = self::create_flow( $user->ID, 'login_link', $remember, $extra, $ttl_seconds );
+        $flow = self::get_flow( $token );
+        if ( ! is_array( $flow ) || $reference !== ( $flow['login_email_reference'] ?? '' ) ) {
+            return new WP_Error( 'login_link_save', __( 'The sign-in link could not be saved. Please try again.', 'hmdia-login-registration' ) );
+        }
+        return $token;
+    }
+
+    public static function login_link_is_current( array $flow ) {
+        return 'login_link' === ( $flow['purpose'] ?? '' )
+            && self::primary_login_proof_is_current( $flow['user_id'], 'magic_link', $flow['login_email_reference'] ?? '' );
+    }
+
+    public static function create_registration_link_flow( WP_User $user, array $extra, $ttl_seconds ) {
+        $extra['login_email_reference'] = self::email_identity( $user, 'registration_link' );
+        $token = self::create_flow( $user->ID, 'registration_link', true, $extra, $ttl_seconds );
+        $flow = self::get_flow( $token );
+        if ( ! is_array( $flow ) || ! self::registration_link_is_current( $flow ) ) {
+            self::delete_flow( $token );
+            return new WP_Error( 'registration_link_unavailable', __( 'The registration verification link could not be saved. Please request a new link.', 'hmdia-login-registration' ) );
+        }
+        return $token;
+    }
+
+    public static function registration_link_is_current( array $flow ) {
+        $purpose = $flow['purpose'] ?? '';
+        if ( 'registration_link_pending' === $purpose ) {
+            return is_array( $flow['pending_registration'] ?? null ) && is_email( $flow['pending_registration']['email'] ?? '' );
+        }
+        $user_id = absint( $flow['user_id'] ?? 0 );
+        return 'registration_link' === $purpose && $user_id
+            && self::email_proof_is_current( $user_id, 'registration_link', $flow['login_email_reference'] ?? '' )
+            && '0' === (string) get_user_meta( $user_id, 'hmdia_registration_email_verified', true );
+    }
+
+    public static function registration_email_proof_is_current( array $flow ) {
+        return 'registration' === ( $flow['purpose'] ?? '' )
+            && self::email_proof_is_current( $flow['user_id'], 'email_code', $flow['login_email_reference'] ?? '' );
+    }
+
     public static function create_flow( $user_id, $purpose, $remember = false, $extra = array(), $ttl_seconds = 0 ) {
         $token = wp_generate_password( 48, false, false );
         $key   = self::flow_key( $token );
@@ -34,6 +129,14 @@ class HMDIA_Registration_OTP {
         foreach ( array( 'public_channel', 'public_destination', 'popup_origin' ) as $extra_key ) {
             if ( isset( $extra[ $extra_key ] ) && is_scalar( $extra[ $extra_key ] ) ) { $data[ $extra_key ] = (string) $extra[ $extra_key ]; }
         }
+        if ( in_array( $data['purpose'], array( 'login', 'registration' ), true ) ) {
+            $user = self::current_email_user( $data['user_id'] );
+            if ( $user instanceof WP_User && ( empty( $data['public_destination'] ) || 0 === strcasecmp( $data['public_destination'], $user->user_email ) ) ) {
+                $data['login_email_reference'] = self::email_identity( $user, 'email_code' );
+            }
+        } elseif ( in_array( $data['purpose'], array( 'login_link', 'registration_link' ), true ) && isset( $extra['login_email_reference'] ) && is_string( $extra['login_email_reference'] ) ) {
+            $data['login_email_reference'] = $extra['login_email_reference'];
+        }
         HMDIA_Registration_Compatibility::set_transient( $key, $data, $ttl );
         return $token;
     }
@@ -45,14 +148,15 @@ class HMDIA_Registration_OTP {
         return HMDIA_Registration_Compatibility::get_transient( self::flow_key( $token ) );
     }
 
-    public static function consume_link_flow( $token, $purposes ) {
+    public static function consume_link_flow( $token, $purposes, $validate = null ) {
         if ( ! is_string( $token ) || ! preg_match( '/^[A-Za-z0-9]{20,128}$/D', $token ) ) {
             return new WP_Error( 'hmdia_registration_invalid_link', __( 'This verification link is invalid or has expired.', 'hmdia-login-registration' ) );
         }
         return HMDIA_Registration_Compatibility::consume_transient(
             self::flow_key( $token ),
-            static function ( $flow ) use ( $purposes ) {
-                return is_array( $flow ) && isset( $flow['purpose'] ) && in_array( $flow['purpose'], $purposes, true );
+            static function ( $flow ) use ( $purposes, $validate ) {
+                return is_array( $flow ) && isset( $flow['purpose'] ) && in_array( $flow['purpose'], $purposes, true )
+                    && ( null === $validate || true === call_user_func( $validate, $flow ) );
             }
         );
     }
@@ -79,6 +183,32 @@ class HMDIA_Registration_OTP {
         }
         $response = HMDIA_Registration_Compatibility::get_transient( self::completion_key( $token ) );
         return is_array( $response ) ? $response : false;
+    }
+
+    private static function is_sms_flow( array $flow ) {
+        return in_array( $flow['purpose'], array( 'login_sms', 'registration_pending_sms' ), true )
+            || ( 'decoy_login' === $flow['purpose'] && 'sms' === ( $flow['public_channel'] ?? '' ) );
+    }
+
+    private static function expiry_minutes( $sms ) {
+        return min( $sms ? 10 : 30, max( 2, absint( HMDIA_Registration_Settings::get( 'otp_expiry' ) ) ) );
+    }
+
+    private static function sms_delivery_identity( array $flow ) {
+        $pending = 'registration_pending_sms' === $flow['purpose'];
+        $raw = $pending ? ( $flow['pending_registration']['phone'] ?? '' ) : ( $flow['public_destination'] ?? '' );
+        $phone = is_scalar( $raw ) ? HMDIA_Registration_SMS::normalize_phone( $raw ) : '';
+        if ( '' === $phone ) {
+            return false;
+        }
+        $reference = 'login_sms' === $flow['purpose']
+            ? HMDIA_Registration_SMS::primary_identity( $flow['user_id'], $phone )
+            : hash_hmac( 'sha256', $flow['purpose'] . '|' . $phone, wp_salt( 'auth' ) );
+        return '' !== $reference ? array( 'phone' => $phone, 'reference' => $reference ) : false;
+    }
+
+    private static function code_hash( $key, $code, $sms ) {
+        return hash_hmac( 'sha256', $sms ? $key . '|' . $code : $code, wp_salt( 'auth' ) );
     }
 
     public static function send_code( $token, $force = false ) {
@@ -109,13 +239,29 @@ class HMDIA_Registration_OTP {
             if ( ! is_array( $delivery ) || empty( $delivery['destination'] ) || empty( $delivery['channel'] ) ) {
                 return new WP_Error( 'invalid_destination', __( 'This verification request is no longer valid. Please start again.', 'hmdia-login-registration' ) );
             }
+            $email_bound = in_array( $flow['purpose'], array( 'login', 'registration' ), true );
+            if ( $email_bound && ( 'email' !== $delivery['channel'] || ! is_string( $delivery['destination'] )
+                || ! $user instanceof WP_User || 0 !== strcasecmp( $delivery['destination'], $user->user_email )
+                || ! self::email_proof_is_current( $user->ID, 'email_code', $flow['login_email_reference'] ?? '' )
+                || ( 'login' === $flow['purpose'] && ! HMDIA_Registration_Settings::get( 'signin_email_code_enabled' ) ) ) ) {
+                return new WP_Error( 'invalid_destination', __( 'This verification request is no longer valid. Please start again.', 'hmdia-login-registration' ) );
+            }
+            $sms = self::is_sms_flow( $flow );
+            $identity = $sms ? self::sms_delivery_identity( $flow ) : false;
+            if ( $sms ) {
+                if ( ! $identity || 'sms' !== $delivery['channel'] || ! is_string( $delivery['destination'] ) || $identity['phone'] !== HMDIA_Registration_SMS::normalize_phone( $delivery['destination'] ) ) {
+                    return new WP_Error( 'invalid_destination', __( 'This verification request is no longer valid. Please start again.', 'hmdia-login-registration' ) );
+                }
+                $delivery['destination'] = $identity['phone'];
+            }
             $allowed = HMDIA_Registration_Delivery_Limiter::allow( $delivery['channel'], $delivery['destination'] );
             if ( is_wp_error( $allowed ) ) {
                 return $allowed; // Keep an already delivered code valid when a resend is denied.
             }
-            $length = min( 8, max( 4, absint( HMDIA_Registration_Settings::get( 'otp_length' ) ) ) );
+            $length = min( 8, max( $sms ? 6 : 4, absint( HMDIA_Registration_Settings::get( 'otp_length' ) ) ) );
             $code = (string) random_int( (int) pow( 10, $length - 1 ), (int) pow( 10, $length ) - 1 );
-            $expiry = min( 30, max( 2, absint( HMDIA_Registration_Settings::get( 'otp_expiry' ) ) ) );
+            $expiry = self::expiry_minutes( $sms );
+            $issued_at = time();
             if ( $decoy ) {
                 $sent = true;
             } elseif ( 'email' === $delivery['channel'] ) {
@@ -133,29 +279,51 @@ class HMDIA_Registration_OTP {
                 return new WP_Error( 'delivery_failed', __( 'The verification code could not be sent. Please try again later.', 'hmdia-login-registration' ) );
             }
             HMDIA_Registration_Compatibility::set_transient( self::flow_key( $token ), $flow, self::verification_flow_ttl() );
-            HMDIA_Registration_Compatibility::set_transient( $otp_key, array(
-                'hash' => hash_hmac( 'sha256', $code, wp_salt( 'auth' ) ),
+            $state = array(
+                'hash' => self::code_hash( $otp_key, $code, $sms ),
                 'attempts' => 0,
-                'sent' => time(),
-            ), $expiry * MINUTE_IN_SECONDS );
+                'sent' => $sms ? $issued_at : time(),
+            );
+            $ttl = $expiry * MINUTE_IN_SECONDS;
+            if ( $sms ) {
+                $state['sms_reference'] = $identity['reference'];
+                $state['expires_at'] = $issued_at + $ttl;
+                $ttl = max( 1, $state['expires_at'] - time() );
+            } elseif ( $email_bound ) {
+                $state['email_reference'] = $flow['login_email_reference'];
+            }
+            if ( ! HMDIA_Registration_Compatibility::set_transient( $otp_key, $state, $ttl )
+                && $state !== HMDIA_Registration_Compatibility::get_transient( $otp_key ) ) {
+                return new WP_Error( 'otp_save_failed', __( 'The verification code could not be saved. Please request a new code.', 'hmdia-login-registration' ) );
+            }
             return true;
         } );
     }
 
     public static function public_decoy( $token ) {
-        $flow = self::get_flow( $token );
-        if ( ! is_array( $flow ) ) { return; }
-        $flow['user_id'] = 0;
-        $flow['purpose'] = 'decoy_login';
-        unset( $flow['pending_registration'] );
-        HMDIA_Registration_Compatibility::set_transient( self::flow_key( $token ), $flow, self::verification_flow_ttl() );
-        HMDIA_Registration_Compatibility::set_transient( self::otp_key( $token ), array( 'hash' => hash( 'sha256', wp_generate_password( 64, true, true ) ), 'attempts' => 0, 'sent' => time() ), min( 30, max( 2, absint( HMDIA_Registration_Settings::get( 'otp_expiry' ) ) ) ) * MINUTE_IN_SECONDS );
+        $key = self::otp_key( $token );
+        HMDIA_Registration_Security::with_lock( 'otp_verify|' . $key, static function () use ( $token, $key ) {
+            $flow = self::get_flow( $token );
+            if ( ! is_array( $flow ) ) { return; }
+            $flow['user_id'] = 0;
+            $flow['purpose'] = 'decoy_login';
+            unset( $flow['pending_registration'] );
+            $sms = self::is_sms_flow( $flow );
+            $ttl = self::expiry_minutes( $sms ) * MINUTE_IN_SECONDS;
+            $state = array( 'hash' => hash( 'sha256', wp_generate_password( 64, true, true ) ), 'attempts' => 0, 'sent' => time() );
+            if ( $sms ) {
+                $identity = self::sms_delivery_identity( $flow );
+                $state['sms_reference'] = $identity['reference'] ?? '';
+                $state['expires_at'] = $state['sent'] + $ttl;
+            }
+            HMDIA_Registration_Compatibility::set_transient( self::flow_key( $token ), $flow, self::verification_flow_ttl() );
+            HMDIA_Registration_Compatibility::set_transient( $key, $state, $ttl );
+        } );
     }
 
     public static function verify( $token, $code ) {
-        $flow = self::get_flow( $token );
-        if ( ! $flow ) {
-            return new WP_Error( 'invalid_flow', __( 'This Email OTP session has expired. Please start again.', 'hmdia-login-registration' ) );
+        if ( ! is_string( $token ) || strlen( $token ) < 20 || strlen( $token ) > 128 ) {
+            return new WP_Error( 'invalid_flow', __( 'This verification session has expired. Please start again.', 'hmdia-login-registration' ) );
         }
 
         if ( ! class_exists( 'HMDIA_Registration_Security' ) ) {
@@ -164,11 +332,23 @@ class HMDIA_Registration_OTP {
 
         $result = HMDIA_Registration_Security::with_lock(
             'otp_verify|' . self::otp_key( $token ),
-            function () use ( $token, $code, $flow ) {
+            static function () use ( $token, $code ) {
+                $flow = self::get_flow( $token );
+                if ( ! is_array( $flow ) ) {
+                    return new WP_Error( 'invalid_flow', __( 'This verification session has expired. Please start again.', 'hmdia-login-registration' ) );
+                }
                 $otp_key = self::otp_key( $token );
-                $data    = HMDIA_Registration_Compatibility::get_transient( $otp_key );
-                $is_sms_flow = isset( $flow['purpose'] ) && in_array( $flow['purpose'], array( 'registration_pending_sms', 'login_sms' ), true );
-                if ( ! is_array( $data ) || empty( $data['hash'] ) ) {
+                $data = HMDIA_Registration_Compatibility::get_transient( $otp_key );
+                $is_sms_flow = self::is_sms_flow( $flow );
+                $identity = $is_sms_flow ? self::sms_delivery_identity( $flow ) : false;
+                $sms_ttl = $is_sms_flow && isset( $data['expires_at'] ) ? (int) $data['expires_at'] - time() : 0;
+                $sms_invalid = $is_sms_flow && ( ! $identity || $sms_ttl <= 0 || ! is_string( $data['sms_reference'] ?? null )
+                    || ! hash_equals( $identity['reference'], $data['sms_reference'] ) );
+                $email_bound = in_array( $flow['purpose'], array( 'login', 'registration' ), true );
+                $email_invalid = $email_bound && ( ! isset( $data['email_reference'] ) || $data['email_reference'] !== ( $flow['login_email_reference'] ?? '' )
+                    || ! self::email_proof_is_current( $flow['user_id'], 'email_code', $data['email_reference'] )
+                    || ( 'login' === $flow['purpose'] && ! HMDIA_Registration_Settings::get( 'signin_email_code_enabled' ) ) );
+                if ( ! is_array( $data ) || empty( $data['hash'] ) || $sms_invalid || $email_invalid ) {
                     return new WP_Error( 'expired_code', $is_sms_flow ? __( 'The SMS OTP has expired. Request a new one.', 'hmdia-login-registration' ) : __( 'The Email OTP has expired. Request a new one.', 'hmdia-login-registration' ) );
                 }
 
@@ -179,22 +359,34 @@ class HMDIA_Registration_OTP {
                     return new WP_Error( 'too_many_attempts', $is_sms_flow ? __( 'Too many incorrect attempts. Request a new SMS OTP.', 'hmdia-login-registration' ) : __( 'Too many incorrect attempts. Request a new Email OTP.', 'hmdia-login-registration' ) );
                 }
 
+                if ( $is_sms_flow ) {
+                    // A resend or a fresh challenge never resets this destination's budget.
+                    $budget = HMDIA_Registration_Request_Limiter::allow( 'primary_sms_verify', $identity['phone'], 12, 15 * MINUTE_IN_SECONDS );
+                    if ( is_wp_error( $budget ) ) {
+                        return $budget;
+                    }
+                }
                 $candidate = preg_replace( '/\D+/', '', (string) $code );
-                $hash      = hash_hmac( 'sha256', $candidate, wp_salt( 'auth' ) );
+                $hash      = self::code_hash( $otp_key, $candidate, $is_sms_flow );
                 if ( 'decoy_login' === $flow['purpose'] || ! hash_equals( $data['hash'], $hash ) ) {
                     $data['attempts'] = $attempts + 1;
                     if ( $data['attempts'] >= $max_attempts ) {
                         HMDIA_Registration_Compatibility::delete_transient( $otp_key );
                         return new WP_Error( 'too_many_attempts', $is_sms_flow ? __( 'Too many incorrect attempts. Request a new SMS OTP.', 'hmdia-login-registration' ) : __( 'Too many incorrect attempts. Request a new Email OTP.', 'hmdia-login-registration' ) );
                     }
-                    $full_ttl = min( 30, max( 2, absint( HMDIA_Registration_Settings::get( 'otp_expiry' ) ) ) ) * MINUTE_IN_SECONDS;
-                    $elapsed  = isset( $data['sent'] ) ? max( 0, time() - absint( $data['sent'] ) ) : 0;
-                    $ttl      = max( 1, $full_ttl - $elapsed );
+                    $elapsed = isset( $data['sent'] ) ? max( 0, time() - absint( $data['sent'] ) ) : 0;
+                    $ttl = $is_sms_flow ? max( 1, $sms_ttl ) : max( 1, self::expiry_minutes( false ) * MINUTE_IN_SECONDS - $elapsed );
                     HMDIA_Registration_Compatibility::set_transient( $otp_key, $data, $ttl );
                     return new WP_Error( 'invalid_code', $is_sms_flow ? __( 'That SMS OTP is not correct.', 'hmdia-login-registration' ) : __( 'That Email OTP is not correct.', 'hmdia-login-registration' ) );
                 }
 
-                HMDIA_Registration_Compatibility::delete_transient( $otp_key );
+                if ( ! HMDIA_Registration_Compatibility::delete_transient( $otp_key )
+                    || false !== HMDIA_Registration_Compatibility::get_transient( $otp_key ) ) {
+                    return new WP_Error( 'otp_consume_failed', __( 'The verification could not be completed. Please try again.', 'hmdia-login-registration' ) );
+                }
+                if ( 'login_sms' === $flow['purpose'] ) {
+                    $flow['primary_sms_reference'] = $identity['reference'];
+                }
                 return $flow;
             }
         );

@@ -61,7 +61,7 @@ final class HMDIA_Registration_Privacy {
         $retained = false;
         $messages = array();
         if ( $user instanceof WP_User ) {
-            foreach ( array( 'hmdia_registration_phone', 'hmdia_registration_last_activity' ) as $key ) {
+            foreach ( array( 'hmdia_registration_phone', 'sav_phone', 'hmdia_registration_sms_verified_phone', 'hmdia_registration_last_activity' ) as $key ) {
                 if ( metadata_exists( 'user', $user->ID, $key ) ) {
                     delete_user_meta( $user->ID, $key );
                     $removed = true;

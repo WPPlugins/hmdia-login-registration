@@ -3,6 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 /** Email OTP second-factor provider used when the optional Pro provider is absent. */
 final class HMDIA_Registration_Email_Two_Factor {
+    const PRIMARY_LOGIN_PROOF_API_VERSION = 1;
     const API_VERSION = 1;
     const META_USER_2FA_ENABLED = 'sav_2fa_enabled';
     const META_USER_EMAIL_ENABLED = 'sav_2fa_email_enabled';
@@ -55,7 +56,7 @@ final class HMDIA_Registration_Email_Two_Factor {
         add_filter( 'login_redirect', array( $this, 'enrollment_login_redirect' ), 99, 3 );
         add_action( 'template_redirect', array( $this, 'restrict_unenrolled_session' ), 0 );
         add_action( 'admin_init', array( $this, 'restrict_unenrolled_admin' ), 0 );
-        add_filter( 'rest_authentication_errors', array( $this, 'restrict_unenrolled_rest' ), 99 );
+        add_filter( 'rest_authentication_errors', array( $this, 'restrict_unenrolled_rest' ), 110 );
     }
 
     public function register_verified_login_policy() { add_filter( 'authenticate', array( $this, 'enforce_verified_login_policy' ), PHP_INT_MAX, 3 ); }
@@ -166,9 +167,10 @@ final class HMDIA_Registration_Email_Two_Factor {
     private static function token( $value ) { return is_string( $value ) && preg_match( '/\A[A-Za-z0-9_-]{20,128}\z/', $value ) ? $value : ''; }
     private static function flow_key( $token ) { return 'sav_2fa_flow_' . $token; }
     private static function flow_ttl( array $flow ) { return max( 1, min( self::FLOW_TTL, absint( $flow['created_at'] ) + self::FLOW_TTL - time() ) ); }
-    public static function begin_2fa_flow( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $methods = array(), $popup_origin = '', $notification_method = '' ) {
+    public static function begin_2fa_flow( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $methods = array(), $popup_origin = '', $notification_method = '', $primary_reference = '' ) {
         $token = rtrim( strtr( base64_encode( random_bytes( 24 ) ), '+/', '-_' ), '=' );
         $flow = array( 'user_id' => $user->ID, 'remember' => (bool) $remember, 'return_url' => wp_validate_redirect( $return_url, '' ), 'created_at' => time(), 'attempts' => 0, 'methods' => array_values( array_intersect( (array) $methods, array( 'email', 'recovery' ) ) ), 'selected_method' => '', 'auth_context' => class_exists( 'HMDIA_Registration_WooCommerce' ) ? HMDIA_Registration_WooCommerce::sanitize_context( $auth_context ) : '', 'popup_origin' => wp_validate_redirect( $popup_origin, '' ) );
+        $flow['primary_login_reference'] = $primary_reference;
         $flow['notification_method'] = in_array( $notification_method, array( 'password', 'email_code', 'magic_link', 'sms_code' ), true ) ? $notification_method : '';
         return set_transient( self::flow_key( $token ), $flow, self::FLOW_TTL ) ? $token : '';
     }
@@ -178,15 +180,23 @@ final class HMDIA_Registration_Email_Two_Factor {
         $flow = get_transient( self::flow_key( $token ) );
         if ( ! is_array( $flow ) || empty( $flow['created_at'] ) || absint( $flow['created_at'] ) > time() + 5 || absint( $flow['created_at'] ) + self::FLOW_TTL <= time() || empty( $flow['user_id'] ) || ! empty( $flow['google_reference'] ) || ! empty( $flow['passkey_reference'] ) ) { return false; }
         if ( ! empty( $flow['primary_method'] ) && ! in_array( $flow['primary_method'], array( 'password', 'email_code', 'magic_link', 'sms_code' ), true ) ) { return false; }
-        return $flow;
+        return self::primary_login_is_current( $flow ) ? $flow : false;
+    }
+    private static function primary_login_is_current( array $flow ) {
+        return HMDIA_Registration_OTP::primary_login_proof_is_current(
+            $flow['user_id'],
+            $flow['notification_method'] ?? ( $flow['primary_method'] ?? '' ),
+            $flow['primary_login_reference'] ?? ( $flow['primary_sms_reference'] ?? '' )
+        );
     }
     public static function delete_2fa_flow( $token ) { $token = self::token( $token ); if ( $token ) { delete_transient( self::flow_key( $token ) ); } }
-    public static function two_factor_response( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $primary_method = '', $popup_origin = '' ) {
+    public static function two_factor_response( WP_User $user, $remember = false, $return_url = '', $auth_context = '', $primary_method = '', $popup_origin = '', $primary_reference = '' ) {
         if ( ! self::should_require_2fa( $user ) ) { return false; }
+        if ( ! HMDIA_Registration_OTP::primary_login_proof_is_current( $user->ID, $primary_method, $primary_reference ) ) { return new WP_Error( 'expired_primary_login', __( 'This sign-in request has expired. Start sign-in again.', 'hmdia-login-registration' ) ); }
         $methods = self::enrolled_methods( $user );
         if ( in_array( $primary_method, array( 'email_code', 'magic_link' ), true ) ) { $methods = array_values( array_diff( $methods, array( 'email' ) ) ); }
         if ( ! $methods ) { return new WP_Error( 'sav_2fa_not_configured', __( 'This account requires a security method that is unavailable. Activate HMDIA Pro to restore its enrolled methods or contact the site administrator.', 'hmdia-login-registration' ) ); }
-        $token = self::begin_2fa_flow( $user, $remember, $return_url, $auth_context, $methods, $popup_origin, $primary_method );
+        $token = self::begin_2fa_flow( $user, $remember, $return_url, $auth_context, $methods, $popup_origin, $primary_method, $primary_reference );
         if ( ! $token ) { return new WP_Error( 'sav_2fa_flow_unavailable', __( 'The sign-in request could not be saved. Please try again.', 'hmdia-login-registration' ) ); }
         return array( 'two_factor' => true, 'token' => $token, 'methods' => $methods, 'message' => __( 'Choose a verification method to continue.', 'hmdia-login-registration' ) );
     }
@@ -302,6 +312,7 @@ final class HMDIA_Registration_Email_Two_Factor {
             return array( 'user' => $user, 'flow' => $flow );
         } );
         if ( is_wp_error( $result ) ) { self::send_result( $result ); }
+        if ( ! self::primary_login_is_current( $result['flow'] ) ) { self::send_result( new WP_Error( 'expired_primary_login', __( 'This sign-in request has expired. Start sign-in again.', 'hmdia-login-registration' ) ) ); }
         $login = self::complete_login( $result['user'], ! empty( $result['flow']['remember'] ), isset( $result['flow']['notification_method'] ) ? $result['flow']['notification_method'] : 'two-factor' );
         if ( is_wp_error( $login ) ) { self::send_result( $login ); }
         self::send_result( self::login_redirect_response( $result['user'], __( 'Two-factor authentication verified.', 'hmdia-login-registration' ), $result['flow']['return_url'], $result['flow']['auth_context'], $result['flow']['popup_origin'] ) );
@@ -613,10 +624,6 @@ final class HMDIA_Registration_Email_Two_Factor {
         if ( ! ( $user instanceof WP_User ) || ! self::user_must_enroll( $user ) || self::current_page_allows_enrollment() ) {
             return;
         }
-        $action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ( 'logout' === $action ) {
-            return;
-        }
         wp_safe_redirect( self::enrollment_url( $user ) );
         exit;
     }
@@ -657,7 +664,7 @@ final class HMDIA_Registration_Email_Two_Factor {
     }
 
     public function restrict_unenrolled_rest( $result ) {
-        if ( ! empty( $result ) || ! is_user_logged_in() ) {
+        if ( is_wp_error( $result ) || ! is_user_logged_in() ) {
             return $result;
         }
         $user = wp_get_current_user();
@@ -694,20 +701,90 @@ final class HMDIA_Registration_Email_Two_Factor {
         return $active;
     }
 
+    private static function confirm_email_enrollment( WP_User $user, $code ) {
+        $session = wp_get_session_token();
+        $sessions = WP_Session_Tokens::get_instance( $user->ID );
+        if ( ! $session || ! $sessions->verify( $session ) ) {
+            return new WP_Error( 'email_enrollment_session', __( 'Sign in again before enabling Email OTP.', 'hmdia-login-registration' ), array( 'status' => 403 ) );
+        }
+
+        $key = 'hmdia_registration_email_enrollment_' . substr( hash_hmac( 'sha256', $user->ID . '|' . $session, wp_salt( 'auth' ) ), 0, 40 );
+        $address = hash_hmac( 'sha256', strtolower( $user->user_email ), wp_salt( 'auth' ) );
+        $state = HMDIA_Registration_Compatibility::get_transient( $key );
+        $active = is_array( $state ) && isset( $state['address'], $state['flow'], $state['issued'] ) && hash_equals( $address, $state['address'] );
+        if ( null === $code ) {
+            if ( ! $active || time() - $state['issued'] >= MINUTE_IN_SECONDS ) {
+                $token = HMDIA_Registration_OTP::create_flow( $user->ID, 'email_2fa_enrollment', false, array(), self::FLOW_TTL );
+                $sent = HMDIA_Registration_OTP::send_code( $token );
+                if ( is_wp_error( $sent ) ) {
+                    HMDIA_Registration_OTP::delete_flow( $token );
+                    return $sent;
+                }
+                $pending = array( 'address' => $address, 'flow' => $token, 'issued' => time() );
+                if ( ! HMDIA_Registration_Compatibility::set_transient( $key, $pending, self::FLOW_TTL ) ) {
+                    HMDIA_Registration_OTP::delete_flow( $token );
+                    return new WP_Error( 'email_enrollment_save', __( 'The verification request could not be saved. Please try again.', 'hmdia-login-registration' ) );
+                }
+                if ( $active ) {
+                    HMDIA_Registration_OTP::delete_flow( $state['flow'] );
+                }
+            }
+            return array(
+                'verification_required' => true,
+                'message' => sprintf( /* translators: %s: masked email address. */
+                    __( 'Enter the verification code sent to %s to enable Email OTP.', 'hmdia-login-registration' ),
+                    HMDIA_Registration_OTP::mask_email( $user->user_email )
+                ),
+            );
+        }
+
+        if ( ! $active ) {
+            return new WP_Error( 'email_enrollment_expired', __( 'The verification request expired. Close this dialog and request a new code.', 'hmdia-login-registration' ) );
+        }
+        $budget = HMDIA_Registration_Request_Limiter::allow( 'email_2fa_enrollment_attempts', $user->ID, 12, 15 * MINUTE_IN_SECONDS );
+        if ( is_wp_error( $budget ) ) {
+            return $budget;
+        }
+        $flow = HMDIA_Registration_OTP::verify( $state['flow'], $code );
+        if ( is_wp_error( $flow ) ) {
+            return $flow;
+        }
+        if ( ! is_array( $flow ) || 'email_2fa_enrollment' !== ( $flow['purpose'] ?? '' ) || $user->ID !== (int) ( $flow['user_id'] ?? 0 ) ) {
+            return new WP_Error( 'email_enrollment_invalid', __( 'The verification request is no longer valid. Request a new code.', 'hmdia-login-registration' ) );
+        }
+
+        HMDIA_Registration_Compatibility::delete_transient( $key );
+        HMDIA_Registration_OTP::delete_flow( $state['flow'] );
+        // Invalidate password-only sessions before changing the enrollment flag.
+        $sessions->destroy_all();
+        if ( $sessions->get_all() ) {
+            return new WP_Error( 'email_enrollment_sessions', __( 'Existing sessions could not be closed. Sign in again to retry setup.', 'hmdia-login-registration' ) );
+        }
+        return true;
+    }
+
     public function ajax_2fa_method_preference() {
         $this->verify_profile_ajax();
-        HMDIA_Registration_Security::require_post_shape( array( 'method', 'enabled' ) );
+        HMDIA_Registration_Security::require_post_shape( array( 'method', 'enabled', 'enrollment_code' ) );
         $method = HMDIA_Registration_Security::post_scalar( 'method', 16 );
         $value = HMDIA_Registration_Security::post_scalar( 'enabled', 8 );
         if ( 'email' !== $method || ! in_array( $value, array( '0', '1', '' ), true ) ) { self::send_result( new WP_Error( 'two_factor_invalid', __( 'Choose a valid Email OTP preference.', 'hmdia-login-registration' ) ) ); }
         $enabled = '1' === $value;
         $id = get_current_user_id();
-        $result = self::with_profile_security_lock( $id, static function () use ( $id, $enabled ) {
+        $code = HMDIA_Registration_Security::post_scalar( 'enrollment_code', 8 );
+        $result = self::with_profile_security_lock( $id, static function () use ( $id, $enabled, $code ) {
             $user = get_user_by( 'id', $id );
             if ( ! ( $user instanceof WP_User ) || ! self::email_method_enabled() || ! is_email( $user->user_email ) ) { return new WP_Error( 'email_2fa_unavailable', __( 'Email OTP is not available for this account.', 'hmdia-login-registration' ) ); }
             if ( $enabled && '1' !== (string) get_user_meta( $id, self::META_USER_EMAIL_ENABLED, true ) && count( self::legacy_premium_methods( $id ) ) >= 2 ) { return new WP_Error( 'two_factor_limit', __( 'You can configure at most two two-factor methods. Activate HMDIA Pro to disable one of the enrolled methods before enabling Email OTP.', 'hmdia-login-registration' ) ); }
             if ( ! $enabled && self::role_requires_2fa( $user ) ) { return new WP_Error( 'two_factor_required', __( 'Your role requires two-factor authentication. Keep an active verification method.', 'hmdia-login-registration' ) ); }
             $previous = get_user_meta( $id, self::META_USER_EMAIL_ENABLED, true );
+            $new_enrollment = $enabled && '1' !== (string) $previous;
+            if ( $new_enrollment ) {
+                $proof = self::confirm_email_enrollment( $user, $code );
+                if ( true !== $proof ) {
+                    return $proof;
+                }
+            }
             if ( ! update_user_meta( $id, self::META_USER_EMAIL_ENABLED, $enabled ? '1' : '0' ) && ( $enabled ? '1' : '0' ) !== (string) get_user_meta( $id, self::META_USER_EMAIL_ENABLED, true ) ) { return new WP_Error( 'two_factor_save_failed', __( 'The security preference could not be saved. Please try again.', 'hmdia-login-registration' ) ); }
             $overall = self::sync_user_2fa_enabled( $id );
             if ( is_wp_error( $overall ) ) {
@@ -715,8 +792,20 @@ final class HMDIA_Registration_Email_Two_Factor {
                 else { update_user_meta( $id, self::META_USER_EMAIL_ENABLED, $previous ); }
                 return $overall;
             }
+            if ( $new_enrollment ) {
+                return array(
+                    'enabled' => true,
+                    'overall' => $overall,
+                    'redirect' => wp_login_url(),
+                    'message' => __( 'Email OTP is enabled. Sign in again to continue.', 'hmdia-login-registration' ),
+                );
+            }
             return array( 'enabled' => $enabled, 'overall' => $overall );
         } );
+        if ( is_array( $result ) && ! empty( $result['redirect'] ) ) {
+            wp_clear_auth_cookie();
+            wp_set_current_user( 0 );
+        }
         self::send_result( $result );
     }
 
@@ -814,7 +903,7 @@ final class HMDIA_Registration_Email_Two_Factor {
         return array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'sav_frontend' ), 'profileNonce' => wp_create_nonce( 'sav_strong_auth_profile' ), 'strings' => array(
             'email' => __( 'Email OTP', 'hmdia-login-registration' ), 'recovery' => __( 'Recovery code', 'hmdia-login-registration' ), 'verify' => __( 'Verify', 'hmdia-login-registration' ), 'working' => __( 'Please wait…', 'hmdia-login-registration' ),
             'generic' => __( 'Something went wrong. Please try again.', 'hmdia-login-registration' ), 'savedCodes' => __( 'Save these recovery codes now. They will not be shown again.', 'hmdia-login-registration' ), 'confirmRecovery' => __( 'Generate new recovery codes? Existing unused recovery codes will stop working.', 'hmdia-login-registration' ),
-            'confirmReset' => __( 'Reset this user’s Email OTP and recovery codes?', 'hmdia-login-registration' ), 'reauthTitle' => __( 'Confirm your identity', 'hmdia-login-registration' ), 'reauthPassword' => __( 'Current password', 'hmdia-login-registration' ), 'reauthCode' => __( 'Email OTP', 'hmdia-login-registration' ), 'confirm' => __( 'Confirm', 'hmdia-login-registration' ), 'cancel' => __( 'Cancel', 'hmdia-login-registration' ), 'enabled' => __( 'Enabled', 'hmdia-login-registration' ), 'disabled' => __( 'Disabled', 'hmdia-login-registration' ),
+            'confirmReset' => __( 'Reset this user’s Email OTP and recovery codes?', 'hmdia-login-registration' ), 'reauthTitle' => __( 'Confirm your identity', 'hmdia-login-registration' ), 'reauthPassword' => __( 'Current password', 'hmdia-login-registration' ), 'reauthCode' => __( 'Email OTP', 'hmdia-login-registration' ), 'verifyEmail' => __( 'Verify your email', 'hmdia-login-registration' ), 'confirm' => __( 'Confirm', 'hmdia-login-registration' ), 'cancel' => __( 'Cancel', 'hmdia-login-registration' ), 'enabled' => __( 'Enabled', 'hmdia-login-registration' ), 'disabled' => __( 'Disabled', 'hmdia-login-registration' ),
         ) );
     }
 

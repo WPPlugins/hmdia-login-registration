@@ -426,6 +426,12 @@ final class HMDIA_Registration_Security {
         }
     }
 
+    /** Render the existing, internally escaped script notice. */
+    public static function render_form_script_notice( $surface = 'frontend' ) {
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- form_script_notice escapes every attribute and text value and returns fixed markup.
+        echo self::form_script_notice( $surface );
+    }
+
     /** Hidden during normal loading, with a JavaScript-disabled fallback. */
     public static function form_script_notice( $surface = 'frontend' ) {
         $classes = array(

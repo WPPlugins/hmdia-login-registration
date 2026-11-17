@@ -10,7 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * registration, passwordless, authentication, or security runtime behavior.
  */
 final class HMDIA_Registration_Addons_Admin {
-    const PURCHASE_URL = 'https://hmdia.com/wp-login-registration/';
+    const PURCHASE_URL = 'https://hmdia.com/wp-login-registration/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=login_registration&utm_content=product_page';
+    const PRICING_URL = 'https://hmdia.com/wp-login-registration/pricing/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=login_registration&utm_content=pricing_page';
 
     public static function purchase_url() {
         return self::PURCHASE_URL;
@@ -130,7 +131,7 @@ final class HMDIA_Registration_Addons_Admin {
                                 /* translators: %s: the promotional coupon code, SAVE20. */
                                 echo wp_kses( sprintf( __( 'Use code %s at checkout.', 'hmdia-login-registration' ), '<strong>SAVE20</strong>' ), array( 'strong' => array() ) );
                             ?></p>
-                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( 'https://hmdia.com/wp-login-registration/pricing/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get 20% Off', 'hmdia-login-registration' ); ?></a>
+                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( self::PRICING_URL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get 20% Off', 'hmdia-login-registration' ); ?></a>
                         </div>
                     </article>
                 <?php endif; ?>

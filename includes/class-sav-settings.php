@@ -120,6 +120,7 @@ class HMDIA_Registration_Settings {
                         'value' => '',
                         'maxlength' => 255,
                         'pattern' => '[0-9]+-[A-Za-z0-9_\-]+\.apps\.googleusercontent\.com',
+                        // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- This field displays an example client identifier. No asset is loaded.
                         'placeholder' => '123456789-example.apps.googleusercontent.com',
                         'help' => array(
                             __( 'Paste the Client ID from a Google Auth Platform Web application. Add this site’s HTTPS origin to Authorized JavaScript origins. No client secret or redirect URI is needed.', 'hmdia-login-registration' ),
@@ -272,7 +273,7 @@ class HMDIA_Registration_Settings {
         if ( wp_doing_ajax() ) {
             wp_send_json_error( array( 'message' => $error->get_error_message(), 'code' => $error->get_error_code() ), $status );
         }
-        wp_die( esc_html( $error->get_error_message() ), '', array( 'response' => $status, 'back_link' => true ) );
+        wp_die( esc_html( $error->get_error_message() ), '', array( 'response' => absint( $status ), 'back_link' => true ) );
     }
 
     public static function clear_cache() {
@@ -373,16 +374,21 @@ class HMDIA_Registration_Settings {
         return in_array( $value, array( 'open', 'closed' ), true ) ? $value : 'closed';
     }
 
+    private static function default_alternate_methods_label() {
+        // Pro's license lookup reads shared settings before init.
+        return did_action( 'init' ) ? __( 'Use another sign-in method', 'hmdia-login-registration' ) : 'Use another sign-in method';
+    }
+
     private static function sanitize_alternate_methods_label( $value ) {
         $label = is_string( $value ) ? trim( sanitize_text_field( $value ) ) : '';
         if ( '' === $label ) {
-            return __( 'Use another sign-in method', 'hmdia-login-registration' );
+            return self::default_alternate_methods_label();
         }
         if ( function_exists( 'mb_substr' ) ) {
             return mb_substr( $label, 0, 120, 'UTF-8' );
         }
         preg_match( '/\A.{0,120}/us', $label, $matches );
-        return isset( $matches[0] ) ? $matches[0] : __( 'Use another sign-in method', 'hmdia-login-registration' );
+        return isset( $matches[0] ) ? $matches[0] : self::default_alternate_methods_label();
     }
 
     /** Build the third-party email preview contract from declared, sanitized fields only. */
@@ -495,11 +501,10 @@ class HMDIA_Registration_Settings {
         }
         ?>
         <aside class="hmdia-registration-cache-notice" data-hmdia-cache-notice hidden role="region" aria-labelledby="hmdia-registration-cache-notice-title" aria-live="polite" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'hmdia_registration_dismiss_cache_notice' ) ); ?>" data-dismiss-error="<?php esc_attr_e( 'The notice could not be dismissed. Please try again, or refresh the page if your session has expired.', 'hmdia-login-registration' ); ?>">
-            <button type="button" data-hmdia-cache-notice-dismiss aria-label="<?php esc_attr_e( 'Dismiss cache guidance', 'hmdia-login-registration' ); ?>"><span aria-hidden="true">&times;</span></button>
-            <div class="hmdia-registration-cache-notice-welcome"><strong><?php esc_html_e( 'Welcome to HMDIA!', 'hmdia-login-registration' ); ?></strong><p><?php esc_html_e( 'Thank you for trying HMDIA Login & Registration.', 'hmdia-login-registration' ); ?></p></div>
             <header class="hmdia-registration-cache-notice-heading">
                 <svg class="hmdia-registration-cache-notice-info" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
                 <div><span class="hmdia-registration-cache-notice-eyebrow"><?php esc_html_e( 'Important setup step', 'hmdia-login-registration' ); ?></span><h2 id="hmdia-registration-cache-notice-title"><?php esc_html_e( 'Check your cache settings', 'hmdia-login-registration' ); ?></h2></div>
+                <button type="button" data-hmdia-cache-notice-dismiss aria-label="<?php esc_attr_e( 'Dismiss cache guidance', 'hmdia-login-registration' ); ?>"><span aria-hidden="true">&times;</span></button>
             </header>
             <p><?php echo wp_kses( __( 'Exclude your <strong>login, registration, password reset, account and protected pages</strong> from caching, then clear your cache.', 'hmdia-login-registration' ), array( 'strong' => array() ) ); ?></p>
             <p data-hmdia-cache-notice-error role="alert" hidden></p>
@@ -1009,7 +1014,7 @@ class HMDIA_Registration_Settings {
             'signin_sms_enabled'           => 0,
             'default_signin_method'        => 'password',
             'login_alternate_methods_display' => 'closed',
-            'login_alternate_methods_label' => __( 'Use another sign-in method', 'hmdia-login-registration' ),
+            'login_alternate_methods_label' => self::default_alternate_methods_label(),
             'registration_method'           => 'password',
             'registration_verification_method' => 'none',
 
@@ -5110,7 +5115,7 @@ SVG;
                             </div>
                             <div class="hmdia-registration-header-meta">
                                 <?php if ( ! $is_pro ) : ?>
-                                <a class="hmdia-registration-header-deal" href="<?php echo esc_url( 'https://hmdia.com/wp-login-registration/pricing/' ); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_attr_e( 'Use code SAVE20 at checkout', 'hmdia-login-registration' ); ?>"><span><?php esc_html_e( 'Black Friday', 'hmdia-login-registration' ); ?></span><span class="hmdia-registration-header-deal-discount"><?php esc_html_e( '20% OFF', 'hmdia-login-registration' ); ?></span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
+                                <a class="hmdia-registration-header-deal" href="<?php echo esc_url( HMDIA_Registration_Addons_Admin::PRICING_URL ); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_attr_e( 'Use code SAVE20 at checkout', 'hmdia-login-registration' ); ?>"><span><?php esc_html_e( 'Black Friday', 'hmdia-login-registration' ); ?></span><span class="hmdia-registration-header-deal-discount"><?php esc_html_e( '20% OFF', 'hmdia-login-registration' ); ?></span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                                 <?php endif; ?>
                                 <a class="hmdia-registration-header-documentation" href="<?php echo esc_url( 'https://hmdia.com/docs/getting-started/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Documentation', 'hmdia-login-registration' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
                                 <a class="hmdia-registration-header-documentation" href="<?php echo esc_url( 'https://hmdia.com/wp-login-registration/video-tutorials/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Video Tutorials', 'hmdia-login-registration' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>
@@ -7089,7 +7094,7 @@ SVG;
         <div class="sav-user-modal-message" data-sav-user-modal-message role="status" aria-live="polite" hidden></div>
 
         <form class="sav-user-modal-form" method="post" data-hmdia-form-guard data-sav-user-modal-form>
-            <?php echo HMDIA_Registration_Security::form_script_notice( 'admin' ); ?>
+            <?php HMDIA_Registration_Security::render_form_script_notice( 'admin' ); ?>
             <input type="hidden" name="user_id" value="<?php echo esc_attr( $user_id ); ?>">
             <div class="sav-user-modal-tabs" role="tablist" aria-label="<?php esc_attr_e( 'User details sections', 'hmdia-login-registration' ); ?>">
                 <button type="button" class="active" data-sav-user-modal-tab="profile" role="tab" aria-selected="true"><span class="dashicons dashicons-id" aria-hidden="true"></span><span><?php esc_html_e( 'Profile', 'hmdia-login-registration' ); ?></span></button>

@@ -11,7 +11,7 @@ final class HMDIA_Registration_Registration_Access {
     const META_PENDING_NOTIFIED = 'hmdia_registration_registration_pending_notified';
     const META_PENDING_USER_NOTIFIED = 'hmdia_registration_registration_pending_user_notified';
     const META_PENDING_NOTIFY_LOCK = 'hmdia_registration_registration_pending_notify_lock';
-    private static $native_validation_ready = false;
+    private static $native_validation_email = '';
     private static $custom_validation_active = false;
 
     public function __construct() {
@@ -52,17 +52,18 @@ final class HMDIA_Registration_Registration_Access {
     }
 
     public static function finalize_hmdia_registration( $user_id, $unused = array() ) {
-        self::apply_approval_state( $user_id );
-        return true;
+        return self::apply_approval_state( $user_id );
     }
 
     private static function apply_approval_state( $user_id ) {
         $user_id = absint( $user_id );
         if ( ! $user_id ) {
-            return;
+            return new WP_Error( 'hmdia_registration_approval_user', __( 'The registration could not be saved. Please try again.', 'hmdia-login-registration' ) );
         }
         if ( 'admin_approval' === self::mode() ) {
-            update_user_meta( $user_id, self::META_STATUS, 'pending' );
+            if ( ! update_user_meta( $user_id, self::META_STATUS, 'pending' ) && ! self::is_pending( $user_id ) ) {
+                return new WP_Error( 'hmdia_registration_approval_save', __( 'The registration approval state could not be saved. Please try again.', 'hmdia-login-registration' ) );
+            }
             delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
             delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
             delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
@@ -79,6 +80,7 @@ final class HMDIA_Registration_Registration_Access {
             delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
             HMDIA_Registration_Compatibility::delete_transient( self::pending_notification_token_key( $user_id ) );
         }
+        return true;
     }
 
 
@@ -225,7 +227,14 @@ final class HMDIA_Registration_Registration_Access {
             return $user;
         }
         $error = self::authentication_error( $user );
-        return is_wp_error( $error ) ? $error : $user;
+        if ( ! is_wp_error( $error ) ) {
+            return $user;
+        }
+        // WordPress runs this filter before checking the password.
+        if ( ! is_string( $password ) || '' === $password || ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+            return new WP_Error( 'incorrect_password', __( 'The sign-in details are incorrect.', 'hmdia-login-registration' ) );
+        }
+        return $error;
     }
 
     public function block_unapproved_auth_cookies( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) {
@@ -292,7 +301,7 @@ final class HMDIA_Registration_Registration_Access {
             }
             return $errors;
         }
-        self::$native_validation_ready = true;
+        self::$native_validation_email = sanitize_email( $user_email );
         return $errors;
     }
 
@@ -304,16 +313,31 @@ final class HMDIA_Registration_Registration_Access {
             }
             return $errors;
         }
-        self::$native_validation_ready = true;
+        self::$native_validation_email = sanitize_email( $email );
         return $errors;
     }
 
     public function finalize_native_registration( $user_id ) {
-        if ( ! self::$native_validation_ready ) {
+        if ( '' === self::$native_validation_email ) {
             return;
         }
-        self::apply_approval_state( $user_id );
-        self::$native_validation_ready = false;
+        $user = get_user_by( 'id', $user_id );
+        if ( ! ( $user instanceof WP_User ) || 0 !== strcasecmp( self::$native_validation_email, $user->user_email ) ) {
+            return;
+        }
+        self::$native_validation_email = '';
+        $result = self::apply_approval_state( $user_id );
+        if ( is_wp_error( $result ) ) {
+            // This hook owns only the account just created by native registration.
+            if ( is_multisite() ) {
+                require_once ABSPATH . 'wp-admin/includes/ms.php';
+                wpmu_delete_user( $user_id );
+            } else {
+                require_once ABSPATH . 'wp-admin/includes/user.php';
+                wp_delete_user( $user_id );
+            }
+            wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => 500 ) );
+        }
     }
 
     private static function notify_pending( $user_id ) {

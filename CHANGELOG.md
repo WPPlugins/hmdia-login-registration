@@ -1,3 +1,16 @@
+# 2.2.4
+
+- Bind sign-in Email OTPs and Magic Links to the address they were issued for.
+- Require a verified number for primary SMS sign-in and enforce required Core 2FA enrollment before REST API access.
+
+- Bind primary SMS verification to the verified destination and invalidate old sign-in codes after account phone changes.
+- Use at least six digits, a maximum ten-minute lifetime, and a shared verification budget for primary SMS.
+
+- Apply protected-page permissions across standard WordPress content reads.
+- Require email confirmation for Email OTP enrollment and preserve registration and CAPTCHA policies.
+- Repair password-reset destinations, identifier lookup, and WordPress validation integration.
+- Preserve the requested page after registration verification and report incomplete setup accurately.
+
 # 2.2.3 - 2026-11-15
 
 - Show locked visibility switches for required Registration credential fields.
@@ -28,7 +41,7 @@
 
 - Show a locked Add step action with the Pro badge when an active Pro license is unavailable.
 
-# 2.2.4 - 2026-11-14
+# November 14, 2026 development build (2.2.4)
 
 - Add custom fields at a selected position or at the end of the Registration and Form Builder field lists.
 - Replace the field footer with compact insertion controls and highlight the expanded field editor.

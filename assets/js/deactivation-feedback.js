@@ -165,7 +165,7 @@
 
     form.addEventListener('change', function () {
         var selected = form.querySelector('input[name="hmdia_feedback_reason"]:checked');
-        detailsBox.hidden = !selected || ['other', 'missing_feature'].indexOf(selected.value) === -1;
+        detailsBox.hidden = !selected || ['login_problem', 'missing_feature', 'other'].indexOf(selected.value) === -1;
         status.textContent = '';
     });
 

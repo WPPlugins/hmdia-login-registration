@@ -228,10 +228,17 @@ trait HMDIA_Registration_Settings_Wizard {
         $url = $this->setup_wizard_url(
             array(
                 'wizard_error' => sanitize_key( $code ),
+                'step'         => 'pages_required' === $code ? 2 : 6,
             )
         );
         wp_safe_redirect( $url );
         exit;
+    }
+
+    private function persist_setup_wizard_option( $name, $expected, $autoload = null ) {
+        // WordPress returns false both on a failed write and when the option is
+        // already equal to the requested value. Accept only the confirmed result.
+        return update_option( $name, $expected, $autoload ) || $expected === get_option( $name, null );
     }
 
     public function setup_wizard_save() {
@@ -329,6 +336,13 @@ trait HMDIA_Registration_Settings_Wizard {
         }
         $out['captcha_provider'] = $provider;
 
+        if ( ! self::hmdia_auth_redirect_pages_ready( $out ) ) {
+            $this->setup_wizard_error(
+                __( 'Create or assign the required authentication pages before finishing setup.', 'hmdia-login-registration' ),
+                'pages_required'
+            );
+        }
+
         // Keep secret values encrypted at rest even when the setup wizard is
         // the first settings writer on a fresh site.
         $protected_settings = HMDIA_Registration_Secrets::encrypt_settings( $out );
@@ -337,8 +351,13 @@ trait HMDIA_Registration_Settings_Wizard {
         }
         $out = $protected_settings;
 
-        update_option( 'hmdia_registration_settings', $out );
-        update_option( 'hmdia_registration_setup_wizard_status', 'complete', false );
+        if ( ! $this->persist_setup_wizard_option( 'hmdia_registration_settings', $out )
+            || ! $this->persist_setup_wizard_option( 'hmdia_registration_setup_wizard_status', 'complete', false ) ) {
+            $this->setup_wizard_error(
+                __( 'The setup could not be saved. Review the selected options and try again.', 'hmdia-login-registration' ),
+                'settings_write_failed'
+            );
+        }
         delete_option( 'hmdia_registration_setup_wizard_pending' );
         self::clear_cache();
 
@@ -409,6 +428,8 @@ trait HMDIA_Registration_Settings_Wizard {
             'login_destination_required' => __( 'Choose Home or a published WordPress page before redirecting the default WordPress login.', 'hmdia-login-registration' ),
             'captcha_keys'        => __( 'Both CAPTCHA keys are required for the selected provider.', 'hmdia-login-registration' ),
             'finish_step_required'=> __( 'Finish Setup is available only on the final review step.', 'hmdia-login-registration' ),
+            'pages_required'      => __( 'Create or assign the required authentication pages before finishing setup.', 'hmdia-login-registration' ),
+            'settings_write_failed' => __( 'The setup could not be saved. Review the selected options and try again.', 'hmdia-login-registration' ),
             'invalid_settings'    => __( 'The setup could not be saved. Review the selected options and try again.', 'hmdia-login-registration' ),
         );
         $skip_url = wp_nonce_url( admin_url( 'admin-post.php?action=hmdia_registration_setup_wizard_skip' ), 'hmdia_registration_setup_wizard_skip' );

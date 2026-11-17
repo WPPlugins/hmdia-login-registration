@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.3
+Stable tag: 2.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,7 +62,7 @@ All Pro plans include the following add-ons:
 * HMDIA Post Submission: frontend content-submission forms.
 * HMDIA WooCommerce Verification: customize checkout fields and verify customers using Email OTP, SMS OTP, or both.
 
-Add-ons are installed as separate plugins. The free plugin works independently without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/).
+Add-ons are installed as separate plugins. The free plugin works independently without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=login_registration&utm_content=product_page).
 
 = Video Tutorials =
 
@@ -101,6 +101,10 @@ No. The free plugin works independently and includes custom forms, registration 
 = Can existing WordPress users sign in? =
 
 Yes. Existing WordPress users can sign in using their current account credentials. Their accounts remain stored and managed in WordPress.
+
+= Do I need to enable “Anyone can register” in WordPress? =
+
+No. HMDIA’s registration form can accept sign-ups while that checkbox is off. The checkbox controls WordPress’s built-in registration form.
 
 = Do I need CAPTCHA keys? =
 
@@ -151,6 +155,9 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 [Terms](https://www.twilio.com/en-us/legal/tos)
 
 == Changelog ==
+
+= 2.2.4 =
+* General improvements and bug fixes.
 
 = 2.2.3 =
 * Create multiple contact forms, configure email and spam protection for each, and filter submissions by form (Pro).

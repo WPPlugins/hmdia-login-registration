@@ -88,7 +88,7 @@ final class HMDIA_Registration_Deactivation_Feedback {
                         <a class="hmdia-registration-deactivation-feedback__continue" hidden></a>
                     </div>
                     <footer class="hmdia-registration-deactivation-feedback__footer">
-                        <button type="submit" class="hmdia-registration-deactivation-feedback__button hmdia-registration-deactivation-feedback__button--primary"><?php esc_html_e( 'Submit & Deactivate', 'hmdia-login-registration' ); ?></button>
+                        <button type="submit" class="hmdia-registration-deactivation-feedback__button hmdia-registration-deactivation-feedback__button--primary"><?php esc_html_e( 'Send to HMDIA & Deactivate', 'hmdia-login-registration' ); ?></button>
                         <button type="button" class="hmdia-registration-deactivation-feedback__button" data-hmdia-feedback-skip><?php esc_html_e( 'Skip & Deactivate', 'hmdia-login-registration' ); ?></button>
                     </footer>
                 </form>
@@ -112,10 +112,12 @@ final class HMDIA_Registration_Deactivation_Feedback {
             wp_send_json_error( array( 'code' => 'invalid_feedback' ), 400 );
         }
 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Require the exact allowed value below.
         $reason = wp_unslash( $_POST['reason'] );
         if ( ! array_key_exists( $reason, self::reasons() ) ) {
             wp_send_json_error( array( 'code' => 'invalid_reason' ), 400 );
         }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate UTF-8 and length before sanitizing below.
         $details = isset( $_POST['details'] ) ? wp_unslash( $_POST['details'] ) : '';
         if ( strlen( $details ) > 8000 || 1 !== preg_match( '//u', $details ) || preg_match_all( '/./us', $details ) > 2000 ) {
             wp_send_json_error( array( 'code' => 'invalid_details' ), 400 );

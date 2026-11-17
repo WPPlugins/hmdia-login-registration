@@ -112,35 +112,40 @@
   function confirmAction(description) {
     return dialog(text('reauthTitle', 'Confirm your identity'), description, function (ui) { ui.confirm.addEventListener('click', function () { ui.close(true); }); });
   }
+  function verifyCredential(heading, data, send) {
+    return dialog(heading, data.message || '', function (ui) {
+      var label = node('label', 'hmdia-email-2fa-dialog-field');
+      var title = node('span', '', data.method === 'password' ? text('reauthPassword', 'Current password') : text('reauthCode', 'Email OTP'));
+      var input = node('input');
+      input.type = data.method === 'password' ? 'password' : 'text';
+      input.autocomplete = data.method === 'password' ? 'current-password' : 'one-time-code';
+      if (data.method !== 'password') { input.inputMode = 'numeric'; input.maxLength = 8; }
+      label.appendChild(title);
+      label.appendChild(input);
+      ui.panel.insertBefore(label, ui.status);
+      function submit() {
+        if (ui.confirm.disabled) return;
+        if (!input.value) { input.focus(); return; }
+        ui.busy(true);
+        send(input.value).then(function (data) {
+          input.value = '';
+          ui.busy(false);
+          ui.close(data || true);
+        }).catch(function (error) {
+          input.value = '';
+          message(ui.status, error.message || text('generic', 'Something went wrong. Please try again.'), true);
+          ui.busy(false);
+          input.focus();
+        });
+      }
+      ui.confirm.addEventListener('click', submit);
+      input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+    });
+  }
   function reauthenticate() {
     return post('hmdia_registration_sensitive_auth_begin', {}, true).then(result).then(function (data) {
-      return dialog(text('reauthTitle', 'Confirm your identity'), data.message || '', function (ui) {
-        var label = node('label', 'hmdia-email-2fa-dialog-field');
-        var title = node('span', '', data.method === 'password' ? text('reauthPassword', 'Current password') : text('reauthCode', 'Email OTP'));
-        var input = node('input');
-        input.type = data.method === 'password' ? 'password' : 'text';
-        input.autocomplete = data.method === 'password' ? 'current-password' : 'one-time-code';
-        if (data.method !== 'password') { input.inputMode = 'numeric'; input.maxLength = 8; }
-        label.appendChild(title);
-        label.appendChild(input);
-        ui.panel.insertBefore(label, ui.status);
-        function submit() {
-          if (ui.confirm.disabled) return;
-          if (!input.value) { input.focus(); return; }
-          ui.busy(true);
-          post('hmdia_registration_sensitive_auth_confirm', { method: data.method, token: data.token || '', value: input.value }, true).then(result).then(function () {
-            input.value = '';
-            ui.busy(false);
-            ui.close(true);
-          }).catch(function (error) {
-            input.value = '';
-            message(ui.status, error.message || text('generic', 'Something went wrong. Please try again.'), true);
-            ui.busy(false);
-            input.focus();
-          });
-        }
-        ui.confirm.addEventListener('click', submit);
-        input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+      return verifyCredential(text('reauthTitle', 'Confirm your identity'), data, function (value) {
+        return post('hmdia_registration_sensitive_auth_confirm', { method: data.method, token: data.token || '', value: value }, true).then(result);
       });
     });
   }
@@ -166,8 +171,17 @@
       control.disabled = true;
       message(status, text('working', 'Please wait…'), false);
       protectedPost(action, values).then(function (data) {
+        if (!data.verification_required) return data;
+        return verifyCredential(text('verifyEmail', 'Verify your email'), data, function (code) {
+          return post(action, { method: 'email', enabled: '1', enrollment_code: code }, true).then(result);
+        }).then(function (verified) {
+          if (!verified) throw new Error(text('cancel', 'Cancel'));
+          return verified;
+        });
+      }).then(function (data) {
         if (update) update(data);
         message(status, data.message || text('enabled', 'Enabled'), false);
+        if (data.redirect) window.location.assign(data.redirect);
       }).catch(function (error) {
         if (control.type === 'checkbox') control.checked = !control.checked;
         message(status, error.message || text('generic', 'Something went wrong. Please try again.'), true);

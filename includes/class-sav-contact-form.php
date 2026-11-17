@@ -1442,7 +1442,7 @@ final class HMDIA_Registration_Contact_Form {
                     <div class="ui-form ui-contact-form" data-ui-contact-preview-form role="form">
                 <?php else : ?>
                     <form class="ui-form ui-contact-form" method="post" data-hmdia-form-guard enctype="multipart/form-data" data-ui-form="contact" data-ui-contact-form novalidate>
-                        <?php echo HMDIA_Registration_Security::form_script_notice(); ?>
+                        <?php HMDIA_Registration_Security::render_form_script_notice(); ?>
                         <?php if ( $form_id ) : ?>
                             <input type="hidden" name="hmdia_contact_form_id" value="<?php echo esc_attr( (string) $form_id ); ?>">
                             <input type="hidden" name="hmdia_contact_form_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hmdia_contact_form_' . $form_id ) ); ?>">
@@ -1910,7 +1910,7 @@ final class HMDIA_Registration_Contact_Form {
             return $types;
         }
         $input_root = $form_id ? 'hmdia_contact_email' : 'hmdia_contact';
-        $source = array( 'id' => 'contact_form', 'label' => __( 'Contact forms', 'hmdia-login-registration' ), 'icon' => 'dashicons-email-alt', 'priority' => 10, 'badge' => '' );
+        $source = array( 'id' => 'contact_form', 'label' => __( 'Form Builder', 'hmdia-login-registration' ), 'icon' => 'dashicons-email-alt', 'priority' => 10, 'badge' => '' );
         $variables = array( '{name}', '{email}', '{phone}', '{subject}', '{message}', '{all_fields}', '{submission_date}', '{site_name}', '{site_url}', '{year}' );
         $variable_labels = array();
         foreach ( $settings['fields'] as $field ) {

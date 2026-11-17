@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.3
+**Current version:** 2.2.4
 
 **Forms → Design** includes a default contact template and reusable templates assigned only to contact forms. Free users can style the default contact form. With Pro 2.2.3 or newer, additional forms can share a template or use their own.
 
@@ -12,7 +12,7 @@ Custom registration and contact fields have an editable **Field key** for their 
 
 Form Builder retains the default `[hmdia_contact_form]` shortcode. With Pro 2.2.3, administrators can add separate forms and manage their emails and submissions by form.
 
-Use **Cc** or **Bcc** in **Emails → Contact forms** to add recipients to the selected notification or confirmation. Separate multiple addresses with commas. Additional forms can inherit the default template or set their own recipients with the matching Pro build.
+Use **Cc** or **Bcc** in **Emails → Form Builder** to add recipients to the selected notification or confirmation. Separate multiple addresses with commas. Additional forms can inherit the default template or set their own recipients with the matching Pro build.
 
 In **Form Submissions**, the **Columns** menu beside the date filter remembers each administrator’s choices. **Subject** and **Message** are available when the selected form includes those fields. The submission number opens the full entry.
 

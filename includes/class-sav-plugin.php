@@ -378,6 +378,10 @@ final class HMDIA_Registration_Plugin {
 
         $verified = get_user_meta( $user->ID, 'hmdia_registration_email_verified', true );
         if ( '0' === (string) $verified ) {
+            // Core calls wp_authenticate_user before checking the password.
+            if ( ! is_string( $password ) || ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+                return new WP_Error( 'incorrect_password', __( 'The sign-in details are incorrect.', 'hmdia-login-registration' ) );
+            }
             return new WP_Error( 'sav_unverified', __( 'Please verify your email address before signing in.', 'hmdia-login-registration' ) );
         }
 

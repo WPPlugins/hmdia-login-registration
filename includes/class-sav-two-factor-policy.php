@@ -224,9 +224,9 @@ final class HMDIA_Registration_Two_Factor_Policy {
         if ( ( self::on( $settings['signin_email_code_enabled'] ) || self::on( $settings['signin_magic_link_enabled'] ) ) && is_email( $user->user_email )
             && '0' !== (string) get_user_meta( $user->ID, 'hmdia_registration_email_verified', true ) && '0' !== (string) get_user_meta( $user->ID, 'sav_email_verified', true ) ) { $proofs[] = 'email'; }
         if ( self::premium_available() && self::on( $settings['signin_sms_enabled'] ) && self::sms_configured( $settings ) ) {
-            $phone = HMDIA_Registration_SMS::normalize_phone( get_user_meta( $user->ID, 'hmdia_registration_phone', true ) );
+            $phone = HMDIA_Registration_SMS::verified_phone( $user->ID );
             if ( $phone ) {
-                if ( ! array_key_exists( $phone, self::$phone_owners ) ) { self::$phone_owners[ $phone ] = HMDIA_Registration_SMS::user_id_by_phone( $phone ); }
+                if ( ! array_key_exists( $phone, self::$phone_owners ) ) { self::$phone_owners[ $phone ] = HMDIA_Registration_SMS::verified_user_id_by_phone( $phone ); }
                 if ( self::$phone_owners[ $phone ] === $user->ID ) { $proofs[] = 'sms'; }
             }
         }
@@ -515,6 +515,6 @@ final class HMDIA_Registration_Two_Factor_Policy {
 
     public static function meta_changed( $meta_id, $user_id, $key, $value ) {
         if ( self::legacy_policy_available() ) { return HMDIA_Login_Pro_Method_Usage::meta_changed( $meta_id, $user_id, $key, $value ); }
-        if ( in_array( $key, array( 'sav_totp_secret', 'sav_2fa_enabled', 'sav_2fa_totp_enabled', 'sav_2fa_passkey_enabled', 'sav_2fa_sms_phone', 'sav_2fa_sms_enabled', 'sav_2fa_email_enabled', 'hmdia_passkey_usage', 'hmdia_passkey_login_enabled', 'hmdia_registration_phone', 'hmdia_registration_email_verified', 'sav_email_verified', 'sav_temporary_access' ), true ) || 0 === strpos( $key, 'sav_passkeys_' ) || preg_match( '/_capabilities\z/', $key ) ) { self::invalidate(); }
+        if ( in_array( $key, array( 'sav_totp_secret', 'sav_2fa_enabled', 'sav_2fa_totp_enabled', 'sav_2fa_passkey_enabled', 'sav_2fa_sms_phone', 'sav_2fa_sms_enabled', 'sav_2fa_email_enabled', 'hmdia_passkey_usage', 'hmdia_passkey_login_enabled', 'hmdia_registration_phone', 'hmdia_registration_sms_verified_phone', 'hmdia_registration_email_verified', 'sav_email_verified', 'sav_temporary_access' ), true ) || 0 === strpos( $key, 'sav_passkeys_' ) || preg_match( '/_capabilities\z/', $key ) ) { self::invalidate(); }
     }
 }

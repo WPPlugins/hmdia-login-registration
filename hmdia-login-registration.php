@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.2.3
+ * Version: 2.2.4
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.2.3' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.2.4' );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -164,6 +164,8 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-mailer.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-security.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-otp.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sms.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-hmdia-registration-temporary-accounts.php';
+HMDIA_Registration_Temporary_Accounts::bootstrap();
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-access.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-password-policy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-diagnostics.php';
@@ -191,6 +193,9 @@ function hmdia_login_registration_services_boot() {
     HMDIA_Registration_Private_Files::bootstrap();
     HMDIA_Registration_Contact_Uploads::bootstrap();
     HMDIA_Registration_Sensitive_Actions::bootstrap();
+    HMDIA_Registration_SMS::bootstrap();
+    HMDIA_Registration_OTP::bootstrap();
+    add_action( 'init', array( 'HMDIA_Registration_Settings', 'clear_cache' ), 0 );
     HMDIA_Registration_Privacy::bootstrap();
     HMDIA_Registration_Auth_Pages::bootstrap();
     HMDIA_Registration_Cache_Compatibility::bootstrap();
