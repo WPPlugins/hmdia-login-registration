@@ -70,7 +70,10 @@ final class HMDIA_Registration_Sensitive_Actions {
                 wp_send_json_error( array( 'message' => __( 'Too many password confirmation attempts. Please wait before trying again.', 'hmdia-login-registration' ), 'code' => 'reauth_limited' ), 429 );
             }
         }
-        if ( '' === (string) $password || ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+        $password = (string) $password;
+        $trimmed  = trim( $password );
+        if ( '' === $password || ( ! wp_check_password( $password, $user->user_pass, $user->ID )
+            && ( $password === $trimmed || '' === $trimmed || ! wp_check_password( $trimmed, $user->user_pass, $user->ID ) ) ) ) {
             return false;
         }
         HMDIA_Registration_Request_Limiter::reset( 'reauth_user', $user->ID );

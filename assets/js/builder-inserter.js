@@ -162,7 +162,7 @@
         options.addLayout(gap.before);
       } else {
         var step = steps ? steps.stepFor(gap.after, gap.before) : null;
-        var row = options.addField(gap.before);
+        var row = type !== 'field' && options.addContent ? options.addContent(type, gap.before) : options.addField(gap.before);
         if (row && steps && step) steps.assign(row, step);
       }
     });

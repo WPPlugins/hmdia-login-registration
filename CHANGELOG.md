@@ -1,3 +1,10 @@
+# 2.2.5
+
+- Align password validation with WordPress and verify successful password changes.
+- Preserve the previous reset link if a replacement email fails to send.
+- Apply protected-page access rules to comments and honor the login redirect setting when evaluating its destination.
+- Enforce required two-factor enrollment for Application Password access over XML-RPC.
+
 # 2.2.4
 
 - Bind sign-in Email OTPs and Magic Links to the address they were issued for.

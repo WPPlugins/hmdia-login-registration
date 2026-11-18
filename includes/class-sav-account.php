@@ -661,7 +661,9 @@ class HMDIA_Registration_Account {
                                 </div>
                             <?php elseif ( 'password' === $section['type'] ) : ?>
                                 <div class="ui-account-form">
+                                    <?php if ( ! empty( $settings['account_require_current_password'] ) ) : ?>
                                     <label><span><?php esc_html_e( 'Current password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( '', '', 'password', false, 0, false, true ); ?></label>
+                                    <?php endif; ?>
                                     <label><span><?php esc_html_e( 'New password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( '', '', 'newpassword', false, 0, false, true ); ?></label>
                                     <div class="ui-password-strength is-good"><span></span></div>
                                     <label><span><?php esc_html_e( 'Confirm password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( '', '', 'newpassword', false, 0, false, true ); ?></label>
@@ -846,7 +848,7 @@ class HMDIA_Registration_Account {
         <div class="ui-account-section-heading"><h3><?php echo esc_html( $settings['account_password_label'] ); ?></h3></div>
         <form class="ui-account-form" method="post" data-hmdia-form-guard data-ui-account-password-form>
             <?php HMDIA_Registration_Security::render_form_script_notice( 'account' ); ?>
-            <?php if ( ! $setting_initial_password ) : ?>
+            <?php if ( ! empty( $settings['account_require_current_password'] ) && ! $setting_initial_password ) : ?>
                 <label><span><?php esc_html_e( 'Current password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password', '', true ); ?></label>
             <?php endif; ?>
             <label><span><?php echo esc_html( $setting_initial_password ? __( 'Create password', 'hmdia-login-registration' ) : __( 'New password', 'hmdia-login-registration' ) ); ?></span><?php $this->render_password_field( 'new_password', 'new-password', '', true, $password_min_length, true ); ?></label>
@@ -1117,7 +1119,19 @@ class HMDIA_Registration_Account {
             wp_die( esc_html__( 'That email address is already in use.', 'hmdia-login-registration' ), esc_html__( 'Email change failed', 'hmdia-login-registration' ), array( 'response' => 409 ) );
         }
         delete_user_meta( $user->ID, 'hmdia_registration_pending_email_change_key' );
-        $result = wp_update_user( array( 'ID' => $user->ID, 'user_email' => $new_email ) );
+        // HMDIA delivers the completion notice for this verified change.
+        $native_notice = static function ( $send, $original, $updated ) use ( $user, $new_email ) {
+            if ( (int) $original['ID'] === $user->ID && $updated['user_email'] === $new_email ) {
+                return false;
+            }
+            return $send;
+        };
+        add_filter( 'send_email_change_email', $native_notice, PHP_INT_MAX, 3 );
+        try {
+            $result = wp_update_user( array( 'ID' => $user->ID, 'user_email' => $new_email ) );
+        } finally {
+            remove_filter( 'send_email_change_email', $native_notice, PHP_INT_MAX );
+        }
         if ( is_wp_error( $result ) ) {
             wp_die( esc_html( $result->get_error_message() ), esc_html__( 'Email change failed', 'hmdia-login-registration' ), array( 'response' => 409 ) );
         }
@@ -1230,10 +1244,11 @@ class HMDIA_Registration_Account {
         $new = HMDIA_Registration_Security::post_password( 'new_password' );
         $confirm = HMDIA_Registration_Security::post_password( 'confirm_password' );
         $setting_initial_password = (bool) get_user_meta( $user->ID, 'hmdia_registration_passwordless_account', true );
-        if ( ! $setting_initial_password && ! HMDIA_Registration_Sensitive_Actions::check_password( $current, $user ) ) {
+        $require_current_password = (bool) HMDIA_Registration_Settings::get( 'account_require_current_password' );
+        if ( $require_current_password && ! $setting_initial_password && ! HMDIA_Registration_Sensitive_Actions::check_password( $current, $user ) ) {
             wp_send_json_error( array( 'message' => __( 'Current password is incorrect.', 'hmdia-login-registration' ) ) );
         }
-        if ( class_exists( 'HMDIA_Registration_Sensitive_Actions' ) ) {
+        if ( $require_current_password && class_exists( 'HMDIA_Registration_Sensitive_Actions' ) ) {
             if ( $setting_initial_password ) {
                 HMDIA_Registration_Sensitive_Actions::require_ajax( __( 'Confirm your identity before creating a password.', 'hmdia-login-registration' ) );
             } else {
@@ -1251,6 +1266,10 @@ class HMDIA_Registration_Account {
             wp_send_json_error( array( 'message' => __( 'Choose a different new password.', 'hmdia-login-registration' ) ) );
         }
         wp_set_password( $new, $user->ID );
+        $saved_user = get_user_by( 'id', $user->ID );
+        if ( ! ( $saved_user instanceof WP_User ) || ! wp_check_password( $new, $saved_user->user_pass, $saved_user->ID ) ) {
+            wp_send_json_error( array( 'message' => __( 'The new password could not be saved. Please try again.', 'hmdia-login-registration' ) ) );
+        }
         delete_user_meta( $user->ID, 'hmdia_registration_passwordless_account' );
         wp_set_current_user( $user->ID );
         if ( class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) ) {
@@ -1316,3 +1335,4 @@ class HMDIA_Registration_Account {
         wp_send_json_success( array( 'message' => __( 'Other sessions have been logged out.', 'hmdia-login-registration' ) ) );
     }
 }
+

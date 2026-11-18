@@ -1,7 +1,7 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-/** Optional authentication-policy bridge. No counters, settings or risk rules live in Core. */
+/** Authentication-policy bridge. No counters, settings or risk rules live here. */
 final class HMDIA_Registration_Login_Security {
     const API_VERSION = 2;
     private static $context = array();
@@ -18,6 +18,7 @@ final class HMDIA_Registration_Login_Security {
         add_action( 'wp_login_failed', array( __CLASS__, 'native_failed' ), 5, 2 );
         add_action( 'wp_login', array( __CLASS__, 'succeeded' ), 99, 2 );
         add_action( 'wp_authenticate_application_password_errors', array( __CLASS__, 'application_check' ), 99, 4 );
+        add_action( 'wp_authenticate_application_password_errors', array( __CLASS__, 'require_xmlrpc_enrollment' ), 110, 2 );
         add_action( 'application_password_failed_authentication', array( __CLASS__, 'application_failed' ), 5 );
     }
 
@@ -183,6 +184,15 @@ final class HMDIA_Registration_Login_Security {
         if ( is_wp_error( $result ) ) {
             self::report_denial();
             $errors->add( $result->get_error_code(), $result->get_error_message(), $result->get_error_data() );
+        }
+    }
+
+    public static function require_xmlrpc_enrollment( WP_Error $errors, WP_User $user ) {
+        if ( ! defined( 'XMLRPC_REQUEST' ) || ! XMLRPC_REQUEST || $errors->has_errors() ) { return; }
+
+        $provider = HMDIA_Registration_Features::pro_class( 'strong-auth' );
+        if ( is_callable( array( $provider, 'user_must_enroll' ) ) && $provider::user_must_enroll( $user ) ) {
+            $errors->add( 'sav_2fa_enrollment_required', __( 'Two-factor authentication setup is required before this account can use the API.', 'hmdia-login-registration' ), array( 'status' => 403 ) );
         }
     }
 

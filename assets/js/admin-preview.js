@@ -183,6 +183,29 @@
 
     if (root) {
         initProfileImageHelp(root);
+        function activateAccountTab(key) {
+            var tabs = root.querySelectorAll('[data-ui-account-preview-tab]');
+            var exists = Array.prototype.some.call(tabs, function (button) {
+                return button.getAttribute('data-ui-account-preview-tab') === key;
+            });
+            if (!exists) return;
+            tabs.forEach(function (button) {
+                var selected = button.getAttribute('data-ui-account-preview-tab') === key;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+            root.querySelectorAll('[data-ui-account-preview-panel]').forEach(function (panel) {
+                var selected = panel.getAttribute('data-ui-account-preview-panel') === key;
+                panel.classList.toggle('active', selected);
+                panel.hidden = !selected;
+            });
+            queueHeight();
+        }
+        window.addEventListener('message', function (event) {
+            if (event.source === window.parent && event.data && event.data.type === 'savAccountPreviewTab' && event.data.tab === 'password') {
+                activateAccountTab('password');
+            }
+        });
         root.addEventListener('click', function (event) {
             var target = event.target instanceof Element ? event.target : null;
             var toggle = target && target.closest('[data-ui-account-password-toggle]');
@@ -207,17 +230,7 @@
             }
             event.preventDefault();
             var key = tab.getAttribute('data-ui-account-preview-tab');
-            root.querySelectorAll('[data-ui-account-preview-tab]').forEach(function (button) {
-                var selected = button === tab;
-                button.classList.toggle('active', selected);
-                button.setAttribute('aria-selected', selected ? 'true' : 'false');
-            });
-            root.querySelectorAll('[data-ui-account-preview-panel]').forEach(function (panel) {
-                var selected = panel.getAttribute('data-ui-account-preview-panel') === key;
-                panel.classList.toggle('active', selected);
-                panel.hidden = !selected;
-            });
-            queueHeight();
+            activateAccountTab(key);
         });
     }
     window.addEventListener('load', queueHeight);
@@ -230,3 +243,4 @@
     window.setTimeout(queueHeight, 60);
     window.setTimeout(queueHeight, 250);
 }());
+

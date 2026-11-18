@@ -1318,7 +1318,8 @@
           '</label>' +
         '</div>' +
       '</div>' +
-      '<label class="sav-color-picker-hex"><span>HEX</span><input type="text" maxlength="9" spellcheck="false" autocomplete="off" data-sav-picker-hex></label>';
+      '<label class="sav-color-picker-hex"><span>HEX</span><input type="text" maxlength="9" spellcheck="false" autocomplete="off" data-sav-picker-hex></label>' +
+      '<button type="button" class="button" data-sav-picker-apply hidden></button>';
     document.body.appendChild(savColorPicker);
 
     var pickerSv = savColorPicker.querySelector('[data-sav-picker-sv]');
@@ -1326,8 +1327,10 @@
     var pickerHue = savColorPicker.querySelector('[data-sav-picker-hue]');
     var pickerHueHandle = savColorPicker.querySelector('[data-sav-picker-hue-handle]');
     var pickerOpacity = savColorPicker.querySelector('[data-sav-picker-opacity]');
+    var pickerOpacityRow = pickerOpacity.closest('label');
     var pickerOpacityValue = savColorPicker.querySelector('[data-sav-picker-opacity-value]');
     var pickerHex = savColorPicker.querySelector('[data-sav-picker-hex]');
+    var pickerApply = savColorPicker.querySelector('[data-sav-picker-apply]');
     savColorPicker.querySelector('[data-sav-picker-opacity-label]').textContent = colorPickerLabels.colorPickerOpacity || 'Opacity';
     pickerHex.setAttribute('aria-label', colorPickerLabels.colorPickerHexValue || 'HEX color value');
     var activeColorControl = null;
@@ -1362,7 +1365,7 @@
 
     function savApplyPickerColor(hex, dispatchChange) {
       var normalized = savNormalizeHex(hex);
-      if (!normalized || !activeColorInput || !activeColorSwatch) return;
+      if (!normalized || !activeColorInput || !activeColorSwatch || !pickerApply.hidden) return;
       activeColorInput.value = normalized;
       activeColorInput.classList.remove('is-invalid');
       activeColorSwatch.style.setProperty('--sav-swatch-color', normalized);
@@ -1391,6 +1394,12 @@
     function savColorControlHex(control, input) {
       var normalized = savNormalizeHex(input && input.value);
       if (normalized || !control || control.getAttribute('data-sav-color-optional') !== '1') return normalized;
+      if (control.hasAttribute('data-sav-contact-separator-color-control')) {
+        var designer = control.closest('[data-sav-contact-designer]');
+        var preview = designer && designer.querySelector('[data-sav-contact-preview] [data-ui-contact-root]');
+        return savNormalizeHex(preview && getComputedStyle(preview).getPropertyValue('--ui-contact-field-border')) ||
+          savNormalizeHex(control.getAttribute('data-sav-color-fallback-value'));
+      }
       var key = String(control.getAttribute('data-sav-color-fallback-key') || '');
       var panel = control.closest('[data-sav-design-template-panel]');
       if (!panel || !/^[a-z0-9_]+$/.test(key)) return '';
@@ -1404,11 +1413,16 @@
       activeColorControl = control;
       activeColorInput = input;
       activeColorSwatch = swatch;
+      var applyLabel = control.getAttribute('data-sav-color-apply-label');
+      pickerApply.hidden = !applyLabel;
+      pickerApply.textContent = applyLabel || '';
+      pickerOpacityRow.hidden = !!applyLabel;
+      pickerHex.maxLength = applyLabel ? 7 : 9;
       pickerState = savHexToHsv(savColorControlHex(control, input));
       savUpdatePickerUi();
       savPositionColorPicker(control);
       swatch.setAttribute('aria-expanded', 'true');
-      if (keyboard) pickerOpacity.focus({ preventScroll: true });
+      if (keyboard) (applyLabel ? pickerHex : pickerOpacity).focus({ preventScroll: true });
     }
 
     function savCloseColorPicker(restoreFocus) {
@@ -1449,7 +1463,7 @@
       });
       surface.addEventListener('pointerup', function (event) {
         if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
-        if (activeColorInput) activeColorInput.dispatchEvent(new Event('change', { bubbles: true }));
+        if (activeColorInput && pickerApply.hidden) activeColorInput.dispatchEvent(new Event('change', { bubbles: true }));
       });
       surface.addEventListener('pointercancel', function (event) {
         if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
@@ -1466,6 +1480,7 @@
 
     pickerHex.addEventListener('input', function () {
       var normalized = savNormalizeHex(pickerHex.value);
+      if (!pickerApply.hidden && normalized.length !== 7) normalized = '';
       pickerHex.classList.toggle('is-invalid', !normalized);
       if (!normalized) return;
       pickerState = savHexToHsv(normalized);
@@ -1474,10 +1489,26 @@
     });
     pickerHex.addEventListener('change', function () {
       var normalized = savNormalizeHex(pickerHex.value);
-      if (!normalized) return;
+      if (!normalized || (!pickerApply.hidden && normalized.length !== 7)) return;
       pickerHex.value = normalized;
       pickerHex.classList.remove('is-invalid');
       savApplyPickerColor(normalized, true);
+    });
+    pickerApply.addEventListener('click', function () {
+      var color = savNormalizeHex(pickerHex.value);
+      if (!activeColorInput || !/^#[a-f0-9]{6}$/i.test(color)) {
+        pickerHex.focus();
+        return;
+      }
+      activeColorInput.value = color;
+      activeColorSwatch.style.setProperty('--sav-swatch-color', color);
+      activeColorInput.dispatchEvent(new Event('sav-color-apply'));
+    });
+    pickerHex.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !pickerApply.hidden) {
+        event.preventDefault();
+        pickerApply.click();
+      }
     });
 
     // Keep duplicate controls for shared Login navigation-link styling synchronized.
@@ -1601,6 +1632,18 @@
       }
       if (scope.matches && scope.matches(selector)) savInitializeColorControl(scope);
       if (scope.querySelectorAll) scope.querySelectorAll(selector).forEach(savInitializeColorControl);
+    }
+
+    function savRefreshContactSeparatorSwatches(root) {
+      var designer = root.closest('[data-sav-contact-designer]');
+      if (!designer) return;
+      var borderColor = savNormalizeHex(root.style.getPropertyValue('--ui-contact-field-border'));
+      designer.querySelectorAll('[data-sav-contact-separator-color-control]').forEach(function (control) {
+        var input = control.querySelector('[data-sav-contact-separator-color]');
+        if (input.value.trim()) return;
+        var swatch = control.querySelector('[data-sav-color-swatch]');
+        swatch.style.setProperty('--sav-swatch-color', borderColor || savNormalizeHex(control.getAttribute('data-sav-color-fallback-value')));
+      });
     }
 
     savInitializeColorControls(document);
@@ -6430,6 +6473,13 @@
       var previewRequestController = null;
 
       var navigationBuilder = accountDesigner.querySelector('[data-sav-account-navigation-builder]');
+      var previewPasswordTabRequested = false;
+
+      function showPasswordPreview(frame) {
+        if (previewPasswordTabRequested && frame && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'savAccountPreviewTab', tab: 'password' }, '*');
+        }
+      }
       var navigationRows = navigationBuilder ? navigationBuilder.querySelector('[data-sav-account-navigation-rows]') : null;
       var customIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-nav-row]').length : 0;
       var customButtonIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-button-row]').length : 0;
@@ -6712,6 +6762,7 @@
 
       if (previewFrame) {
         previewFrame.addEventListener('load', function () {
+          showPasswordPreview(previewFrame);
           if (previewLoading) previewLoading.hidden = true;
           window.requestAnimationFrame(applyPreviewZoom);
         });
@@ -6723,6 +6774,15 @@
           if (previewLoading) previewLoading.hidden = true;
         });
       }
+
+      if (previewModalFrame) {
+        previewModalFrame.addEventListener('load', function () { showPasswordPreview(previewModalFrame); });
+      }
+      document.addEventListener('load', function (event) {
+        if (savExpandedPreview.sourceFrame === previewFrame && event.target === savExpandedPreview.frame) {
+          showPasswordPreview(savExpandedPreview.frame);
+        }
+      }, true);
 
       previewDeviceButtons.forEach(function (button) {
         button.addEventListener('click', function () {
@@ -6907,6 +6967,11 @@
         var target = event.target;
         var name = target && target.getAttribute ? target.getAttribute('name') : '';
         if (!previewSettingAllowed(name)) return;
+        if (name === 'sav[account_require_current_password]') {
+          previewPasswordTabRequested = true;
+          showPasswordPreview(previewFrame);
+          if (previewModalOpen) showPasswordPreview(previewModalFrame);
+        }
         if (name === 'sav[account_max_width_unit]') {
           syncAccountWidthConstraints(true);
         }
@@ -7817,6 +7882,8 @@
           var stableKey = row.getAttribute('data-sav-contact-stable-key') || '';
           var keyInput = row.querySelector('[data-sav-contact-field-key]');
           if (keyInput && /^[a-z0-9_-]+$/.test(stableKey) && !/^\d+(?:_\d+)?$/.test(stableKey)) keyInput.value = stableKey;
+          var separatorColor = row.querySelector('[data-sav-contact-separator-color]');
+          if (separatorColor) separatorColor.value = savNormalizeHex(separatorColor.value) || '';
         });
       };
 
@@ -7829,6 +7896,10 @@
         if (!row) return;
         var label = row.querySelector('[data-sav-contact-field-label]');
         var summary = row.querySelector('[data-sav-contact-field-summary]');
+        if (row.hasAttribute('data-sav-contact-presentation-row')) {
+          if (label && summary) summary.textContent = label.value.trim();
+          return;
+        }
         var type = row.querySelector('[data-sav-contact-field-type]');
         var badge = row.querySelector('[data-sav-contact-field-badge]');
         var options = row.querySelector('[data-sav-contact-options]');
@@ -7853,20 +7924,33 @@
         if (requiredSetting) requiredSetting.hidden = type && type.value === 'hidden';
         if (type && type.value === 'hidden' && required) required.checked = false;
         if (requiredPill) requiredPill.hidden = !(required && required.checked);
+        var tableEditor = row.querySelector('[data-sav-contact-table-editor]');
+        if (tableEditor) {
+          var isTable = type && type.value === 'table';
+          tableEditor.hidden = !isTable;
+          tableEditor.querySelector('[data-sav-contact-table-columns]').disabled = !isTable;
+          tableEditor.querySelector('[data-sav-contact-table-row-mode]').disabled = !isTable;
+          tableEditor.querySelector('[data-sav-contact-table-rows]').disabled = !isTable;
+          if (isTable) window.HMDIA_Contact_Table.bindEditor(tableEditor);
+        }
       }
 
       function bindContactRow(row) {
         if (!row || row.getAttribute('data-sav-contact-bound') === '1') return;
         row.setAttribute('data-sav-contact-bound', '1');
-        window.HMDIA_Registration_Field_Keys.bind(row, {
-          label: '[data-sav-contact-field-label]',
-          identity: '[data-sav-contact-field-key]',
-          rows: contactRows
-        });
+        if (!row.hasAttribute('data-sav-contact-presentation-row')) {
+          window.HMDIA_Registration_Field_Keys.bind(row, {
+            label: '[data-sav-contact-field-label]',
+            identity: '[data-sav-contact-field-key]',
+            rows: contactRows
+          });
+        }
         var toggle = row.querySelector('[data-sav-contact-row-toggle]');
         var toggleIcon = toggle && toggle.querySelector('.dashicons');
         var body = row.querySelector('[data-sav-contact-row-body]');
         var remove = row.querySelector('[data-sav-contact-row-remove]');
+        var contentEditor = row.querySelector('[data-sav-contact-content-editor]');
+        if (contentEditor && typeof document.execCommand === 'function') bindContactContentEditor(contentEditor);
         var typeControl = row.querySelector('[data-sav-contact-field-type]');
         var previousType = typeControl ? typeControl.value : '';
         if (toggle && body) toggle.addEventListener('click', function () {
@@ -7901,23 +7985,25 @@
         refreshContactRow(row);
       }
 
-      function addContactField(before) {
-        if (!contactTemplate || !contactList || contactRows().length >= 30) return;
+      function addContactField(before, template) {
+        template = template || contactTemplate;
+        if (!template || !contactList || contactRows().length >= 30) return;
         var index = contactRows().length;
         var key = 'contact_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
         var holder = document.createElement('div');
-        holder.innerHTML = String(contactTemplate.innerHTML || '').replace(/__INDEX__/g, String(index)).replace(/__KEY__/g, key);
+        holder.innerHTML = String(template.innerHTML || '').replace(/__INDEX__/g, String(index)).replace(/__KEY__/g, key);
         var row = holder.firstElementChild;
         if (!row) return;
-        row.setAttribute('data-hmdia-field-key-new', '');
+        if (!row.hasAttribute('data-sav-contact-presentation-row')) row.setAttribute('data-hmdia-field-key-new', '');
         contactList.insertBefore(row, before);
         savInitializeAdminSelects(row);
+        savInitializeColorControls(row);
         bindContactRow(row);
         renumberContactRows();
         var toggle = row.querySelector('[data-sav-contact-row-toggle]');
         if (toggle) toggle.click();
-        var label = row.querySelector('[data-sav-contact-field-label]');
-        if (label) label.focus();
+        var control = row.querySelector('[data-sav-contact-field-label],[data-sav-contact-spacer-height],[data-sav-contact-separator-thickness],[data-sav-contact-content-visual]:not([hidden]) [data-sav-contact-content-surface],[data-sav-contact-content-source]:not([hidden]) [data-sav-contact-html-content]') || toggle || row.querySelector('[data-sav-contact-field-drag-handle]');
+        if (control) control.focus();
         refreshContactPreview();
         return row;
       }
@@ -7942,6 +8028,12 @@
           fieldLimit: function () { return contactRows().length >= 30 ? contactMenu.dataset.fieldLimit : ''; },
           layoutLimit: function () { return contactLayouts().length >= 20 ? contactMenu.dataset.layoutLimit : ''; },
           addField: addContactField,
+          addContent: function (type, before) {
+            var template = Array.from(contactBuilder.querySelectorAll('[data-sav-contact-presentation-template]')).find(function (entry) {
+              return entry.getAttribute('data-sav-contact-presentation-template') === type;
+            });
+            if (template) return addContactField(before, template);
+          },
           addLayout: addContactLayout
         });
       }
@@ -7974,7 +8066,8 @@
       }
 
       function finishContactDrag() {
-        if (contactDragged) contactDragged.classList.remove('is-dragging');
+        if (!contactDragged) return;
+        contactDragged.classList.remove('is-dragging');
         contactDragged = null;
         contactDraggedType = '';
         clearContactDropTargets();
@@ -7990,15 +8083,14 @@
         });
         contactList.addEventListener('dragstart', function (event) {
           var layoutHandle = event.target.closest('[data-sav-contact-layout-drag-handle]');
-          var row = event.target.closest('[data-sav-contact-field-row]');
+          var fieldHandle = event.target.closest('[data-sav-contact-field-drag-handle]');
           if (layoutHandle) {
             contactDragged = layoutHandle.closest('[data-sav-contact-layout-row]');
             contactDraggedType = 'layout';
-          } else if (row) {
-            contactDragged = row;
+          } else if (fieldHandle) {
+            contactDragged = fieldHandle.closest('[data-sav-contact-field-row]');
             contactDraggedType = 'field';
           } else {
-            event.preventDefault();
             return;
           }
           if (!contactDragged) return;
@@ -8037,7 +8129,11 @@
           contactList.insertBefore(contactDragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
           refreshContactLayoutSlots();
         });
-        contactList.addEventListener('drop', function (event) { event.preventDefault(); finishContactDrag(); });
+        contactList.addEventListener('drop', function (event) {
+          if (!contactDragged) return;
+          event.preventDefault();
+          finishContactDrag();
+        });
         contactList.addEventListener('dragend', finishContactDrag);
         renumberContactRows();
       }
@@ -8054,6 +8150,225 @@
           });
         });
       });
+
+      function contactHtmlHref(value) {
+        if (!value) return '';
+        try {
+          if (['http:', 'https:', 'mailto:', 'tel:'].indexOf(new URL(value, document.baseURI).protocol) !== -1) return value;
+        } catch (error) {}
+        return '';
+      }
+
+      function appendContactHtml(target, value, editable) {
+        // Parse in an inert template. Build fresh nodes without importing attributes or embedded content.
+        var template = document.createElement('template');
+        template.innerHTML = value;
+        var allowed = new Set('p div span br hr strong b em i u s del ins small sub sup ul ol li blockquote pre code h1 h2 h3 h4 h5 h6 a'.split(' '));
+        var skip = new Set(['script', 'style', 'iframe', 'object', 'embed', 'template', 'svg', 'math']);
+        function append(destination, source) {
+          if (source.nodeType === 3) {
+            destination.appendChild(document.createTextNode(source.nodeValue));
+          } else if (source.nodeType === 1 && !skip.has(source.localName)) {
+            if (allowed.has(source.localName)) {
+              var element = document.createElement(source.localName);
+              if (source.localName === 'span') {
+                var color = source.style.getPropertyValue('color');
+                if (/^(?:#[0-9a-f]{3}(?:[0-9a-f]{3})?|rgb\(\d{1,3},\s*\d{1,3},\s*\d{1,3}\))$/i.test(color)) {
+                  element.style.setProperty('color', color, editable ? '' : 'important');
+                }
+              } else if (source.localName === 'a') {
+                var href = contactHtmlHref(source.getAttribute('href'));
+                var title = source.getAttribute('title');
+                if (href) {
+                  element.setAttribute('href', href);
+                  if (!editable) {
+                    element.tabIndex = -1;
+                    element.style.pointerEvents = 'none';
+                  }
+                }
+                if (title) element.setAttribute('title', title);
+              }
+              destination.appendChild(element);
+              destination = element;
+            }
+            source.childNodes.forEach(function (child) { append(destination, child); });
+          }
+        }
+        template.content.childNodes.forEach(function (child) { append(target, child); });
+      }
+
+      function bindContactContentEditor(editor) {
+        var surface = editor.querySelector('[data-sav-contact-content-surface]');
+        var source = editor.querySelector('[data-sav-contact-html-content]');
+        var sourcePanel = editor.querySelector('[data-sav-contact-content-source]');
+        var visual = editor.querySelector('[data-sav-contact-content-visual]');
+        var toggle = editor.querySelector('[data-sav-contact-content-toggle]');
+        var linkToggle = editor.querySelector('[data-sav-contact-content-link-toggle]');
+        var link = editor.querySelector('[data-sav-contact-content-link]');
+        var url = editor.querySelector('[data-sav-contact-content-url]');
+        var linkError = editor.querySelector('[data-sav-contact-content-link-error]');
+        var lastRange = null;
+
+        function remember() {
+          var selection = window.getSelection();
+          if (selection && selection.rangeCount && surface.contains(selection.anchorNode) && surface.contains(selection.focusNode)) {
+            lastRange = selection.getRangeAt(0).cloneRange();
+          }
+        }
+
+        function restore() {
+          var selection = window.getSelection();
+          surface.focus();
+          if (!lastRange || !surface.contains(lastRange.commonAncestorContainer)) {
+            lastRange = document.createRange();
+            lastRange.selectNodeContents(surface);
+            lastRange.collapse(false);
+          }
+          selection.removeAllRanges();
+          selection.addRange(lastRange);
+          return selection;
+        }
+
+        function syncSource() {
+          var clean = document.createElement('div');
+          appendContactHtml(clean, surface.innerHTML, true);
+          if (source.value !== clean.innerHTML) {
+            source.value = clean.innerHTML;
+            source.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          remember();
+        }
+
+        function format(command, value) {
+          restore();
+          // Native editing commands preserve the caret, selection, and undo history.
+          document.execCommand('styleWithCSS', false, command === 'foreColor');
+          document.execCommand(command, false, value);
+          document.execCommand('styleWithCSS', false, false);
+          syncSource();
+        }
+
+        function closeLink() {
+          link.hidden = true;
+          linkToggle.setAttribute('aria-expanded', 'false');
+          linkError.hidden = true;
+          url.removeAttribute('aria-invalid');
+        }
+
+        function applyLink() {
+          var href = contactHtmlHref(url.value.trim());
+          if (!href) {
+            linkError.hidden = false;
+            url.setAttribute('aria-invalid', 'true');
+            url.focus();
+            return;
+          }
+          if (restore().isCollapsed) {
+            var anchor = document.createElement('a');
+            anchor.href = href;
+            anchor.textContent = href;
+            document.execCommand('insertHTML', false, anchor.outerHTML);
+          } else {
+            document.execCommand('createLink', false, href);
+          }
+          closeLink();
+          syncSource();
+        }
+
+        appendContactHtml(surface, source.value, true);
+        sourcePanel.hidden = true;
+        visual.hidden = false;
+        toggle.hidden = false;
+        editor.addEventListener('pointerdown', remember, true);
+        surface.addEventListener('keyup', remember);
+        surface.addEventListener('focusout', remember);
+        surface.addEventListener('input', function (event) {
+          event.stopPropagation();
+          syncSource();
+        });
+        surface.addEventListener('paste', function (event) {
+          event.preventDefault();
+          if (event.clipboardData) format('insertText', event.clipboardData.getData('text/plain'));
+        });
+        surface.addEventListener('drop', function (event) { event.preventDefault(); });
+        surface.addEventListener('click', function (event) {
+          if (event.target.closest('a')) event.preventDefault();
+        });
+
+        editor.querySelectorAll('[data-sav-contact-content-block],[data-sav-contact-content-command]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            closeLink();
+            if (button.dataset.savContactContentBlock) format('formatBlock', button.dataset.savContactContentBlock);
+            else format(button.dataset.savContactContentCommand);
+          });
+        });
+        editor.querySelector('[data-sav-contact-content-color]').addEventListener('sav-color-apply', function (event) {
+          closeLink();
+          format('foreColor', event.target.value);
+        });
+        linkToggle.addEventListener('click', function () {
+          if (!link.hidden) {
+            closeLink();
+            return;
+          }
+          url.value = '';
+          link.hidden = false;
+          linkToggle.setAttribute('aria-expanded', 'true');
+          url.focus();
+        });
+        editor.querySelector('[data-sav-contact-content-link-apply]').addEventListener('click', applyLink);
+        url.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            applyLink();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            closeLink();
+            linkToggle.focus();
+          }
+        });
+        toggle.addEventListener('click', function () {
+          var showVisual = visual.hidden;
+          closeLink();
+          if (showVisual) {
+            surface.textContent = '';
+            appendContactHtml(surface, source.value, true);
+            lastRange = null;
+          } else {
+            syncSource();
+          }
+          visual.hidden = !showVisual;
+          sourcePanel.hidden = showVisual;
+          toggle.textContent = showVisual ? toggle.dataset.sourceLabel : toggle.dataset.visualLabel;
+          (showVisual ? surface : source).focus();
+        });
+      }
+
+      function buildContactPresentationPreview(row, type, key, label) {
+        var element = document.createElement('div');
+        element.className = 'ui-contact-layout-item ui-contact-layout-' + type;
+        element.setAttribute('data-contact-preview-field', key);
+        if (type === 'separator') {
+          var rule = element.appendChild(document.createElement('hr'));
+          rule.setAttribute('aria-hidden', 'true');
+          var thickness = row.querySelector('[data-sav-contact-separator-thickness]').valueAsNumber;
+          var color = savNormalizeHex(row.querySelector('[data-sav-contact-separator-color]').value);
+          if (Number.isFinite(thickness)) rule.style.setProperty('height', Math.max(1, Math.min(40, Math.trunc(thickness))) + 'px', 'important');
+          if (color) rule.style.setProperty('background-color', color, 'important');
+        } else if (type === 'spacer') {
+          var input = row.querySelector('[data-sav-contact-spacer-height]');
+          var height = input.value === '' ? 40 : Math.max(0, Math.min(600, Math.trunc(input.valueAsNumber)));
+          element.style.height = height + 'px';
+          element.setAttribute('aria-hidden', 'true');
+        } else if (type === 'heading') {
+          var level = row.querySelector('[data-sav-contact-heading-level]').value;
+          var title = element.appendChild(document.createElement(/^h[2-6]$/.test(level) ? level : 'h2'));
+          title.textContent = label.trim() || row.querySelector('[data-sav-contact-field-badge]').textContent.trim();
+        } else if (type === 'html') {
+          appendContactHtml(element, row.querySelector('[data-sav-contact-html-content]').value);
+        }
+        return element;
+      }
 
       function refreshContactPreview() {
         var preview = contactDesigner.querySelector('[data-sav-contact-preview]');
@@ -8121,6 +8436,12 @@
             var fieldLabel = labelControl ? labelControl.value : 'Field';
             var placeholder = placeholderControl ? placeholderControl.value : '';
             var required = type !== 'hidden' && !!(requiredControl && requiredControl.checked);
+            if (row.hasAttribute('data-sav-contact-presentation-row')) {
+              return buildContactPresentationPreview(row, type, key, fieldLabel);
+            }
+            if (type === 'table') {
+              return window.HMDIA_Contact_Table.preview(row.querySelector('[data-sav-contact-table-editor]'), key, fieldLabel, placeholder, required);
+            }
             if (type === 'address' && !['line1', 'line2', 'city', 'state', 'postal', 'country'].some(function (part) { return contactAddressPartVisible(row, part); })) return document.createDocumentFragment();
             if (type === 'hidden') {
               var hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.disabled = true;
@@ -8324,6 +8645,7 @@
             var input = contactDesignControl(key);
             if (input) root.style.setProperty(designMap[key][0], String(input.value || '') + designMap[key][1]);
           });
+          if (contactDesignControl('field_border')) savRefreshContactSeparatorSwatches(root);
           var widthInput = contactDesignControl('max_width');
           var widthUnit = contactDesignControl('max_width_unit');
           var percentWidth = widthUnit && widthUnit.value === '%';
@@ -8695,6 +9017,7 @@
           '--ui-shadow': String(values.main_shadow) !== '0' && values.main_shadow !== 0 ? '0 18px 50px rgba(15,23,42,.10)' : 'none'
         };
         Object.keys(variableMap).forEach(function (property) { root.style.setProperty(property, variableMap[property]); });
+        savRefreshContactSeparatorSwatches(root);
         var stepVariables = savDesignStepVariables(values);
         Object.keys(stepVariables).forEach(function (property) { root.style.setProperty(property, stepVariables[property]); });
         if (buttonAlign === 'legacy') {
@@ -9871,3 +10194,4 @@
   });
 
 })();
+

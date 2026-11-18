@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.4
+Stable tag: 2.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,12 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 [Terms](https://www.twilio.com/en-us/legal/tos)
 
 == Changelog ==
+
+= 2.2.5 =
+* Tested with WordPress 7.1.5.
+* Added Table, Heading / HTML, Separator, and Spacer options to the contact Form Builder.
+* Displayed submitted table data as stacked rows in Form Submissions and contact notification emails.
+* Fixed mouse text selection in Form Builder and preserved saved heading colors on published forms.
 
 = 2.2.4 =
 * General improvements and bug fixes.

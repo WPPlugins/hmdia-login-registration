@@ -3639,21 +3639,47 @@ class HMDIA_Registration_Frontend {
             if ( $candidate instanceof WP_User && $candidate->ID === $user->ID
                 && $errors instanceof WP_Error && ! $errors->has_errors()
                 && apply_filters( 'send_retrieve_password_email', true, $user->user_login, $user )
+                && HMDIA_Registration_Mailer::can_send_password_reset( $user->user_email )
                 && ! is_wp_error( HMDIA_Registration_Delivery_Limiter::allow( 'email', $user->user_email ) ) ) {
-                $base = $this->public_reset_form_url();
-                $key = HMDIA_Registration_Security::with_lock( 'password_reset|' . $user->ID, static function () use ( $user ) {
-                    return get_password_reset_key( $user );
-                } );
-                if ( ! is_wp_error( $key ) ) {
-                    $args = $base ? array( 'hmdia_registration_reset' => '1' ) : array( 'action' => 'rp' );
-                    $args['key'] = $key;
-                    $args['login'] = rawurlencode( $user->user_login );
-                    $reset_url = add_query_arg( $args, $base ?: network_site_url( 'wp-login.php', 'login' ) );
-                    HMDIA_Registration_Mailer::send( $user->user_email, 'reset', HMDIA_Registration_Mailer::user_vars( $user, array( 'reset_url' => $reset_url ) ) );
-                }
+                $this->send_public_password_reset( $user, $this->public_reset_form_url() );
             }
         }
         wp_send_json_success( array( 'message' => $generic ) );
+    }
+
+    private function send_public_password_reset( WP_User $user, $base ) {
+        HMDIA_Registration_Security::with_lock( 'password_reset|' . $user->ID, static function () use ( $user, $base ) {
+            clean_user_cache( $user );
+            $current = get_user_by( 'id', $user->ID );
+            if ( ! $current instanceof WP_User || $current->user_email !== $user->user_email
+                || ! HMDIA_Registration_Mailer::can_send_password_reset( $current->user_email ) ) {
+                return;
+            }
+
+            $previous_key = (string) $current->user_activation_key;
+            $key = get_password_reset_key( $current );
+            if ( is_wp_error( $key ) ) {
+                return;
+            }
+            $issued = check_password_reset_key( $key, $current->user_login );
+            if ( ! $issued instanceof WP_User || $issued->ID !== $current->ID ) {
+                return;
+            }
+
+            $args = $base ? array( 'hmdia_registration_reset' => '1' ) : array( 'action' => 'rp' );
+            $args['key'] = $key;
+            $args['login'] = rawurlencode( $issued->user_login );
+            $reset_url = add_query_arg( $args, $base ?: network_site_url( 'wp-login.php', 'login' ) );
+            $sent = $issued->user_email === $current->user_email && $issued->user_pass === $current->user_pass
+                && HMDIA_Registration_Mailer::send( $issued->user_email, 'reset', HMDIA_Registration_Mailer::user_vars( $issued, array( 'reset_url' => $reset_url ) ) );
+            if ( ! $sent ) {
+                global $wpdb;
+                // Only restore the previous key while this request's key and account details are still current.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare and restore atomically, then clear the user cache.
+                $wpdb->query( $wpdb->prepare( 'UPDATE %i SET user_activation_key = %s WHERE ID = %d AND BINARY user_activation_key = BINARY %s AND BINARY user_pass = BINARY %s AND BINARY user_email = BINARY %s', $wpdb->users, $previous_key, $issued->ID, $issued->user_activation_key, $current->user_pass, $current->user_email ) );
+                clean_user_cache( $issued );
+            }
+        } );
     }
 
     public function ajax_reset_submit() {

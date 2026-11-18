@@ -485,6 +485,15 @@
                 HMDIA_Registration_Compat.formReady(profileForm);
             });
             var passwordForms = root.querySelectorAll('[data-ui-account-password-form]');
+            var passwordNoticeKey = 'hmdiaPasswordChanged:' + window.location.pathname + ':' + rootIndex;
+            try {
+                if (window.sessionStorage.getItem(passwordNoticeKey)) {
+                    window.sessionStorage.removeItem(passwordNoticeKey);
+                    if (!forcedSecurity && root.querySelector('[data-ui-account-tab="password"]')) activate('password');
+                    message(root.querySelector('[data-ui-account-password-message]'), HMDIA_Login_Account.strings.passwordChanged, true);
+                }
+            } catch (e) {
+            }
             passwordForms.forEach(function (passwordForm) {
                 var newPass = passwordForm.querySelector('[data-ui-new-password]');
                 var strength = passwordForm.querySelector('[data-ui-password-strength]') || root.querySelector('[data-ui-password-strength]');
@@ -516,6 +525,14 @@
                             passwordForm.reset();
                             hidePasswordFields(passwordForm);
                             if (strength) strength.className = 'ui-password-strength';
+                            if (res.data && res.data.signed_in) {
+                                try {
+                                    window.sessionStorage.setItem(passwordNoticeKey, '1');
+                                } catch (e) {
+                                }
+                                // The replacement session needs fresh nonces for every account form.
+                                window.location.reload();
+                            }
                         }
                     }).catch (function () {
                         message(msg, HMDIA_Login_Account.strings.generic, false);

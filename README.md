@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.4
+**Current version:** 2.2.5
 
 **Forms → Design** includes a default contact template and reusable templates assigned only to contact forms. Free users can style the default contact form. With Pro 2.2.3 or newer, additional forms can share a template or use their own.
 

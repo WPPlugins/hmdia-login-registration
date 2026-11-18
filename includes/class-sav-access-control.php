@@ -35,6 +35,7 @@ final class HMDIA_Registration_Access_Control {
         add_filter( 'rest_page_query', array( $this, 'filter_collection_args' ) );
         add_filter( 'rest_post_search_query', array( $this, 'filter_collection_args' ) );
         add_filter( 'rest_comment_query', array( $this, 'filter_comment_collection_args' ), 10, 2 );
+        add_filter( 'comments_open', array( $this, 'filter_comments_open' ), 99, 2 );
         add_action( 'pre_get_comments', array( $this, 'filter_native_comments' ) );
         add_filter( 'comment_feed_where', array( $this, 'filter_comment_feed' ) );
         add_action( 'pre_get_posts', array( $this, 'filter_public_queries' ) );
@@ -75,6 +76,10 @@ final class HMDIA_Registration_Access_Control {
     private static function can_read_page( $page ) {
         $context = self::protected_page_context( $page );
         return '' === $context || self::user_can_access_context( $context );
+    }
+
+    public function filter_comments_open( $open, $post_id ) {
+        return $open && self::can_read_page( $post_id );
     }
 
     private static function excluded_page_ids() {
@@ -212,17 +217,23 @@ final class HMDIA_Registration_Access_Control {
     }
 
     /**
-     * Resolve the selected WordPress-login page ID so it can never be protected
-     * accidentally and create a redirect loop.
+     * Keep the active WordPress login destination public to avoid a redirect loop.
      */
-    private static function wordpress_login_page_id( $settings ) {
-        $target = isset( $settings['wordpress_login_redirect_target'] )
-            ? HMDIA_Registration_Settings::sanitize_wordpress_login_redirect_target( $settings['wordpress_login_redirect_target'] )
-            : '';
-        if ( 'home' === $target ) {
-            return 'page' === get_option( 'show_on_front' ) ? absint( get_option( 'page_on_front' ) ) : 0;
+    private static function is_wordpress_login_page( WP_Post $page, $settings ) {
+        if ( empty( $settings['redirect_wordpress_auth_to_hmdia'] ) ) {
+            return false;
         }
-        return 0 === strpos( $target, 'page:' ) ? absint( substr( $target, 5 ) ) : 0;
+        $target = HMDIA_Registration_Settings::sanitize_wordpress_login_redirect_target( $settings['wordpress_login_redirect_target'] ?? '' );
+        $page_id = absint( $page->ID );
+        $matches = 'home' === $target
+            ? 'page' === get_option( 'show_on_front' ) && $page_id === absint( get_option( 'page_on_front' ) )
+            : 'page:' . $page_id === $target;
+        if ( ! $matches ) {
+            return false;
+        }
+
+        $status = HMDIA_Registration_Settings::wordpress_login_redirect_destination_status( $settings );
+        return $status['ready'] && $page_id === $status['page_id'];
     }
 
     private static function post_has_any_shortcode( WP_Post $post, $shortcodes ) {
@@ -250,7 +261,6 @@ final class HMDIA_Registration_Access_Control {
             self::settings_page_id( $settings, 'login_page_id' ),
             self::settings_page_id( $settings, 'registration_page_id' ),
             self::settings_page_id( $settings, 'password_reset_page_id' ),
-            self::wordpress_login_page_id( $settings ),
         );
         if ( in_array( absint( $page->ID ), array_filter( $public_ids ), true ) ) {
             return true;
@@ -261,7 +271,7 @@ final class HMDIA_Registration_Access_Control {
             return true;
         }
 
-        return self::post_has_any_shortcode( $page, self::PUBLIC_AUTH_SHORTCODES );
+        return self::post_has_any_shortcode( $page, self::PUBLIC_AUTH_SHORTCODES ) || self::is_wordpress_login_page( $page, $settings );
     }
 
     /**

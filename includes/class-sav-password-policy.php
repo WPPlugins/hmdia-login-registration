@@ -54,6 +54,9 @@ final class HMDIA_Registration_Password_Policy {
      */
     public static function validate( $password ) {
         $password = (string) $password;
+        if ( $password !== trim( $password ) ) {
+            return new WP_Error( 'sav_password_whitespace', __( 'Remove whitespace from the beginning and end of the password.', 'hmdia-login-registration' ) );
+        }
         $rules = self::rules();
 
         if ( strlen( $password ) < absint( $rules['min_length'] ) ) {

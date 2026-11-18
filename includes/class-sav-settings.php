@@ -1579,6 +1579,7 @@ class HMDIA_Registration_Settings {
             'account_title_font_size'            => 27,
             'account_title_color'                => '#111827',
             'account_show_headings'              => 1,
+            'account_require_current_password'   => 1,
             'account_heading_font_size'          => 21,
             'account_profile_label'              => 'Profile',
             'account_password_label'             => 'Password',
@@ -2487,6 +2488,8 @@ SVG;
         $builder_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/builder-inserter.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-builder-inserter', HMDIA_REGISTRATION_URL . 'assets/js/builder-inserter.js', array(), $builder_js_version, true );
         $sav_admin_dependencies[] = 'hmdia-registration-builder-inserter';
+        HMDIA_Registration_Contact_Table::enqueue();
+        $sav_admin_dependencies[] = HMDIA_Registration_Contact_Table::SCRIPT;
         wp_enqueue_script( 'hmdia-registration-admin', HMDIA_REGISTRATION_URL . 'assets/js/admin.js', $sav_admin_dependencies, $admin_js_version, true );
         $cache_notice_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/cache-notice.css' ), 0, 12 );
         $cache_notice_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/cache-notice.js' ), 0, 12 );
@@ -2984,6 +2987,11 @@ SVG;
             <div class="sav-help-menu-option">
                 <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="field"><span class="dashicons dashicons-edit" aria-hidden="true"></span><strong><?php echo esc_html( $field_label ); ?></strong></button>
             </div>
+            <?php if ( 'contact' === $surface ) : ?>
+                <div class="sav-help-menu-option">
+                    <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="html"><span class="dashicons dashicons-editor-code" aria-hidden="true"></span><strong><?php esc_html_e( 'Heading / HTML', 'hmdia-login-registration' ); ?></strong></button>
+                </div>
+            <?php endif; ?>
             <span class="ui-add-field-menu-label"><?php esc_html_e( 'Layout', 'hmdia-login-registration' ); ?></span>
             <div class="sav-help-menu-option">
                 <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="layout"><span class="dashicons dashicons-screenoptions" aria-hidden="true"></span><strong><?php echo esc_html( $columns_label ); ?></strong></button>
@@ -2992,6 +3000,14 @@ SVG;
                 <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="step"<?php if ( ! $step_available ) : ?> data-requires-pro="<?php esc_attr_e( 'Available with HMDIA Pro.', 'hmdia-login-registration' ); ?>"<?php endif; ?> disabled><span class="dashicons dashicons-editor-insertmore" aria-hidden="true"></span><span><strong><?php echo esc_html( $step_label ); ?></strong><small data-hmdia-insert-step-hint hidden></small></span></button>
                 <?php if ( ! $step_available ) : ?><span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Multi-step forms', 'hmdia-login-registration' ); ?>">PRO</span><?php endif; ?>
             </div>
+            <?php if ( 'contact' === $surface ) : ?>
+                <div class="sav-help-menu-option">
+                    <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="separator"><span class="dashicons dashicons-minus" aria-hidden="true"></span><strong><?php esc_html_e( 'Separator', 'hmdia-login-registration' ); ?></strong></button>
+                </div>
+                <div class="sav-help-menu-option">
+                    <button type="button" class="ui-add-field-menu-option" data-hmdia-insert-choice="spacer"><span class="dashicons dashicons-leftright" aria-hidden="true"></span><strong><?php esc_html_e( 'Spacer', 'hmdia-login-registration' ); ?></strong></button>
+                </div>
+            <?php endif; ?>
         </div>
         <?php
     }
@@ -6007,6 +6023,9 @@ SVG;
                                             $this->select_field( 'account_mobile_navigation', __( 'Mobile navigation', 'hmdia-login-registration' ), array( 'wrapped' => __( 'Wrapped tabs', 'hmdia-login-registration' ), 'scrollable' => __( 'Scrollable tabs', 'hmdia-login-registration' ), 'dropdown' => __( 'Dropdown menu', 'hmdia-login-registration' ), 'collapsible' => __( 'Icon menu', 'hmdia-login-registration' ) ) );
                                         ?></div>
                                         <?php $this->checkbox( 'account_show_headings', 'Show section headings', 'Show or hide headings such as Profile, Password, Security, Sessions, and add-on section headings.', '', false, false, false, false ); ?>
+                                        <h3><?php esc_html_e( 'Password settings', 'hmdia-login-registration' ); ?></h3>
+                                        <input type="hidden" name="sav[account_require_current_password_present]" value="1">
+                                        <?php $this->checkbox( 'account_require_current_password', __( 'Require current password', 'hmdia-login-registration' ), __( 'When enabled, users confirm their current password before changing it. When disabled, signed-in users can set a new password without entering their current password or an email code.', 'hmdia-login-registration' ) ); ?>
                                     </section>
 
                                     <section class="sav-account-settings-panel" data-account-settings-panel="navigation" hidden>
@@ -8019,7 +8038,7 @@ SVG;
             if ( 'account_custom_css' === $key ) {
                 continue;
             }
-            if ( 'passwordless_enabled' === $key ) {
+            if ( 'passwordless_enabled' === $key || 'account_require_current_password' === $key ) {
                 $out[ $key ] = ! empty( $value ) && '0' !== (string) $value ? 1 : 0;
                 continue;
             }
@@ -8959,6 +8978,14 @@ SVG;
             // imports carry explicit scalar 0/1 values. Preserve both contracts.
             $out[ $key ] = $importing ? ( ! empty( $in[ $key ] ) ? 1 : 0 ) : ( isset( $in[ $key ] ) ? 1 : 0 );
         }
+        // Preserve this security setting in older imports and forms that omit it.
+        $out['account_require_current_password'] = ! empty( $current['account_require_current_password'] ) ? 1 : 0;
+        if ( $importing && array_key_exists( 'account_require_current_password', $in ) ) {
+            $out['account_require_current_password'] = ! empty( $in['account_require_current_password'] ) ? 1 : 0;
+        } elseif ( ! $importing && ! empty( $in['account_require_current_password_present'] ) ) {
+            $out['account_require_current_password'] = isset( $in['account_require_current_password'] ) ? 1 : 0;
+        }
+
         // Logo and Footer live late in the source-aware Email designer. A
         // malformed/truncated request must never silently switch either one
         // off; explicit presence markers distinguish a real unchecked toggle.
@@ -9234,33 +9261,6 @@ SVG;
         $popup_redirect_scheme = $popup_redirect_url ? strtolower( (string) wp_parse_url( $popup_redirect_url, PHP_URL_SCHEME ) ) : '';
         $out['woo_popup_login_redirect_url'] = in_array( $popup_redirect_scheme, array( 'http', 'https' ), true ) ? $popup_redirect_url : '';
 
-        // Access Control accepts published WordPress page IDs only. Public
-        // authentication pages and automatic Account pages are removed even
-        // from crafted requests so the site cannot be configured into a login
-        // redirect loop.
-        $protected_page_ids = isset( $in['protected_page_ids'] ) && is_array( $in['protected_page_ids'] ) ? $in['protected_page_ids'] : array();
-        $clean_protected_page_ids = array();
-        $access_settings = array_replace( $current, $in );
-        foreach ( array_slice( $protected_page_ids, 0, 500 ) as $protected_page_id ) {
-            if ( ! is_scalar( $protected_page_id ) ) {
-                continue;
-            }
-            $protected_page_id = absint( $protected_page_id );
-            $protected_page    = $protected_page_id ? get_post( $protected_page_id ) : null;
-            if ( ! ( $protected_page instanceof WP_Post )
-                || 'page' !== $protected_page->post_type
-                || 'publish' !== get_post_status( $protected_page ) ) {
-                continue;
-            }
-            if ( class_exists( 'HMDIA_Registration_Access_Control' )
-                && ( HMDIA_Registration_Access_Control::is_public_auth_page( $protected_page, $access_settings )
-                    || HMDIA_Registration_Access_Control::is_account_page( $protected_page, $access_settings ) ) ) {
-                continue;
-            }
-            $clean_protected_page_ids[] = $protected_page_id;
-        }
-        $out['protected_page_ids'] = array_values( array_unique( $clean_protected_page_ids ) );
-
         $protected_page_access_mode = isset( $in['protected_page_access_mode'] ) && is_scalar( $in['protected_page_access_mode'] ) ? sanitize_key( $in['protected_page_access_mode'] ) : $d['protected_page_access_mode'];
         $out['protected_page_access_mode'] = in_array( $protected_page_access_mode, array( 'logged_in', 'roles' ), true ) ? $protected_page_access_mode : 'logged_in';
         $protected_page_action = isset( $in['protected_page_unauthorized_action'] ) && is_scalar( $in['protected_page_unauthorized_action'] ) ? sanitize_key( $in['protected_page_unauthorized_action'] ) : $d['protected_page_unauthorized_action'];
@@ -9458,6 +9458,30 @@ SVG;
             ? self::sanitize_wordpress_login_redirect_target( isset( $current['wordpress_login_redirect_target'] ) ? $current['wordpress_login_redirect_target'] : '' )
             : self::sanitize_wordpress_login_redirect_target( isset( $in['wordpress_login_redirect_target'] ) ? $in['wordpress_login_redirect_target'] : '' );
         $out = self::connect_auth_page_urls( $out );
+
+        // Use the pending Page Setup values, including an unchecked redirect toggle.
+        $protected_page_ids = isset( $in['protected_page_ids'] ) && is_array( $in['protected_page_ids'] ) ? $in['protected_page_ids'] : array();
+        $clean_protected_page_ids = array();
+        $access_settings = $importing ? $current : $out;
+        foreach ( array_slice( $protected_page_ids, 0, 500 ) as $protected_page_id ) {
+            if ( ! is_scalar( $protected_page_id ) ) {
+                continue;
+            }
+            $protected_page_id = absint( $protected_page_id );
+            $protected_page    = $protected_page_id ? get_post( $protected_page_id ) : null;
+            if ( ! ( $protected_page instanceof WP_Post )
+                || 'page' !== $protected_page->post_type
+                || 'publish' !== get_post_status( $protected_page ) ) {
+                continue;
+            }
+            if ( class_exists( 'HMDIA_Registration_Access_Control' )
+                && ( HMDIA_Registration_Access_Control::is_public_auth_page( $protected_page, $access_settings )
+                    || HMDIA_Registration_Access_Control::is_account_page( $protected_page, $access_settings ) ) ) {
+                continue;
+            }
+            $clean_protected_page_ids[] = $protected_page_id;
+        }
+        $out['protected_page_ids'] = array_values( array_unique( $clean_protected_page_ids ) );
 
         // These links are rendered only when their matching form option is on.
         // Reject incomplete or crafted saves before touching the stored option;
@@ -9876,3 +9900,4 @@ SVG;
         $this->redirect_back( $active_tab, $importing ? 'imported' : 'updated' );
     }
 }
+

@@ -4,6 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class HMDIA_Registration_Mailer {
+    const CONTACT_TABLE_VARIABLES = '.hmdia_contact_table_variables';
+
     private static $booted = false;
 
     public static function bootstrap() {
@@ -120,6 +122,11 @@ class HMDIA_Registration_Mailer {
             : array();
     }
 
+    public static function can_send_password_reset( $recipient ) {
+        return self::template_is_active( 'reset' ) && is_email( $recipient )
+            && HMDIA_Registration_Settings::get( 'reset_subject' ) && HMDIA_Registration_Settings::get( 'reset_body' );
+    }
+
     public static function send( $to, $type, $vars = array() ) {
         if ( ! self::template_is_active( $type ) ) {
             return false;
@@ -205,7 +212,7 @@ class HMDIA_Registration_Mailer {
         if ( ! self::template_is_active( 'reset' ) ) {
             return new WP_Error( 'hmdia_reset_email_disabled', __( 'Enable the password reset email in HMDIA Emails before sending it.', 'hmdia-login-registration' ) );
         }
-        if ( ! is_email( $user->user_email ) || ! HMDIA_Registration_Settings::get( 'reset_subject' ) || ! HMDIA_Registration_Settings::get( 'reset_body' ) ) {
+        if ( ! self::can_send_password_reset( $user->user_email ) ) {
             return new WP_Error( 'hmdia_reset_email_incomplete', __( 'Check the user email address and HMDIA password reset email template.', 'hmdia-login-registration' ) );
         }
 
@@ -410,8 +417,9 @@ class HMDIA_Registration_Mailer {
 
     /** Render the contact template once, without substituting sample data into a live message. */
     public static function render_contact( $subject, $body, $vars, $overrides = array() ) {
+        $table_variables = $vars[ self::CONTACT_TABLE_VARIABLES ] ?? array();
         $subject = self::replace_vars( $subject, $vars );
-        $body = self::replace_vars( $body, $vars, true, true );
+        $body = self::replace_vars( $body, $vars, true, true, is_array( $table_variables ) ? $table_variables : array() );
         return array( 'subject' => $subject, 'html' => self::wrap( $subject, $body, $vars, $overrides ) );
     }
 
@@ -615,8 +623,9 @@ class HMDIA_Registration_Mailer {
         );
     }
 
-    private static function replace_vars( $text, $vars, $html = false, $contact = false ) {
+    private static function replace_vars( $text, $vars, $html = false, $contact = false, $table_variables = array() ) {
         $replacements = array();
+        $table_replacements = array();
         $html_keys = array( 'registration_fields', 'all_fields' );
         foreach ( $vars as $key => $value ) {
             if ( ! is_scalar( $value ) ) {
@@ -632,7 +641,22 @@ class HMDIA_Registration_Mailer {
                     $value = esc_html( $value );
                 }
             }
-            $replacements[ '{' . $key . '}' ] = $value;
+            $token = '{' . $key . '}';
+            $replacements[ $token ] = $value;
+            if ( is_string( $table_variables[ $key ] ?? null ) ) {
+                $table_replacements[ $token ] = wp_kses_post( $table_variables[ $key ] );
+            }
+        }
+        if ( $table_replacements ) {
+            // Keep HTML attributes and comments scalar, including quoted attributes containing a greater-than sign.
+            $parts = preg_split( '/(<!--.*?-->|<(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*>)/s', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+            if ( is_array( $parts ) ) {
+                $body_replacements = $table_replacements + $replacements;
+                foreach ( $parts as $index => $part ) {
+                    $parts[ $index ] = strtr( $part, $index % 2 ? $replacements : $body_replacements );
+                }
+                return wp_kses_post( implode( '', $parts ) );
+            }
         }
         // Replace simultaneously so placeholder-looking user text stays literal.
         $text = strtr( (string) $text, $replacements );

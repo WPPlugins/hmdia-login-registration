@@ -16,6 +16,7 @@ final class HMDIA_Registration_Form_Submissions {
     const DB_OPTION  = 'hmdia_registration_form_submissions_db_version';
     const COLUMNS_USER_OPTION = 'hmdia_registration_submission_columns';
     const COLUMN_DEFAULTS = array( 'subject' => true, 'message' => false, 'form' => true, 'sender' => true, 'status' => true, 'date' => true );
+    private const TABLE_SNAPSHOTS_KEY = '.hmdia_contact_tables';
 
     public function __construct() {
         add_action( 'wp_ajax_hmdia_registration_filter_form_submissions', array( $this, 'ajax_filter' ) );
@@ -266,12 +267,20 @@ final class HMDIA_Registration_Form_Submissions {
             'created_at'       => current_time( 'mysql', true ),
         );
         $formats = array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' );
-        if ( $supports_labels && isset( $data['field_labels'] ) && is_array( $data['field_labels'] ) ) {
+        if ( $supports_labels ) {
             $labels = array();
-            foreach ( array_intersect_key( $data['field_labels'], $payload ) as $key => $label ) {
+            $field_labels = is_array( $data['field_labels'] ?? null ) ? $data['field_labels'] : array();
+            foreach ( array_intersect_key( $field_labels, $payload ) as $key => $label ) {
                 $label = is_string( $label ) ? sanitize_text_field( $label ) : '';
                 if ( '' !== $label ) {
                     $labels[ $key ] = mb_substr( $label, 0, 120, 'UTF-8' );
+                }
+            }
+            // Keep the scalar payload for search, export and existing consumers. Store row boundaries alongside the field labels.
+            if ( null !== self::contact_form_id( $form_key ) ) {
+                $tables = self::table_snapshots( $data['table_rows'] ?? null, $payload );
+                if ( $tables ) {
+                    $labels[ self::TABLE_SNAPSHOTS_KEY ] = $tables;
                 }
             }
             if ( $labels ) {
@@ -671,6 +680,122 @@ final class HMDIA_Registration_Form_Submissions {
         return ucwords( str_replace( array( '_', '-' ), ' ', $key ) );
     }
 
+    private static function table_snapshots( $raw, $payload ) {
+        if ( ! is_array( $raw ) || ! class_exists( 'HMDIA_Registration_Contact_Table' ) ) {
+            return array();
+        }
+
+        $tables = array();
+        foreach ( array_intersect_key( $raw, $payload ) as $key => $rows ) {
+            if ( ! is_array( $rows ) || ! $rows || count( $rows ) > HMDIA_Registration_Contact_Table::MAX_ROWS ) {
+                continue;
+            }
+            $valid_rows = array();
+            foreach ( $rows as $row ) {
+                if ( ! is_array( $row ) ) {
+                    continue 2;
+                }
+                $label = $row['label'] ?? null;
+                $cells = $row['cells'] ?? null;
+                if ( ! is_string( $label ) || ! is_array( $cells ) || ! $cells || count( $cells ) > HMDIA_Registration_Contact_Table::MAX_COLUMNS ) {
+                    continue 2;
+                }
+                $valid_cells = array();
+                foreach ( $cells as $cell ) {
+                    if ( ! is_array( $cell ) || ! is_string( $cell['label'] ?? null ) || ! is_string( $cell['value'] ?? null ) ) {
+                        continue 3;
+                    }
+                    $valid_cells[] = array(
+                        'label' => mb_substr( sanitize_text_field( $cell['label'] ), 0, HMDIA_Registration_Contact_Table::LABEL_LENGTH, 'UTF-8' ),
+                        'value' => mb_substr( sanitize_text_field( $cell['value'] ), 0, HMDIA_Registration_Contact_Table::CELL_LENGTH, 'UTF-8' ),
+                    );
+                }
+                $valid_rows[] = array(
+                    'label' => mb_substr( sanitize_text_field( $label ), 0, HMDIA_Registration_Contact_Table::LABEL_LENGTH, 'UTF-8' ),
+                    'cells' => $valid_cells,
+                );
+            }
+            $tables[ $key ] = $valid_rows;
+        }
+        return $tables;
+    }
+
+    private static function contact_table_fields( $form_key ) {
+        $form_id = self::contact_form_id( $form_key );
+        if ( null === $form_id ) {
+            return array();
+        }
+        if ( 0 === $form_id ) {
+            $settings = HMDIA_Registration_Contact_Form::settings();
+        } else {
+            $form = HMDIA_Registration_Contact_Form::stored_form( $form_id );
+            $settings = $form['settings'] ?? array();
+        }
+        return array_filter( array_column( $settings['fields'] ?? array(), null, 'key' ), static function ( $field ) {
+            return 'table' === $field['type'];
+        } );
+    }
+
+    /** Recover old rows only when each line matches the current table definition without ambiguity. */
+    private static function legacy_table_rows( $value, $field ) {
+        if ( ! is_string( $value ) || '' === $value || empty( $field['table_columns'] ) ) {
+            return array();
+        }
+        $columns = array_column( $field['table_columns'], 'label' );
+        $row_labels = 'fixed' === ( $field['table_row_mode'] ?? '' ) ? ( $field['table_rows'] ?? array() ) : array();
+        $lines = preg_split( '/\r\n|\r|\n/', $value );
+        if ( count( $lines ) > HMDIA_Registration_Contact_Table::MAX_ROWS || ( $row_labels && count( $lines ) !== count( $row_labels ) ) ) {
+            return array();
+        }
+
+        $values = array();
+        foreach ( $lines as $index => $line ) {
+            if ( $row_labels ) {
+                $prefix = $row_labels[ $index ] . ' — ';
+                if ( 0 !== strpos( $line, $prefix ) ) {
+                    return array();
+                }
+                $line = substr( $line, strlen( $prefix ) );
+            }
+            $parts = explode( ' | ', $line );
+            if ( count( $parts ) !== count( $columns ) ) {
+                return array();
+            }
+            $cells = array();
+            foreach ( $columns as $column_index => $label ) {
+                $part = $parts[ $column_index ];
+                $prefix = $label . ': ';
+                if ( $part === $label . ':' ) {
+                    // The stored textarea value can trim the space at the end of the final line.
+                    $cells[] = '';
+                } elseif ( 0 === strpos( $part, $prefix ) ) {
+                    $cells[] = substr( $part, strlen( $prefix ) );
+                } else {
+                    return array();
+                }
+            }
+            $values[] = $cells;
+        }
+        return HMDIA_Registration_Contact_Table::display_rows( $values, $field['table_columns'], $row_labels );
+    }
+
+    private static function stacked_rows( $rows ) {
+        ?>
+        <div class="sav-submission-stacked-rows">
+            <?php foreach ( $rows as $row ) : ?>
+                <section class="sav-submission-stacked-row">
+                    <h3 class="sav-submission-stacked-heading"><?php echo esc_html( $row['label'] ); ?></h3>
+                    <ul class="sav-submission-stacked-cells">
+                        <?php foreach ( $row['cells'] as $cell ) : ?>
+                            <li class="sav-submission-stacked-cell"><strong><?php echo esc_html( $cell['label'] ); ?>:</strong> <?php echo esc_html( $cell['value'] ); ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+            <?php endforeach; ?>
+        </div>
+        <?php
+    }
+
     private static function drawer( $row ) {
         if ( ! $row ) {
             return;
@@ -678,14 +803,29 @@ final class HMDIA_Registration_Form_Submissions {
         $payload = json_decode( (string) $row->payload, true );
         $payload = is_array( $payload ) ? $payload : array();
         $labels = self::field_labels( $row, $payload );
+        $snapshot = json_decode( (string) ( $row->field_labels ?? '' ), true );
+        $tables = self::table_snapshots( $snapshot[ self::TABLE_SNAPSHOTS_KEY ] ?? null, $payload );
+        $legacy_tables = array_diff_key( self::contact_table_fields( $row->form_key ), $tables );
         ?>
         <div class="sav-submission-drawer" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Submission details', 'hmdia-login-registration' ); ?>">
             <a class="sav-submission-drawer-backdrop" href="<?php echo esc_url( self::filter_url() ); ?>" aria-label="<?php esc_attr_e( 'Close submission details', 'hmdia-login-registration' ); ?>"></a>
             <section class="sav-submission-drawer-panel" tabindex="-1">
-                <header><div><span><?php echo esc_html( $row->form_label ); ?></span><h2><?php echo esc_html( $row->subject ? $row->subject : __( '(No subject)', 'hmdia-login-registration' ) ); ?></h2></div><a class="sav-submission-drawer-close" aria-label="<?php esc_attr_e( 'Close submission details', 'hmdia-login-registration' ); ?>" href="<?php echo esc_url( self::filter_url() ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a></header>
+                <header><div><span><?php echo esc_html( $row->form_label ); ?></span><h2><!--email_off--><?php echo esc_html( $row->subject ? $row->subject : __( '(No subject)', 'hmdia-login-registration' ) ); ?><!--/email_off--></h2></div><a class="sav-submission-drawer-close" aria-label="<?php esc_attr_e( 'Close submission details', 'hmdia-login-registration' ); ?>" href="<?php echo esc_url( self::filter_url() ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a></header>
                 <div class="sav-submission-drawer-meta"><span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span><span><?php echo esc_html( get_date_from_gmt( $row->created_at, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></span></div>
-                <div class="sav-submission-sender"><div class="sav-submission-avatar" aria-hidden="true"><?php echo esc_html( strtoupper( substr( $row->sender_name ? $row->sender_name : $row->sender_email, 0, 1 ) ) ); ?></div><div><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><?php if ( is_email( $row->sender_email ) ) : ?><a href="mailto:<?php echo esc_attr( $row->sender_email ); ?>"><?php echo esc_html( $row->sender_email ); ?></a><?php endif; ?></div></div>
-                <dl class="sav-submission-values"><?php foreach ( $payload as $key => $value ) : ?><div><dt><?php echo esc_html( self::field_label( $key, $labels ) ); ?></dt><dd><?php echo nl2br( esc_html( (string) $value ) ); ?></dd></div><?php endforeach; ?></dl>
+                <div class="sav-submission-sender"><div class="sav-submission-avatar" aria-hidden="true"><?php echo esc_html( strtoupper( substr( $row->sender_name ? $row->sender_name : $row->sender_email, 0, 1 ) ) ); ?></div><div><!--email_off--><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><?php if ( is_email( $row->sender_email ) ) : ?><a href="mailto:<?php echo esc_attr( $row->sender_email ); ?>"><?php echo esc_html( $row->sender_email ); ?></a><?php endif; ?><!--/email_off--></div></div>
+                <?php // These Cloudflare HTML markers are scoped to submitted data on this authenticated screen. ?>
+                <dl class="sav-submission-values">
+                    <?php foreach ( $payload as $key => $value ) : ?>
+                        <?php $rows = $tables[ $key ] ?? self::legacy_table_rows( $value, $legacy_tables[ $key ] ?? array() ); ?>
+                        <div><dt><?php echo esc_html( self::field_label( $key, $labels ) ); ?></dt><dd><!--email_off--><?php
+                            if ( $rows ) {
+                                self::stacked_rows( $rows );
+                            } else {
+                                echo nl2br( esc_html( (string) $value ) );
+                            }
+                        ?><!--/email_off--></dd></div>
+                    <?php endforeach; ?>
+                </dl>
                 <?php do_action( 'hmdia_registration_form_submission_attachments', $row ); ?>
                 <div class="sav-submission-delivery"><span class="<?php echo $row->admin_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->admin_email_sent ? __( 'Admin email sent', 'hmdia-login-registration' ) : __( 'Admin email not sent', 'hmdia-login-registration' ) ); ?></span><span class="<?php echo $row->user_email_sent ? 'is-sent' : 'is-failed'; ?>"><i aria-hidden="true"></i><?php echo esc_html( $row->user_email_sent ? __( 'Confirmation sent', 'hmdia-login-registration' ) : __( 'Confirmation not sent', 'hmdia-login-registration' ) ); ?></span></div>
                 <footer><?php if ( 'spam' !== $row->status ) { self::action_form( $row->id, 'spam', __( 'Mark as spam', 'hmdia-login-registration' ) ); } else { self::action_form( $row->id, 'read', __( 'Not spam', 'hmdia-login-registration' ) ); } ?><?php self::action_form( $row->id, 'trash', __( 'Move to trash', 'hmdia-login-registration' ), 'sav-danger-action' ); ?></footer>
@@ -720,11 +860,11 @@ final class HMDIA_Registration_Form_Submissions {
                             <td data-hmdia-submission-column="<?php echo esc_attr( $key ); ?>" <?php echo $preferences[ $key ] ? '' : 'hidden'; ?>>
                                 <?php if ( 'subject' === $key || 'message' === $key ) : ?>
                                     <?php $value = in_array( $key, $contact_fields, true ) && isset( $payload[ $key ] ) && is_scalar( $payload[ $key ] ) ? trim( (string) $payload[ $key ] ) : ''; ?>
-                                    <span class="sav-submission-cell-preview"><?php echo esc_html( '' === $value ? '—' : $value ); ?></span>
+                                    <span class="sav-submission-cell-preview"><!--email_off--><?php echo esc_html( '' === $value ? '—' : $value ); ?><!--/email_off--></span>
                                 <?php elseif ( 'form' === $key ) : ?>
                                     <span class="sav-submission-form-chip"><?php echo esc_html( $row->form_label ); ?></span>
                                 <?php elseif ( 'sender' === $key ) : ?>
-                                    <div class="sav-submission-table-sender"><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><span><?php echo esc_html( $row->sender_email ); ?></span></div>
+                                    <div class="sav-submission-table-sender"><!--email_off--><strong><?php echo esc_html( $row->sender_name ? $row->sender_name : __( 'Anonymous visitor', 'hmdia-login-registration' ) ); ?></strong><span><?php echo esc_html( $row->sender_email ); ?></span><!--/email_off--></div>
                                 <?php elseif ( 'status' === $key ) : ?>
                                     <span class="sav-submission-status is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span>
                                 <?php elseif ( 'date' === $key ) : ?>

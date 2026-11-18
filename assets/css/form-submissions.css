@@ -229,3 +229,33 @@
 @media(max-width:480px) {
     .sav-form-submissions-page .sav-submission-columns-trigger { padding-inline:8px; }
 }
+
+.sav-submission-drawer-panel .sav-submission-stacked-rows {
+    display:grid;
+    gap:12px;
+    min-width:0;
+}
+.sav-submission-drawer-panel .sav-submission-stacked-row {
+    min-width:0;
+    border:1px solid #dbe4ff;
+    border-radius:8px;
+    overflow:hidden;
+}
+.sav-submission-drawer-panel .sav-submission-stacked-heading {
+    margin:0;
+    padding:8px 11px;
+    background:#eef2ff;
+    color:#3730a3;
+    font-size:13px;
+    font-weight:700;
+    line-height:1.35;
+}
+.sav-submission-drawer-panel .sav-submission-stacked-cells {
+    margin:0;
+    padding:8px 11px;
+    list-style:none;
+}
+.sav-submission-drawer-panel .sav-submission-stacked-cell {
+    margin:0;
+    overflow-wrap:anywhere;
+}

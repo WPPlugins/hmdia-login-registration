@@ -8,9 +8,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class HMDIA_Registration_Registration_Access {
     const META_STATUS = 'hmdia_registration_registration_approval_status';
+    // The original completion flag was written when the administrator's mail succeeded.
     const META_PENDING_NOTIFIED = 'hmdia_registration_registration_pending_notified';
     const META_PENDING_USER_NOTIFIED = 'hmdia_registration_registration_pending_user_notified';
     const META_PENDING_NOTIFY_LOCK = 'hmdia_registration_registration_pending_notify_lock';
+    const META_PENDING_ATTEMPTS = 'hmdia_registration_registration_pending_attempts';
+    const PENDING_RETRY_DELAYS = array( 300, 1800, 7200, 43200, 86400 );
     private static $native_validation_email = '';
     private static $custom_validation_active = false;
 
@@ -61,12 +64,16 @@ final class HMDIA_Registration_Registration_Access {
             return new WP_Error( 'hmdia_registration_approval_user', __( 'The registration could not be saved. Please try again.', 'hmdia-login-registration' ) );
         }
         if ( 'admin_approval' === self::mode() ) {
+            if ( self::is_pending( $user_id ) ) {
+                if ( ! self::pending_notifications_finished( $user_id ) ) {
+                    self::schedule_pending_notification( $user_id, 300 );
+                }
+                return true;
+            }
             if ( ! update_user_meta( $user_id, self::META_STATUS, 'pending' ) && ! self::is_pending( $user_id ) ) {
                 return new WP_Error( 'hmdia_registration_approval_save', __( 'The registration approval state could not be saved. Please try again.', 'hmdia-login-registration' ) );
             }
-            delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
-            delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
-            delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
+            self::clear_pending_notification( $user_id );
 
             // Do not send approval emails from inside registration/OTP requests.
             // SMTP/security plugins can terminate or corrupt the JSON response, which
@@ -75,10 +82,7 @@ final class HMDIA_Registration_Registration_Access {
             self::queue_pending_notification( $user_id );
         } else {
             delete_user_meta( $user_id, self::META_STATUS );
-            delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
-            delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
-            delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
-            HMDIA_Registration_Compatibility::delete_transient( self::pending_notification_token_key( $user_id ) );
+            self::clear_pending_notification( $user_id );
         }
         return true;
     }
@@ -97,18 +101,12 @@ final class HMDIA_Registration_Registration_Access {
         if ( ! $user_id || ! self::is_pending( $user_id ) ) {
             return;
         }
-        if ( get_user_meta( $user_id, self::META_PENDING_NOTIFIED, true ) ) {
-            return;
-        }
 
         // Keep a normal cron event as a fallback, but do not depend on WP-Cron.
         // Sites commonly disable visitor-triggered WP-Cron in favour of a server
         // scheduler, so the approval email must also have an immediate separate
         // request path that cannot corrupt the registration/OTP JSON response.
-        $args = array( $user_id );
-        if ( ! HMDIA_Registration_Compatibility::wp_next_scheduled( 'hmdia_registration_registration_pending_notify', $args ) ) {
-            wp_schedule_single_event( time() + 300, 'hmdia_registration_registration_pending_notify', $args );
-        }
+        self::schedule_pending_notification( $user_id, 300 );
 
         if ( ! function_exists( 'wp_remote_post' ) ) {
             return;
@@ -160,41 +158,54 @@ final class HMDIA_Registration_Registration_Access {
         exit;
     }
 
+    private static function schedule_pending_notification( $user_id, $delay ) {
+        $args = array( $user_id );
+        if ( ! HMDIA_Registration_Compatibility::wp_next_scheduled( 'hmdia_registration_registration_pending_notify', $args ) ) {
+            wp_schedule_single_event( time() + $delay, 'hmdia_registration_registration_pending_notify', $args );
+        }
+    }
+
+    private static function pending_notifications_finished( $user_id ) {
+        return ( get_user_meta( $user_id, self::META_PENDING_NOTIFIED, true ) && get_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED, true ) )
+            || absint( get_user_meta( $user_id, self::META_PENDING_ATTEMPTS, true ) ) > count( self::PENDING_RETRY_DELAYS );
+    }
+
+    private static function clear_pending_notification( $user_id ) {
+        delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
+        delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
+        delete_user_meta( $user_id, self::META_PENDING_ATTEMPTS );
+        delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
+        HMDIA_Registration_Compatibility::delete_transient( self::pending_notification_token_key( $user_id ) );
+        HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_registration_pending_notify', array( $user_id ) );
+    }
+
     public static function send_pending_notification_event( $user_id ) {
         $user_id = absint( $user_id );
-        if ( ! $user_id || ! self::is_pending( $user_id ) ) {
+        if ( ! $user_id ) {
             return;
         }
-        if ( get_user_meta( $user_id, self::META_PENDING_NOTIFIED, true ) ) {
-            return;
-        }
-
-        $locked_at = absint( get_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK, true ) );
-        if ( $locked_at && $locked_at > time() - 300 ) {
-            return;
-        }
-        if ( $locked_at ) {
-            delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
-        }
-        if ( ! add_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK, (string) time(), true ) ) {
-            return;
-        }
-
-        $admin_sent = self::notify_pending( $user_id );
-        if ( $admin_sent ) {
-            if ( class_exists( HMDIA_Registration_Features::pro_class( 'activity' ) ) ) {
-                $user = get_user_by( 'id', $user_id );
-                HMDIA_Registration_Features::pro_class( 'activity' )::log( 'registration_pending', 'pending', array( 'user_id' => $user_id, 'user_login' => $user instanceof WP_User ? $user->user_login : '' ) );
+        $result = HMDIA_Registration_Security::with_lock(
+            'registration_decision|' . $user_id,
+            static function () use ( $user_id ) {
+                wp_cache_delete( $user_id, 'user_meta' );
+                if ( ! self::is_pending( $user_id ) || 'admin_approval' !== self::mode() || self::pending_notifications_finished( $user_id ) ) {
+                    return;
+                }
+                $attempts = absint( get_user_meta( $user_id, self::META_PENDING_ATTEMPTS, true ) );
+                update_user_meta( $user_id, self::META_PENDING_ATTEMPTS, $attempts + 1 );
+                // Arm the retry first so a transport failure cannot lose the remaining notice.
+                if ( isset( self::PENDING_RETRY_DELAYS[ $attempts ] ) ) {
+                    self::schedule_pending_notification( $user_id, self::PENDING_RETRY_DELAYS[ $attempts ] );
+                }
+                if ( self::notify_pending( $user_id ) ) {
+                    delete_user_meta( $user_id, self::META_PENDING_ATTEMPTS );
+                    HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_registration_pending_notify', array( $user_id ) );
+                }
             }
-            update_user_meta( $user_id, self::META_PENDING_NOTIFIED, '1' );
-            HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_registration_pending_notify', array( $user_id ) );
-        } else {
-            $args = array( $user_id );
-            if ( ! HMDIA_Registration_Compatibility::wp_next_scheduled( 'hmdia_registration_registration_pending_notify', $args ) ) {
-                wp_schedule_single_event( time() + 300, 'hmdia_registration_registration_pending_notify', $args );
-            }
+        );
+        if ( is_wp_error( $result ) ) {
+            self::schedule_pending_notification( $user_id, 300 );
         }
-        delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
     }
 
     public static function status( $user_id ) {
@@ -345,38 +356,28 @@ final class HMDIA_Registration_Registration_Access {
         if ( ! ( $user instanceof WP_User ) ) {
             return false;
         }
-        $admin_email = class_exists( 'HMDIA_Registration_Settings' ) ? sanitize_email( HMDIA_Registration_Settings::get_saved( 'admin_notify_email' ) ) : '';
-        $admin_email = $admin_email ? $admin_email : sanitize_email( get_option( 'admin_email' ) );
-        $review_url  = add_query_arg( array( 'page' => 'hmdia-registration-settings' ), admin_url( 'admin.php' ) ) . '#users';
-        $admin_sent  = false;
-        if ( $admin_email ) {
-            if ( class_exists( 'HMDIA_Registration_Mailer' ) ) {
-                $admin_sent = (bool) HMDIA_Registration_Mailer::send( $admin_email, 'approval_admin', HMDIA_Registration_Mailer::user_vars( $user, array( 'review_url' => $review_url ) ) );
-            } else {
-                $admin_sent = (bool) wp_mail(
-                    $admin_email,
-                    sprintf( /* translators: 1: site name. */ __( '[%s] Registration approval required', 'hmdia-login-registration' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
-                    sprintf( /* translators: 1: user display name; 2: user email address; 3: account review URL. */ __( '%1$s (%2$s) registered and is waiting for approval.
-
-Approve or reject this account in HMDIA → Users → User Directory: %3$s', 'hmdia-login-registration' ), $user->display_name ? $user->display_name : $user->user_login, $user->user_email, $review_url )
-                );
+        $admin_sent = (bool) get_user_meta( $user_id, self::META_PENDING_NOTIFIED, true );
+        if ( ! $admin_sent ) {
+            $admin_email = sanitize_email( HMDIA_Registration_Settings::get_saved( 'admin_notify_email' ) );
+            $admin_email = $admin_email ? $admin_email : sanitize_email( get_option( 'admin_email' ) );
+            $review_url  = add_query_arg( array( 'page' => 'hmdia-registration-settings' ), admin_url( 'admin.php' ) ) . '#users';
+            $admin_sent  = HMDIA_Registration_Mailer::send( $admin_email, 'approval_admin', HMDIA_Registration_Mailer::user_vars( $user, array( 'review_url' => $review_url ) ) );
+            if ( $admin_sent ) {
+                update_user_meta( $user_id, self::META_PENDING_NOTIFIED, '1' );
+                if ( class_exists( HMDIA_Registration_Features::pro_class( 'activity' ) ) ) {
+                    HMDIA_Registration_Features::pro_class( 'activity' )::log( 'registration_pending', 'pending', array( 'user_id' => $user_id, 'user_login' => $user->user_login ) );
+                }
             }
         }
 
-        if ( ! get_user_meta( $user->ID, self::META_PENDING_USER_NOTIFIED, true ) ) {
-            if ( class_exists( 'HMDIA_Registration_Mailer' ) ) {
-                $user_sent = HMDIA_Registration_Mailer::send( $user->user_email, 'approval_pending_user', HMDIA_Registration_Mailer::user_vars( $user ) );
-            } else {
-                $pending_subject = sprintf( /* translators: 1: site name. */ __( 'Registration received for %s', 'hmdia-login-registration' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
-                $pending_body = sprintf( /* translators: 1: user display name. */ __( 'Hello %s, your account has been created and is waiting for administrator approval.', 'hmdia-login-registration' ), $user->display_name ? $user->display_name : $user->user_login );
-                $user_sent = wp_mail( $user->user_email, $pending_subject, $pending_body );
-            }
+        $user_sent = (bool) get_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED, true );
+        if ( ! $user_sent ) {
+            $user_sent = HMDIA_Registration_Mailer::send( $user->user_email, 'approval_pending_user', HMDIA_Registration_Mailer::user_vars( $user ) );
             if ( $user_sent ) {
-                update_user_meta( $user->ID, self::META_PENDING_USER_NOTIFIED, '1' );
+                update_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED, '1' );
             }
         }
-
-        return $admin_sent;
+        return $admin_sent && $user_sent;
     }
 
     /**
@@ -427,28 +428,14 @@ Approve or reject this account in HMDIA → Users → User Directory: %3$s', 'hm
         if ( is_wp_error( $status ) ) {
             return $status;
         }
-        delete_user_meta( $user_id, self::META_PENDING_NOTIFIED );
-        delete_user_meta( $user_id, self::META_PENDING_USER_NOTIFIED );
-        delete_user_meta( $user_id, self::META_PENDING_NOTIFY_LOCK );
-        HMDIA_Registration_Compatibility::delete_transient( self::pending_notification_token_key( $user_id ) );
-        HMDIA_Registration_Compatibility::wp_clear_scheduled_hook( 'hmdia_registration_registration_pending_notify', array( $user_id ) );
+        self::clear_pending_notification( $user_id );
 
         if ( 'approved' === $status ) {
-            $login_url = class_exists( 'HMDIA_Registration_Settings' ) ? HMDIA_Registration_Settings::auth_page_url( 'login' ) : '';
+            $login_url = HMDIA_Registration_Settings::auth_page_url( 'login' );
             $login_url = $login_url ? $login_url : wp_login_url();
-            if ( class_exists( 'HMDIA_Registration_Mailer' ) ) {
-                HMDIA_Registration_Mailer::send( $user->user_email, 'approval_user', HMDIA_Registration_Mailer::user_vars( $user, array( 'login_url' => $login_url ) ) );
-            } else {
-                $approved_subject = sprintf( /* translators: 1: site name. */ __( 'Your %s account has been approved', 'hmdia-login-registration' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
-                wp_mail( $user->user_email, $approved_subject, sprintf( /* translators: 1: login url. */ __( 'Your account has been approved. You can now sign in: %s', 'hmdia-login-registration' ), $login_url ) );
-            }
+            HMDIA_Registration_Mailer::send( $user->user_email, 'approval_user', HMDIA_Registration_Mailer::user_vars( $user, array( 'login_url' => $login_url ) ) );
         } elseif ( 'rejected' === $status ) {
-            if ( class_exists( 'HMDIA_Registration_Mailer' ) ) {
-                HMDIA_Registration_Mailer::send( $user->user_email, 'approval_rejected_user', HMDIA_Registration_Mailer::user_vars( $user ) );
-            } else {
-                $rejected_subject = sprintf( /* translators: 1: site name. */ __( 'Your registration for %s was not approved', 'hmdia-login-registration' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
-                wp_mail( $user->user_email, $rejected_subject, __( 'Your registration request was reviewed and was not approved. Contact the site administrator if you believe this was a mistake.', 'hmdia-login-registration' ) );
-            }
+            HMDIA_Registration_Mailer::send( $user->user_email, 'approval_rejected_user', HMDIA_Registration_Mailer::user_vars( $user ) );
         }
 
         if ( class_exists( HMDIA_Registration_Features::pro_class( 'activity' ) ) ) {
