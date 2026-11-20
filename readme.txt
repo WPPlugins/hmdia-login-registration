@@ -4,17 +4,17 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.5
+Stable tag: 2.2.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Build custom registration, login, account and contact forms with free Email OTP 2FA. Pro adds passkeys, authenticator apps and SMS OTP 2FA.
+Build custom registration, login, account and contact forms with free Email OTP sign-in and 2FA. Pro adds passkeys, authenticator apps and SMS OTP.
 
 == Description ==
 
 HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
 
-The free plugin works on its own and includes Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds more contact forms with multi-step layouts, separate email and spam protection settings, and submission filtering by form. Pro also adds passkey login, two-factor authentication with passkeys, an authenticator app or SMS OTP, and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
+The free plugin works on its own and includes Email OTP sign-in, Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds more contact forms with multi-step layouts, separate email and spam protection settings, and submission filtering by form. Pro also adds passkey login, two-factor authentication with passkeys, an authenticator app or SMS OTP, and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
 
 = Free features =
 
@@ -25,6 +25,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 * Customizable email templates, branding, previews and test emails.
 * Settings import and export using portable JSON files.
 * Registration email verification using one-time codes or magic links.
+* Passwordless sign-in using Email OTP, with configurable alternative sign-in methods.
 * Email OTP two-factor authentication with recovery codes, required roles and an enrollment grace period.
 * Administrator approval for new registrations.
 * Configurable password requirements.
@@ -41,7 +42,7 @@ The free plugin works on its own and includes Email OTP two-factor authenticatio
 = Pro features =
 
 * Passwordless passkey login and passkey two-factor verification.
-* Passwordless login using Email OTP, magic links or SMS OTP.
+* Passwordless login using magic links or SMS OTP.
 * Additional two-factor methods using an authenticator app or SMS OTP.
 * Google Sign-In for login and registration.
 * Temporary Login Access.
@@ -96,7 +97,7 @@ Yes. You can customize form fields, labels, buttons, colors, spacing and authent
 
 = Do I need Pro to use the plugin? =
 
-No. The free plugin works independently and includes custom forms, registration verification, Email OTP two-factor authentication, recovery codes, email customization, spam protection and contact forms. Pro adds passkeys, authenticator app and SMS OTP two-factor methods, Google Sign-In and advanced session management.
+No. The free plugin works independently and includes custom forms, registration verification, Email OTP sign-in and two-factor authentication, recovery codes, email customization, spam protection and contact forms. Pro adds passkeys, authenticator app and SMS OTP two-factor methods, Google Sign-In and advanced session management.
 
 = Can existing WordPress users sign in? =
 
@@ -154,10 +155,27 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 [Privacy Policy](https://www.twilio.com/en-us/legal/privacy)
 [Terms](https://www.twilio.com/en-us/legal/tos)
 
+== Screenshots ==
+
+1. Front-end login, registration, and contact forms.
+2. Setup wizard.
+3. General settings.
+4. Registration settings with a live form preview.
+5. Form builder with customizable fields and a live preview.
+6. Form submissions dashboard with activity charts and entry filters.
+7. Popup Login form design settings with a live preview.
+8. Email template editor with an Email OTP preview.
+9. User management and account access settings.
+10. Traffic analytics.
+
 == Changelog ==
 
+= 2.2.6 =
+* Improved the dashboard design.
+* Added WordPress admin sidebar shortcuts for General, Forms, Emails, Users, and Tools.
+* General improvements and bug fixes.
+
 = 2.2.5 =
-* Tested with WordPress 7.1.5.
 * Added Table, Heading / HTML, Separator, and Spacer options to the contact Form Builder.
 * Displayed submitted table data as stacked rows in Form Submissions and contact notification emails.
 * Fixed mouse text selection in Form Builder and preserved saved heading colors on published forms.

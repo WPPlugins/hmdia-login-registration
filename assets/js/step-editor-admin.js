@@ -11,6 +11,7 @@
     var renderedState = '';
     var countMarkers = 0;
     var addMarkers = [];
+    var activeDrag = null;
     var resizeObserver = !sharedInserter && typeof ResizeObserver === 'function' ? new ResizeObserver(positionAddMarkers) : null;
 
     if (list) list.classList.add('hmdia-pro-flow-break-list');
@@ -308,8 +309,65 @@
 
     function continuation(step) {
       var element = markerNode();
+      element.setAttribute('data-step-continuation', String(step));
       element.appendChild(node('span', 'hmdia-pro-flow-field-step', options.strings.continuedStep.replace('%s', function () { return textForStep(step); })));
       return element;
+    }
+
+    function stepAtPosition(item) {
+      var step = 1;
+      list.querySelectorAll(marker).forEach(function (divider) {
+        if (item.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_PRECEDING) {
+          var index = divider.getAttribute('data-step-index') || divider.getAttribute('data-step-continuation');
+          if (index) step = Number(index);
+        }
+      });
+      return step;
+    }
+
+    if (list && options.dragHandleSelector) {
+      list.addEventListener('dragstart', function (event) {
+        if (!flow.enabled || flow.steps.length < 2) return;
+        var handle = event.target.closest(options.dragHandleSelector);
+        if (!handle) return;
+        var item = handle.closest(options.rowSelector + ',' + layout);
+        if (item) activeDrag = { item: item, step: stepAtPosition(item) };
+      });
+
+      list.addEventListener('dragover', function (event) {
+        if (!activeDrag) return;
+        var divider = event.target.closest(marker + '[data-step-index]');
+        if (!divider || divider.parentNode !== list) return;
+        event.preventDefault();
+        if (divider.nextElementSibling !== activeDrag.item) divider.after(activeDrag.item);
+      });
+
+      function finishStepDrag() {
+        if (!activeDrag) return;
+        var drag = activeDrag;
+        activeDrag = null;
+        if (!list.contains(drag.item)) return;
+
+        // The builder has placed the row. Read the dividers before refreshing them
+        // from the new assignments, including moves that leave field order intact.
+        var step = stepAtPosition(drag.item);
+        var moved = displayed.filter(function (field) {
+          return drag.item.contains(field.row) && stepFor(field.key) !== step;
+        });
+        if (step !== drag.step && moved.length) {
+          moved.forEach(function (field) { flow.assignments[field.key] = step; });
+          options.refresh();
+          options.change(step);
+          markPreview(step);
+        } else {
+          options.refresh();
+        }
+      }
+
+      // Finish after the form builder has finalized the drop.
+      var form = list.closest('form');
+      form.addEventListener('drop', finishStepDrag);
+      form.addEventListener('dragend', finishStepDrag);
     }
 
     function render() {
@@ -371,6 +429,7 @@
     }
 
     return {
+      isDragging: function () { return activeDrag !== null; },
       sync: function (schema) { fields = schema; render(); },
       updateView: render,
       unavailable: function (after, before) {

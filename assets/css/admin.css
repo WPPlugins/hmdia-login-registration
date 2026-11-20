@@ -1,7 +1,11 @@
 @import url("icon-motion.css?v=2.0.48");
 
+body.toplevel_page_hmdia-registration-settings{
+  --sav-dashboard-background:#F3F5FA;
+  background-color:var(--sav-dashboard-background);
+}
+
 .sav-admin-wrap{
-  max-width:1500px;
   margin:22px 20px 72px 10px;
 }
 
@@ -275,6 +279,9 @@
 .sav-switch i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:.16s}
 .sav-switch input:checked+i{background:#4f46e5}
 .sav-switch input:checked+i:before{transform:translateX(20px)}
+.sav-switch input:disabled+i{background:#f3f4f6}
+.sav-switch input:disabled:checked+i{background:#dad8fb}
+.sav-switch input:disabled+i:before{box-shadow:0 1px 4px rgba(15,23,42,.09)}
 .sav-switch input:focus-visible+i{box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(79,70,229,.28)}
 
 .sav-admin-rule-backdrop{
@@ -3629,7 +3636,6 @@
 .sav-spam-target-card.is-unavailable .sav-spam-target-heading,
 .sav-spam-target-card.is-unavailable .sav-toggle-row{color:#7c8594}
 .sav-spam-target-card.is-unavailable .sav-toggle-row{cursor:not-allowed}
-.sav-spam-target-card.is-unavailable .sav-switch{filter:grayscale(1)}
 .sav-integration-unavailable{display:inline-flex;align-items:center;margin-left:8px;padding:2px 7px;border-radius:999px;background:#eef2f7;color:#64748b;font-size:11px;font-weight:700;line-height:1.4;vertical-align:middle}
 @media(max-width:700px){.sav-form-live-preview-content{padding:10px}.sav-form-preview-frame{height:590px}}
 
@@ -4463,7 +4469,6 @@
 .sav-admin-wrap .sav-nav-pro-badge{margin-left:4px!important}
 .sav-admin-wrap .sav-settings-nav-pro-badge{margin-left:auto!important}
 .sav-admin-wrap .sav-pro-option{opacity:1!important}
-.sav-admin-wrap .sav-pro-option .sav-switch{opacity:.55}
 .sav-admin-wrap .sav-pro-option small{color:#94a3b8!important}
 
 .sav-auth-choice-popover button.is-pro-locked{
@@ -5060,7 +5065,6 @@
 }
 .sav-tabs-list button{font-size:14px!important}
 
-.sav-pro-option.sav-pro-preview-option .sav-switch{opacity:1!important}
 .sav-pro-preview-option .sav-switch input{cursor:pointer}
 .sav-pro-preview-note{
   display:flex;
@@ -5165,7 +5169,6 @@
 .sav-auth-redirect-toggle-row{margin:0!important;padding:11px 12px!important;border:1px solid #dbe4ff!important;border-radius:10px!important;background:#f8faff!important}
 .sav-auth-redirect-toggle-row>span:first-child{display:grid;gap:2px}
 .sav-auth-redirect-toggle-row small{color:#64748b;font-size:11px;line-height:1.4}
-.sav-auth-redirect-toggle-row .sav-switch:has(input:disabled){opacity:.48}
 .sav-auth-redirect-requirements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sav-auth-redirect-requirement{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px;min-width:0;padding:9px 10px;border:1px solid #dbe4ff;border-radius:9px;background:#fff}
 .sav-auth-redirect-requirement>.dashicons{width:16px;height:16px;margin-top:1px;font-size:16px;line-height:16px}
@@ -7946,20 +7949,6 @@
   margin-bottom:0!important;
 }
 
-/* General tab only: a 5px #F0F0F0 separator between major Settings Groups. */
-.sav-admin-wrap .sav-general-settings-panel>.sav-general-block+.sav-general-block,
-.sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="setup"]>.sav-general-block+.sav-general-block{
-  border-top:5px solid #F0F0F0!important;
-}
-
-/* v1.9.241 — 8px General group separators and consistent WooCommerce spam-target structure. */
-.sav-admin-wrap .sav-general-settings-panel>.sav-general-block+.sav-general-block,
-.sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="setup"]>.sav-general-block+.sav-general-block{
-  border-top-width:8px!important;
-  border-top-style:solid!important;
-  border-top-color:#F0F0F0!important;
-}
-
 /* Keep the WooCommerce target column visually identical to HMDIA and WordPress columns.
    Only the unavailable badge and disabled controls communicate that WooCommerce is missing. */
 .sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="spam"] .sav-spam-target-card.is-unavailable{
@@ -7973,16 +7962,14 @@
   color:inherit!important;
 }
 
-/* v1.9.242 — General tab only: 10px group gaps and 30px major-group padding. */
+/* Major settings groups use the dashboard background for their 10px dividers. */
 .sav-admin-wrap .sav-general-settings-panel>.sav-general-block,
 .sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="setup"]>.sav-general-block{
   padding:30px!important;
 }
 .sav-admin-wrap .sav-general-settings-panel>.sav-general-block+.sav-general-block,
 .sav-admin-wrap .sav-general-settings-panel[data-general-settings-panel="setup"]>.sav-general-block+.sav-general-block{
-  border-top-width:10px!important;
-  border-top-style:solid!important;
-  border-top-color:#F0F0F0!important;
+  border-top:10px solid var(--sav-dashboard-background)!important;
 }
 
 /* v1.9.243 — keep OTP settings and SMS message sections 10px apart. */
@@ -10161,6 +10148,12 @@ body.sav-account-preview-modal-open{overflow:hidden!important}
 .sav-admin-wrap .sav-code-delivery-settings-group>.sav-registration-sms-message .sav-registration-sms-message-head h3{
   margin-top:0!important;
 }
+.sav-admin-wrap .sav-otp-settings-description{
+  margin:0 0 12px;
+  color:#475569;
+  font-size:13px;
+  line-height:1.5;
+}
 .sav-admin-wrap .sav-signin-methods-layout{
   grid-template-columns:minmax(0,1.15fr) minmax(230px,.72fr)!important;
   align-items:start!important;
@@ -10827,14 +10820,12 @@ body.sav-account-preview-modal-open{overflow:hidden!important}
 }
 
 
-/* v1.9.361 — responsive dashboard outer spacing: 1% top/right/bottom and 0.1% left.
-   v1.9.370 — cap the fluid plugin dashboard at 1800px while preserving that spacing.
-   v1.9.371 — tighten the dashboard cap to 1500px. */
+/* Fill the available WordPress admin content area with a wider right gutter. */
 .sav-admin-wrap{
   margin:0!important;
-  padding:1% 1% 1% 0.1%!important;
+  padding:1% 2% 1% 0.1%!important;
   width:100%!important;
-  max-width:1500px!important;
+  max-width:none!important;
   box-sizing:border-box!important;
 }
 

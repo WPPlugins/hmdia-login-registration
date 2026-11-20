@@ -311,7 +311,7 @@
 .sav-admin-wrap .hmdia-field-condition-slot .sav-toggle-row>span:first-child{display:inline-flex;align-items:center;gap:8px}
 .sav-admin-wrap .hmdia-field-pro-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 20px;padding:3px;border-radius:50%;background:#0bd608;color:#fff;box-sizing:border-box}
 .sav-admin-wrap .hmdia-field-pro-icon svg{display:block;width:14px;height:14px;fill:currentColor}
-.sav-admin-wrap .hmdia-field-condition-locked .sav-switch{opacity:.55;cursor:not-allowed}
+.sav-admin-wrap .hmdia-field-condition-locked .sav-switch{cursor:not-allowed}
 .sav-admin-wrap .hmdia-field-condition-locked input:disabled{cursor:not-allowed}
 
 /* Conditional field crowns share the canonical Pro popover. */

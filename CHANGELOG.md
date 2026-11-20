@@ -1,3 +1,9 @@
+# 2.2.6
+
+- Include passwordless Email OTP sign-in and alternative sign-in display settings in Free.
+- Reorder the sign-in methods, default method options, and two-factor authentication settings.
+- Update the Black Friday offer to 25% off with code SAVE25.
+
 # 2.2.5
 
 - Align password validation with WordPress and verify successful password changes.
@@ -78,7 +84,7 @@
 - Preserve the verified registration CAPTCHA scope during automatic password sign-in with Traffic & IP Security.
 - Order alternative sign-in methods as Passkey, Google, Magic Link, Email OTP and SMS OTP.
 - Add an Admin Menu & Access Manager promotion to the Feedback tab.
-- Update the HMDIA Pro promotion to the Early Black Friday 20% offer with code SAVE20.
+- Update the HMDIA Pro seasonal promotion.
 
 # 2.2.1 - 2026-11-06
 

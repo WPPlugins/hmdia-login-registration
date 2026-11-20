@@ -477,7 +477,13 @@
 }
 
 /* Primary navigation keeps help links and the version outside the independently scrolling tabs. */
-.sav-admin-wrap .sav-tabs{flex-wrap:nowrap;align-items:center;min-width:0}
+.sav-admin-wrap .sav-tabs{
+  flex-wrap:nowrap;
+  align-items:stretch;
+  min-width:0;
+  padding-block:8px;
+  padding-inline-start:8px;
+}
 .sav-admin-wrap .sav-tabs .sav-tabs-list{flex:1 1 0;min-width:0;overflow-x:auto}
 .sav-admin-wrap .hmdia-registration-header-meta{display:flex;flex:0 0 auto;align-items:center;gap:3px;margin-inline-start:auto;min-width:0}
 .sav-admin-wrap .hmdia-registration-header-documentation{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:36px;box-sizing:border-box;padding:8px 11px;border:0;border-radius:8px;background:transparent;color:#fff;font-size:13px;font-weight:600;line-height:1.25;text-decoration:none;white-space:nowrap;transition:background .15s ease}
@@ -526,3 +532,109 @@
 .sav-admin-wrap .hmdia-registration-header-deal:focus-visible{outline:2px solid #fff;outline-offset:3px;color:#fff}
 .sav-admin-wrap .hmdia-registration-header-deal-discount{display:inline-block;padding:6px 8px;border-radius:6px;background:#d9163a;color:#fff;font-size:12px;font-weight:700;line-height:1.25}
 @media(max-width:1200px){.sav-admin-wrap .sav-tabs{flex-wrap:wrap}.sav-admin-wrap .hmdia-registration-header-meta{flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:4px}}
+
+.sav-admin-wrap{
+  --sav-dashboard-section-radius:12px;
+}
+
+/* Dashboard panels, groups, and navigation surfaces use borders for separation. */
+.sav-admin-wrap .sav-tab :is(
+  .sav-card,
+  .sav-general-settings-panel,
+  .sav-tools-settings-panel,
+  .sav-settings-sidebar,
+  .sav-general-settings-nav,
+  .sav-form-designer-tabs,
+  .sav-form-settings-nav,
+  .sav-form-accordion,
+  .sav-form-settings-content,
+  .sav-form-workspace-view-toggle,
+  .sav-form-live-preview,
+  .sav-account-settings-nav,
+  .sav-account-settings-panel,
+  .sav-account-preview-pane,
+  .sav-popup-preview-shell,
+  .sav-contact-settings-sidebar,
+  .sav-contact-settings-content,
+  .sav-design-template-navigation,
+  .sav-design-template-editor,
+  .sav-design-template-preview,
+  .sav-email-source-tabs,
+  .sav-email-vertical-tabs,
+  .sav-email-nav-card,
+  .sav-email-edit-pane,
+  .sav-email-live-preview,
+  .sav-email-editor .wp-editor-wrap,
+  .sav-user-directory-pro-gate,
+  .sav-auth-activity-pro-gate,
+  .sav-analytics-kpi,
+  .sav-analytics-chart-card,
+  .sav-addon-card,
+  .hmdia-general-feedback__card,
+  .hmdia-general-feedback__resource
+){
+  box-shadow:none!important;
+  border-radius:var(--sav-dashboard-section-radius)!important;
+}
+
+.sav-admin-wrap :is(.sav-tabs,.sav-tabs-list),
+.sav-admin-wrap .sav-tab :is(
+  .sav-general-settings-panel > h2,
+  .sav-tools-settings-panel > .sav-diagnostics-heading,
+  .sav-form-settings-pane-header,
+  .sav-form-settings-panel,
+  .sav-account-settings-panel > h2,
+  .sav-account-preview-shell,
+  .sav-popup-settings-head,
+  .sav-popup-preview-stage,
+  .sav-form-preview-shell,
+  .sav-form-live-preview .sav-form-preview-stage,
+  .sav-auth-inline-preview-stage,
+  .sav-design-template-accordion,
+  .sav-design-preview-stage [data-sav-design-live-preview-shell],
+  .sav-email-edit-pane > .sav-email-template-heading,
+  .sav-email-live-preview-body,
+  .sav-users-view-tabs,
+  .sav-activity-toolbar,
+  .sav-temp-access-heading,
+  .sav-password-code-subgroup,
+  .sav-diagnostic-card,
+  .sav-addons-heading,
+  .sav-addon-promo,
+  .hmdia-general-feedback__card > h2
+){
+  border-radius:var(--sav-dashboard-section-radius)!important;
+}
+
+/* Match the Tools title row: one line of text, 28px padding, and two 1px borders. */
+.sav-admin-wrap .sav-tools-settings-panel > .sav-diagnostics-heading,
+.sav-admin-wrap .sav-general-settings-panel > h2.sav-setup-panel-heading{
+  flex-direction:row;
+  align-items:center;
+  gap:8px;
+  font-size:var(--sav-settings-panel-header-size);
+  line-height:1.25;
+  min-height:calc(1.25em + 30px)!important;
+  padding-block:0!important;
+}
+.sav-admin-wrap .sav-tools-settings-panel > .sav-diagnostics-heading h2{
+  margin:0!important;
+}
+.sav-admin-wrap .sav-diagnostics-heading-actions{
+  width:auto;
+}
+
+/* Use a white canvas around the rendered previews. */
+.sav-admin-wrap :is(
+  .sav-form-live-preview-content,
+  .sav-form-preview-stage,
+  .sav-auth-inline-preview-stage,
+  .sav-account-preview-stage,
+  .sav-popup-preview-content,
+  .sav-contact-preview-stage,
+  .sav-design-preview-stage,
+  .sav-email-live-preview-body
+),
+body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-body,.sav-preview-modal-body){
+  background:#fff!important;
+}

@@ -244,7 +244,7 @@
       return input.value.split(/\r?\n/).map(trim).filter(function (value, index, values) { return value && values.indexOf(value) === index; }).slice(0, 40);
     }
     function refreshFields() {
-      if (!list) return;
+      if (!list || stepEditor.isDragging()) return;
       var found = [];
       if (surface === 'registration') {
         all(list, rowSelector).forEach(function (row) {
@@ -298,6 +298,7 @@
       toggle: enabled,
       guidance: guidance,
       canAdd: editor.getAttribute('data-hmdia-pro-flow-can-add') !== '0',
+      dragHandleSelector: registration ? '[data-ui-field-drag-handle],[data-ui-layout-drag-handle]' : '[data-sav-contact-field-drag-handle],[data-sav-contact-layout-drag-handle]',
       rowFor: rowFor,
       rowSelector: rowSelector,
       keyFor: keyFor,

@@ -1423,7 +1423,7 @@ class HMDIA_Registration_Frontend {
                 'button' => '' !== $custom_button ? $custom_button : __( 'Send Magic Link', 'hmdia-login-registration' ),
                 'note'   => $is_registration
                     ? __( 'No password needed. We’ll send a Magic Link to verify your email and create your account.', 'hmdia-login-registration' )
-                    : __( 'No password needed. We’ll send a Magic Link to finish signing in.', 'hmdia-login-registration' ),
+                    : __( 'No password needed. We’ll email you a magic link to sign in.', 'hmdia-login-registration' ),
             );
         }
 
@@ -1431,7 +1431,7 @@ class HMDIA_Registration_Frontend {
             'button' => '' !== $custom_button ? $custom_button : __( 'Send Email OTP', 'hmdia-login-registration' ),
             'note'   => $is_registration
                 ? __( 'No password needed. We’ll send an Email OTP to verify your email and create your account.', 'hmdia-login-registration' )
-                : __( 'No password needed. We’ll send an Email OTP to finish signing in.', 'hmdia-login-registration' ),
+                : __( 'No password needed. We’ll email you a one-time code to sign in.', 'hmdia-login-registration' ),
         );
     }
 
@@ -1513,13 +1513,13 @@ class HMDIA_Registration_Frontend {
 
     private function signin_method_note( $method ) {
         if ( 'email_code' === $method ) {
-            return __( 'No password needed. We’ll send an Email OTP to finish signing in.', 'hmdia-login-registration' );
+            return __( 'No password needed. We’ll email you a one-time code to sign in.', 'hmdia-login-registration' );
         }
         if ( 'magic_link' === $method ) {
-            return __( 'No password needed. We’ll send a Magic Link to finish signing in.', 'hmdia-login-registration' );
+            return __( 'No password needed. We’ll email you a magic link to sign in.', 'hmdia-login-registration' );
         }
         if ( 'sms_code' === $method ) {
-            return __( 'No password needed. We’ll send an SMS OTP to your phone.', 'hmdia-login-registration' );
+            return __( 'No password needed. We’ll text you a one-time code to sign in.', 'hmdia-login-registration' );
         }
         if ( 'passkey' === $method ) {
             return __( 'Enter your account email, then use your passkey to sign in.', 'hmdia-login-registration' );
@@ -1814,7 +1814,7 @@ class HMDIA_Registration_Frontend {
                             <div id="<?php echo esc_attr( $alternate_methods_id . '-heading' ); ?>" class="ui-auth-method-heading" data-ui-auth-method-heading hidden><?php echo esc_html( $alternate_methods_label ); ?></div>
                             <button id="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" type="button" class="ui-link ui-auth-method-toggle" data-ui-auth-method-toggle aria-expanded="<?php echo 'closed' === $alternate_methods_display ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $alternate_methods_id ); ?>"><?php echo esc_html( $alternate_methods_label ); ?></button>
                             <div id="<?php echo esc_attr( $alternate_methods_id ); ?>" class="ui-auth-method-menu" data-ui-auth-method-menu role="group" aria-labelledby="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" <?php echo 'closed' === $alternate_methods_display ? 'hidden' : ''; ?>>
-                                <?php foreach ( array( 'password', 'passkey', 'providers', 'magic_link', 'email_code', 'sms_code' ) as $signin_method ) : ?>
+                                <?php foreach ( array( 'password', 'email_code', 'sms_code', 'magic_link', 'passkey', 'providers' ) as $signin_method ) : ?>
                                     <?php
                                     if ( 'providers' === $signin_method ) {
                                         $this->render_signin_provider_controls( $signin_provider_controls, $provider_context );
@@ -2919,6 +2919,9 @@ class HMDIA_Registration_Frontend {
         }
 
         if ( ! $show_password ) {
+            if ( 'email_code' === $auth_method && ! $native_woo ) {
+                return $this->begin_email_code_signin( $candidate, $login, $remember, $auth_context, $requested_redirect, $popup_origin );
+            }
             $this->public_passwordless_begin( $candidate, $auth_method, $remember, $auth_context, $requested_redirect, $popup_origin );
         }
 
@@ -3115,6 +3118,32 @@ class HMDIA_Registration_Frontend {
             return $current_url;
         }
         return '';
+    }
+
+    private function begin_email_code_signin( $candidate, $login, $remember, $context, $redirect, $popup_origin ) {
+        $eligible   = $candidate instanceof WP_User && ! is_wp_error( $this->registration_access_login_error( $candidate ) );
+        $unverified = $eligible && '0' === (string) get_user_meta( $candidate->ID, 'hmdia_registration_email_verified', true );
+        $purpose    = ! $eligible ? 'decoy_login' : ( $unverified ? 'registration' : 'login' );
+        $token = HMDIA_Registration_OTP::create_flow( $eligible ? $candidate->ID : 0, $purpose, $remember, array(
+            'return_url'         => $redirect,
+            'sav_context'        => $context,
+            'popup_origin'       => $popup_origin,
+            'public_channel'     => 'email',
+            'public_destination' => $login,
+        ) );
+        $sent = HMDIA_Registration_OTP::send_code( $token, true );
+        if ( is_wp_error( $sent ) ) {
+            HMDIA_Registration_OTP::public_decoy( $token );
+        }
+
+        wp_send_json_success( array(
+            'verification' => true,
+            'token'        => $token,
+            'email'        => $this->passwordless_public_destination( 'email_code', $login ),
+            'channel'      => 'email',
+            'restart_view' => 'login',
+            'message'      => __( 'If an account matches that information, an Email OTP will be sent.', 'hmdia-login-registration' ),
+        ) );
     }
 
     private function public_passwordless_begin( $candidate, $method, $remember, $context, $redirect, $popup_origin ) {

@@ -8,6 +8,7 @@ final class HMDIA_Registration_Form_Submissions {
     /** Request-local proof for rolling back only a just-created Contact row. */
     private static $created_contact_submissions = array();
     private static $view_filters = null;
+    private $page_hook = false;
     private static $form_filter_choices = null;
     private static $contact_fields_for_columns = array();
     private static $historical_field_labels = array();
@@ -353,7 +354,7 @@ final class HMDIA_Registration_Form_Submissions {
         if ( ! HMDIA_Registration_Contact_Form::active() && ! self::has_rows() && count( HMDIA_Registration_Contact_Form::form_choices() ) < 2 ) {
             return;
         }
-        add_submenu_page(
+        $this->page_hook = add_submenu_page(
             'hmdia-registration-settings',
             __( 'Form Submissions', 'hmdia-login-registration' ),
             __( 'Form Submissions', 'hmdia-login-registration' ),
@@ -364,7 +365,7 @@ final class HMDIA_Registration_Form_Submissions {
     }
 
     public function assets( $hook ) {
-        if ( 'hmdia-login_page_hmdia-registration-form-submissions' !== $hook ) {
+        if ( ! $this->page_hook || $this->page_hook !== $hook ) {
             return;
         }
         wp_enqueue_style( 'dashicons' );

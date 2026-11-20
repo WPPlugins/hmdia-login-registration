@@ -21,6 +21,27 @@ final class HMDIA_Registration_Plugin {
         $fresh_install = false === $existing;
         $seed          = is_array( $existing ) ? $existing : array();
 
+        if ( $fresh_install ) {
+            $seed = array(
+                'reg_show_first_name'         => 1,
+                'reg_show_last_name'          => 1,
+                'reg_show_username'           => 1,
+                'reg_required_icon_first_name' => 1,
+                'reg_required_icon_last_name'  => 1,
+                'reg_field_order'              => array(
+                    'layout2:start:registration-names',
+                    'first_name',
+                    'last_name',
+                    'layout2:end:registration-names',
+                    'username',
+                    'email',
+                    'phone',
+                    'password',
+                    'password_confirm',
+                ),
+            );
+        }
+
         update_option( 'hmdia_registration_settings', wp_parse_args( $seed, HMDIA_Registration_Settings::defaults() ) );
 
         if ( $fresh_install ) {

@@ -154,6 +154,14 @@
     var settingsForm = document.querySelector('.sav-settings-form');
     var tabs = document.querySelectorAll('.sav-tabs button[data-tab]');
     var panels = document.querySelectorAll('.sav-tab[data-panel]');
+    var sidebarTabs = new Map();
+    document.querySelectorAll('#toplevel_page_hmdia-registration-settings > .wp-submenu a').forEach(function (link) {
+      var destination = new URL(link.href);
+      if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname ||
+          destination.search !== '?page=hmdia-registration-settings') return;
+      var name = destination.hash ? destination.hash.slice(1) : 'general';
+      if (['general', 'forms', 'emails', 'users', 'tools'].indexOf(name) !== -1) sidebarTabs.set(link, name);
+    });
     var activeInput = settingsForm ? settingsForm.querySelector('[data-sav-active-tab]') : null;
     var headerActions = document.querySelector('[data-sav-header-actions]');
     var activeToolsSection = 'shortcodes';
@@ -341,6 +349,13 @@
         b.setAttribute('aria-selected', selected ? 'true' : 'false');
         b.tabIndex = selected ? 0 : -1;
       });
+      sidebarTabs.forEach(function (section, link) {
+        var selected = section === name;
+        link.classList.toggle('current', selected);
+        link.parentElement.classList.toggle('current', selected);
+        if (selected) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
       panels.forEach(function (p) {
         var selected = p.dataset.panel === name;
         p.classList.toggle('active', selected);
@@ -361,6 +376,13 @@
       tabs[0].parentElement.setAttribute('role', 'tablist');
       tabs[0].parentElement.setAttribute('aria-orientation', 'horizontal');
     }
+    sidebarTabs.forEach(function (name, link) {
+      link.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        activate(name, true);
+      });
+    });
     tabs.forEach(function (b, index) {
       b.addEventListener('click', function () { activate(b.dataset.tab, true); });
       b.addEventListener('keydown', function (event) {
@@ -3781,12 +3803,12 @@
             previewButtonText = customPasswordlessButton || 'Send Magic Link';
             passwordlessNote = prefix === 'reg'
               ? 'No password needed. We’ll send a Magic Link to verify your email and create your account.'
-              : 'No password needed. We’ll send a Magic Link to finish signing in.';
+              : 'No password needed. We’ll email you a magic link to sign in.';
           } else {
             previewButtonText = customPasswordlessButton || 'Send Email OTP';
             passwordlessNote = prefix === 'reg'
               ? 'No password needed. We’ll send an Email OTP to verify your email and create your account.'
-              : 'No password needed. We’ll send an Email OTP to finish signing in.';
+              : 'No password needed. We’ll email you a one-time code to sign in.';
           }
         }
         setPreviewText('[data-preview-button]', previewButtonText);
@@ -7749,7 +7771,9 @@
       var contactEnabled = contactDesigner.querySelector('[name="hmdia_contact[enabled]"]');
       function activateContactPanel(name) {
         if (name === 'fields' && !(contactEnabled && contactEnabled.checked)) name = 'general';
-        if (!contactDesigner.querySelector('[data-sav-contact-settings-panel="' + name + '"]')) name = 'general';
+        if (!Array.prototype.some.call(contactPanels, function (panel) {
+          return panel.getAttribute('data-sav-contact-settings-panel') === name;
+        })) name = 'general';
         contactDesigner.setAttribute('data-active-settings-section', name);
         contactTabs.forEach(function (button) {
           var active = button.getAttribute('data-sav-contact-settings-tab') === name;
@@ -7765,6 +7789,7 @@
           panel.classList.toggle('active', active);
           panel.hidden = !active;
         });
+        savWriteViewState('savFormDesignerSection_contact', name);
       }
       function syncContactOptions() {
         var enabled = !!(contactEnabled && contactEnabled.checked);
@@ -7790,7 +7815,7 @@
       });
       if (contactEnabled) contactEnabled.addEventListener('change', syncContactOptions);
       syncContactOptions();
-      activateContactPanel(requestedContactWebhooks ? 'webhooks' : 'general');
+      activateContactPanel(requestedContactWebhooks ? 'webhooks' : (savReadViewState('savFormDesignerSection_contact') || 'general'));
 
       var contactBuilder = contactDesigner.querySelector('[data-sav-contact-builder]');
       var contactList = contactBuilder ? contactBuilder.querySelector('[data-sav-contact-builder-list]') : null;

@@ -157,7 +157,6 @@
 .sav-admin-wrap .sav-contact-spam-settings .sav-option-label-line{flex-wrap:wrap}
 .sav-admin-wrap .sav-contact-captcha-status{font-size:var(--sav-ui-text-sm,12px)}
 .sav-admin-wrap .sav-contact-captcha-setup{display:inline-block;margin-block-end:10px;color:#4338ca;font-weight:600}
-.sav-admin-wrap .sav-contact-spam-settings .sav-switch input:disabled+i{opacity:.6}
 
 .sav-admin-wrap .sav-contact-row-toggle[aria-expanded="true"]{border:1px solid #4f46e5;color:#3858e9}
 
