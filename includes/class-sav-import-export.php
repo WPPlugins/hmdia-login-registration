@@ -5,6 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Settings portability using Core's sanitized, site-independent schema. */
 final class HMDIA_Registration_Import_Export {
+    private const MAX_FILE_BYTES = 2 * MB_IN_BYTES;
     private static $booted = false;
 
     public static function bootstrap() {
@@ -40,7 +41,7 @@ final class HMDIA_Registration_Import_Export {
         if ( UPLOAD_ERR_OK !== $upload_error ) {
             return new WP_Error( 'upload_failed', __( 'The settings file could not be uploaded.', 'hmdia-login-registration' ) );
         }
-        if ( ! isset( $file['size'] ) || ! is_scalar( $file['size'] ) || ! ctype_digit( (string) $file['size'] ) || (int) $file['size'] <= 0 || (int) $file['size'] > 2 * MB_IN_BYTES ) {
+        if ( ! isset( $file['size'] ) || ! is_scalar( $file['size'] ) || ! ctype_digit( (string) $file['size'] ) || (int) $file['size'] <= 0 || (int) $file['size'] > self::MAX_FILE_BYTES ) {
             return new WP_Error( 'file_too_large', __( 'The settings file must be no larger than 2 MB.', 'hmdia-login-registration' ) );
         }
         $name = isset( $file['name'] ) && is_string( $file['name'] ) ? sanitize_file_name( wp_unslash( $file['name'] ) ) : '';
@@ -51,11 +52,11 @@ final class HMDIA_Registration_Import_Export {
         if ( '' === $temporary_path || ! is_uploaded_file( $temporary_path ) ) {
             return new WP_Error( 'upload_failed', __( 'The settings file could not be verified.', 'hmdia-login-registration' ) );
         }
-        $raw = file_get_contents( $temporary_path, false, null, 0, 2 * MB_IN_BYTES + 1 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $raw = file_get_contents( $temporary_path, false, null, 0, self::MAX_FILE_BYTES + 1 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         if ( false === $raw ) {
             return new WP_Error( 'read_failed', __( 'The settings file could not be read.', 'hmdia-login-registration' ) );
         }
-        if ( strlen( $raw ) > 2 * MB_IN_BYTES ) {
+        if ( strlen( $raw ) > self::MAX_FILE_BYTES ) {
             return new WP_Error( 'file_too_large', __( 'The settings file must be no larger than 2 MB.', 'hmdia-login-registration' ) );
         }
         return HMDIA_Registration_Settings::decode_import_settings( $raw );
@@ -86,9 +87,16 @@ final class HMDIA_Registration_Import_Export {
         if ( is_array( $extensions ) && ! empty( $extensions ) ) {
             $payload['extensions'] = $extensions;
         }
-        $json = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $json = wp_json_encode( $payload, $flags | JSON_PRETTY_PRINT );
+        if ( false !== $json && strlen( $json ) > self::MAX_FILE_BYTES ) {
+            $json = wp_json_encode( $payload, $flags );
+        }
         if ( false === $json ) {
             wp_die( esc_html__( 'The settings export could not be created.', 'hmdia-login-registration' ) );
+        }
+        if ( strlen( $json ) > self::MAX_FILE_BYTES ) {
+            wp_die( esc_html__( 'The settings export exceeds the 2 MB import limit. Reduce the size of the form content before exporting again.', 'hmdia-login-registration' ), '', array( 'response' => 413, 'back_link' => true ) );
         }
 
         nocache_headers();

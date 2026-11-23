@@ -1271,15 +1271,21 @@ class HMDIA_Registration_Registration_Fields {
     }
 
     public static function registration_fields_email_html( $user_id ) {
-        $rows = self::registration_rows( $user_id );
+        return self::registration_email_rows_html( self::registration_rows( $user_id ) );
+    }
+
+    /** Format the same registration details in live emails and their previews. */
+    public static function registration_email_rows_html( $rows ) {
         if ( empty( $rows ) ) {
             return '<p>' . esc_html__( 'No additional registration data was submitted.', 'hmdia-login-registration' ) . '</p>';
         }
-        $html = '<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse">';
+        $html = '';
         foreach ( $rows as $row ) {
-            $html .= '<tr><td style="padding:7px 12px 7px 0;vertical-align:top;font-weight:600;width:36%">' . esc_html( $row['label'] ) . '</td><td style="padding:7px 0;vertical-align:top">' . wp_kses_post( $row['html'] ) . '</td></tr>';
+            $label = rtrim( $row['label'], ': ' );
+            /* translators: %s: registration field label. */
+            $label = sprintf( esc_html__( '%s:', 'hmdia-login-registration' ), esc_html( $label ) );
+            $html .= '<p><strong>' . $label . '</strong> ' . wp_kses_post( $row['html'] ) . '</p>';
         }
-        $html .= '</table>';
         return $html;
     }
 

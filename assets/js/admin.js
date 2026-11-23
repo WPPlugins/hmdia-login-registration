@@ -900,6 +900,7 @@
     var createMissingPagesForm = document.getElementById('sav-create-missing-pages-form');
     var checkPageStatusButton = document.querySelector('[data-sav-check-page-status]');
     var checkPageStatusLabel = checkPageStatusButton ? checkPageStatusButton.querySelector('[data-sav-check-page-status-label]') : null;
+    var pageStatusPasswordProtected = (window.HMDIA_Registration_Admin && window.HMDIA_Registration_Admin.pageStatusPasswordProtected) || 'Password protected';
     function savMissingPageSelects() {
       return Array.prototype.slice.call(document.querySelectorAll('[data-sav-page-setup-row] [data-sav-auth-page-select]')).filter(function (select) {
         var option = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
@@ -917,7 +918,7 @@
     if (createMissingPagesForm && createMissingPagesButton) {
       createMissingPagesForm.addEventListener('submit', function (event) {
         var count = savMissingPageSelects().length || parseInt(createMissingPagesButton.getAttribute('data-sav-missing-page-count') || '0', 10) || 0;
-        if (count > 0 && !window.confirm('Create, publish, or repair ' + count + ' HMDIA page' + (count === 1 ? '' : 's') + '?')) {
+        if (count > 0 && !window.confirm('Prepare ' + count + ' HMDIA page' + (count === 1 ? '' : 's') + '? Newly created pages will be public.')) {
           event.preventDefault();
           return;
         }
@@ -969,11 +970,13 @@
             if (!option) return;
             option.setAttribute('data-sav-page-status', item.status || '');
             option.setAttribute('data-sav-page-shortcode', item.has_shortcode ? '1' : '0');
-            option.setAttribute('data-sav-page-ready', item.published && item.has_shortcode ? '1' : '0');
+            option.setAttribute('data-sav-page-password-protected', item.password_protected ? '1' : '0');
+            option.setAttribute('data-sav-page-ready', item.published && !item.password_protected && item.has_shortcode ? '1' : '0');
             if (option.value !== '0') {
               var label = item.title || option.textContent.split(' — ')[0].trim();
               var requiredShortcode = row ? (row.getAttribute('data-sav-required-shortcode') || '') : '';
               if (item.status !== 'publish') label += ' — ' + (item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : 'Unavailable');
+              else if (item.password_protected) label += ' — ' + pageStatusPasswordProtected;
               else if (!item.has_shortcode) label += ' — Missing ' + requiredShortcode;
               option.textContent = label;
             }
@@ -1026,15 +1029,15 @@
 
       var text = document.createElement('p');
       if (failed > 0) {
-        text.textContent = failed + ' selected HMDIA page' + (failed === 1 ? ' could' : 's could') + ' not be created or repaired. ' + (created + existing) + ' page' + ((created + existing) === 1 ? ' is' : 's are') + ' ready.';
+        text.textContent = failed + ' selected HMDIA page' + (failed === 1 ? ' needs' : 's need') + ' attention. Check that each page exists and its assignment was saved. ' + (created + existing) + ' page' + ((created + existing) === 1 ? ' is' : 's are') + ' ready.';
       } else if (created > 0) {
         var action = status === 'publish' ? 'created and published' : (created === 1 ? 'saved as a draft' : 'saved as drafts');
         text.textContent = created + ' selected HMDIA page' + (created === 1 ? ' was ' : 's were ') + action + '.';
         if (existing > 0) {
-          text.textContent += ' ' + existing + ' existing HMDIA page' + (existing === 1 ? ' was' : 's were') + ' left unchanged.';
+          text.textContent += ' ' + existing + ' existing HMDIA page' + (existing === 1 ? ' was' : 's were') + ' reused.';
         }
       } else if (existing > 0) {
-        text.textContent = 'The selected HMDIA page' + (existing === 1 ? ' already exists and was' : 's already exist and were') + ' left unchanged.';
+        text.textContent = 'The selected HMDIA page' + (existing === 1 ? ' was' : 's were') + ' reused.';
       } else if (selected > 0) {
         text.textContent = 'No new pages were created.';
       } else {
@@ -1119,6 +1122,7 @@
         if (!required) message.textContent = 'Not required';
         else if (!option || option.value === '0') message.textContent = 'Not assigned';
         else if (option.getAttribute('data-sav-page-status') !== 'publish') message.textContent = 'Not published';
+        else if (option.getAttribute('data-sav-page-password-protected') === '1') message.textContent = pageStatusPasswordProtected;
         else if (option.getAttribute('data-sav-page-shortcode') !== '1') message.textContent = 'Missing shortcode';
         else message.textContent = 'Ready';
       }
@@ -5804,6 +5808,27 @@
           (name.indexOf('hmdia_contact[') === 0 && !/^hmdia_contact\[(?:recipient_email|email_(?:admin|user)_)/.test(name));
       }
 
+      function settingsRequestBody(payload) {
+        var entries = Array.from(payload.entries());
+        var limit = Number(HMDIA_Registration_Admin.settingsInputLimit) || 1000;
+        if (entries.length <= limit) return payload;
+
+        // PHP truncates multipart requests with too many inputs. Preserve the
+        // order and repeated names without counting each setting as a POST field.
+        var body = new FormData();
+        var settings = new URLSearchParams();
+        entries.forEach(function (entry) {
+          var name = entry[0], value = entry[1];
+          if (typeof value !== 'string' || ['action', '_wpnonce', '_ajax_nonce', 'nonce'].indexOf(name) !== -1) {
+            body.append(name, value);
+          } else {
+            settings.append(name, value.replace(/\r\n|\r|\n/g, '\r\n'));
+          }
+        });
+        body.set('hmdia_settings_payload', settings.toString());
+        return body;
+      }
+
       function resetMainSaveLoading() {
         if (!mainSaveButton) return;
         mainSaveButton.classList.remove('is-loading', 'is-saved');
@@ -5955,7 +5980,7 @@
         var request = {
           method: 'POST',
           credentials: 'same-origin',
-          body: payload
+          body: settingsRequestBody(payload)
         };
         if (controller) request.signal = controller.signal;
         fetch(HMDIA_Registration_Admin.ajaxUrl, request)
@@ -6038,6 +6063,47 @@
       savScheduleEmailPreview(savActiveEmailPanel(), 20);
     }
 
+    function savEmailRequestData() {
+      var names = new Set(['sav[otp_expiry]']);
+      settingsForm.querySelectorAll('[data-panel="emails"] [name]').forEach(function (field) {
+        names.add(field.name);
+      });
+      var data = new FormData();
+      new FormData(settingsForm).forEach(function (value, name) {
+        if (names.has(name)) data.append(name, value);
+      });
+      return data;
+    }
+
+    var emailLogoMedia = document.querySelector('[data-sav-email-logo-media]');
+    if (emailLogoMedia && window.wp && typeof window.wp.media === 'function') {
+      var emailLogoChoose = emailLogoMedia.querySelector('[data-sav-email-logo-choose]');
+      var emailLogoUrl = emailLogoMedia.parentElement.querySelector('[name="sav[email_logo]"]');
+      var emailLogoFrame;
+      if (emailLogoChoose && emailLogoUrl) {
+        emailLogoMedia.hidden = false;
+        emailLogoChoose.addEventListener('click', function () {
+          if (!emailLogoFrame) {
+            emailLogoFrame = window.wp.media({
+              title: emailLogoChoose.getAttribute('data-media-title'),
+              button: { text: emailLogoChoose.getAttribute('data-media-button') },
+              library: { type: 'image' },
+              multiple: false
+            });
+            emailLogoFrame.on('select', function () {
+              var attachment = emailLogoFrame.state().get('selection').first();
+              if (!attachment || attachment.get('type') !== 'image' || !attachment.get('url')) return;
+              emailLogoUrl.value = attachment.get('url');
+              emailLogoUrl.dispatchEvent(new Event('input', { bubbles: true }));
+              emailLogoUrl.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            emailLogoFrame.on('close', function () { emailLogoChoose.focus(); });
+          }
+          emailLogoFrame.open();
+        });
+      }
+    }
+
     document.querySelectorAll('[data-sav-email-live-preview]').forEach(function (preview) {
       var frame = preview.querySelector('[data-sav-email-preview-frame]');
       var body = preview.querySelector('.sav-email-live-preview-body');
@@ -6112,7 +6178,7 @@
       if (!frame || !emailType) return;
 
       if (window.tinyMCE && typeof window.tinyMCE.triggerSave === 'function') window.tinyMCE.triggerSave();
-      var data = new FormData(settingsForm);
+      var data = savEmailRequestData();
       data.set('action', 'hmdia_registration_email_preview');
       data.set('nonce', HMDIA_Registration_Admin.nonce);
       data.set('email_type', emailType);
@@ -6176,7 +6242,7 @@
           status.textContent = '';
         }
 
-        var data = new FormData(settingsForm);
+        var data = savEmailRequestData();
         data.set('action', 'hmdia_registration_send_test_email');
         data.set('nonce', HMDIA_Registration_Admin.testEmailNonce || '');
 

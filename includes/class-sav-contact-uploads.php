@@ -82,7 +82,7 @@ final class HMDIA_Registration_Contact_Uploads {
         $actual = '';
         if ( function_exists( 'finfo_open' ) ) {
             $info = finfo_open( FILEINFO_MIME_TYPE );
-            if ( $info ) { $actual = finfo_file( $info, $path ); finfo_close( $info ); }
+            if ( $info ) { $actual = finfo_file( $info, $path ); }
         } elseif ( function_exists( 'mime_content_type' ) ) {
             $actual = mime_content_type( $path );
         }

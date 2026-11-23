@@ -1,3 +1,9 @@
+# 2.2.7
+
+- Preserve the visibility of existing pages when creating missing account pages.
+- Preserve settings when saving large forms on hosts with a low PHP input limit.
+- Show a database compatibility notice in HMDIA admin screens on SQLite installations.
+
 # 2.2.6
 
 - Include passwordless Email OTP sign-in and alternative sign-in display settings in Free.

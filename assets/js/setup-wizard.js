@@ -373,7 +373,9 @@
   function setPagesReady(ready) {
     pagesReady = !!ready;
     if (pagesReadyBox) pagesReadyBox.classList.toggle('is-ready', pagesReady);
-    if (pagesReadyText) pagesReadyText.textContent = pagesReady ? 'All HMDIA pages are ready.' : 'Missing pages can be created and published automatically.';
+    if (pagesReadyText) pagesReadyText.textContent = pagesReady
+      ? (wizardSelectText.pagesReady || 'All HMDIA pages are ready.')
+      : (wizardSelectText.pagesNeeded || 'The wizard can reuse published pages or create new public pages.');
     var readyIcon = pagesReadyBox ? pagesReadyBox.querySelector('.dashicons') : null;
     if (readyIcon) {
       readyIcon.classList.toggle('dashicons-yes-alt', pagesReady);

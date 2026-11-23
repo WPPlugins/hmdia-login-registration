@@ -232,6 +232,38 @@
       });
     }
 
+    function stepStyleToggle() {
+      var picker = node('div', 'hmdia-pro-step-style');
+      picker.setAttribute('data-hmdia-step-style', '');
+      picker.setAttribute('role', 'group');
+      picker.setAttribute('aria-label', options.strings.stepStyle);
+      var choices = [
+        ['progress', options.strings.progressStyle],
+        ['numbered', options.strings.numberedStyle]
+      ];
+      var controls = choices.map(function (choice) {
+        var control = node('button', 'hmdia-pro-step-style-choice', choice[1]);
+        control.type = 'button';
+        control.setAttribute('data-hmdia-step-style-value', choice[0]);
+        control.addEventListener('click', function () {
+          if (options.styleInput.value === choice[0]) return;
+          options.styleInput.value = choice[0];
+          setPressed();
+          options.styleInput.dispatchEvent(new Event('change', { bubbles: true }));
+          options.onStyleChange();
+        });
+        picker.appendChild(control);
+        return control;
+      });
+      function setPressed() {
+        controls.forEach(function (control) {
+          control.setAttribute('aria-pressed', String(control.getAttribute('data-hmdia-step-style-value') === options.styleInput.value));
+        });
+      }
+      setPressed();
+      return picker;
+    }
+
     function divider(step) {
       var element = markerNode();
       if (step === 1) element.classList.add('is-primary-step');
@@ -242,7 +274,9 @@
       var edit = button(options.strings.renameStep, 'edit', showEditor);
       edit.setAttribute('aria-label', options.strings.renameNamedStep.replace('%s', function () { return titleFor(step); }));
       edit.setAttribute('aria-expanded', 'false');
-      bar.append(preview, edit);
+      bar.appendChild(preview);
+      if (step === 1 && options.styleInput) bar.appendChild(stepStyleToggle());
+      bar.appendChild(edit);
 
       if (step > 1) {
         var remove = button(options.strings.removeStep, 'remove', function () { removeStep(step); }, 'hmdia-pro-condition-button is-remove');

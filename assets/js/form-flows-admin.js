@@ -13,6 +13,7 @@
   function initialize(editor) {
     if (editor.hmdiaProFlowEditor) return;
     var surface = editor.getAttribute('data-hmdia-pro-flow-editor'), payload = editor.querySelector('[data-hmdia-pro-flow-payload]'), enabled = editor.querySelector('[data-hmdia-pro-flow-enabled]'), guidance = editor.querySelector('[data-hmdia-pro-flow-break-guidance]'), conditionRoot = editor.querySelector('[data-hmdia-pro-flow-conditions]'), form = editor.closest('form'), schema, flow;
+    var styleInput = editor.querySelector('[data-hmdia-pro-flow-style]');
     if (!payload || !form || !window.HMDIA_Pro_StepEditor) return;
     try { schema = JSON.parse(editor.getAttribute('data-hmdia-pro-flow-schema')); flow = JSON.parse(payload.value); } catch (error) { return; }
     if (!Array.isArray(schema) || !flow || !Array.isArray(flow.steps) || !flow.assignments) return;
@@ -48,6 +49,7 @@
     function fieldsMap() { var fields = Object.create(null); schema.forEach(function (field) { fields[field.key] = field; }); return fields; }
     function updatePreview() {
       var detail = { surface: surface, formId: editor.getAttribute('data-hmdia-pro-flow-contact-id') || '0', flow: flow, schema: schema, step: previewStep };
+      if (styleInput) detail.stepStyle = styleInput.value;
       if (window.HMDIA_Pro_FormFlows && typeof window.HMDIA_Pro_FormFlows.preview === 'function') window.HMDIA_Pro_FormFlows.preview(document, detail);
       previewFrames().forEach(function (frame) { try { if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'hmdiaProFormFlowPreview', detail: detail }, frame.hasAttribute('sandbox') && !frame.sandbox.contains('allow-same-origin') ? '*' : window.location.origin); } catch (error) {} });
     }
@@ -294,6 +296,8 @@
     var stepEditor = window.HMDIA_Pro_StepEditor(list, flow, {
       maxSteps: Number(editor.getAttribute('data-hmdia-pro-flow-max-steps')) || 8,
       strings: strings,
+      styleInput: styleInput,
+      onStyleChange: schedulePreview,
       id: editor.id || (enabled && enabled.id),
       toggle: enabled,
       guidance: guidance,

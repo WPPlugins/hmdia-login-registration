@@ -162,13 +162,23 @@
       rows.push({ key: field.key, field: field, row: row, step: step, active: true }); seen.push(row);
     });
     if (!rows.length) return;
-    var progress = null, caption = null, track = null, fill = null, navigation = null, back = null, next = null;
+    var progress = null, caption = null, track = null, fill = null, stepsList = null, renderedSteps = '', navigation = null, back = null, next = null;
     if (stepped) {
       progress = document.createElement('div'); progress.className = 'hmdia-pro-flow-progress';
       progress.setAttribute('role', 'group'); progress.setAttribute('aria-label', config.strings.progress);
       caption = document.createElement('p'); caption.className = 'hmdia-pro-flow-caption'; caption.id = id + '-caption'; caption.setAttribute('role', 'status'); caption.setAttribute('aria-live', 'polite');
-      track = document.createElement('div'); track.className = 'hmdia-pro-flow-track'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-labelledby', caption.id); track.setAttribute('aria-valuemin', '1');
-      fill = document.createElement('span'); track.appendChild(fill); progress.appendChild(caption); progress.appendChild(track); form.insertBefore(progress, form.firstChild);
+      progress.appendChild(caption);
+      if (config.stepStyle === 'numbered') {
+        progress.classList.add('hmdia-pro-flow-numbered');
+        stepsList = document.createElement('ol');
+        stepsList.className = 'hmdia-pro-flow-step-list';
+        stepsList.setAttribute('role', 'list');
+        progress.appendChild(stepsList);
+      } else {
+        track = document.createElement('div'); track.className = 'hmdia-pro-flow-track'; track.setAttribute('role', 'progressbar'); track.setAttribute('aria-labelledby', caption.id); track.setAttribute('aria-valuemin', '1');
+        fill = document.createElement('span'); track.appendChild(fill); progress.appendChild(track);
+      }
+      form.insertBefore(progress, form.firstChild);
       navigation = document.createElement('div'); navigation.className = 'hmdia-pro-flow-navigation';
       back = document.createElement('button'); back.type = 'button'; back.className = 'hmdia-pro-flow-back'; back.textContent = config.strings.back;
       next = document.createElement('button'); next.type = 'button'; next.className = 'hmdia-pro-flow-next'; next.textContent = config.strings.next;
@@ -227,6 +237,36 @@
       var target = active.length ? active[0].row.querySelector('input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])') : stepped && !next.hidden ? next : form.querySelector('.ui-submit');
       focusControl(target, active.length ? active[0].row : form);
     }
+    function updateProgress(index) {
+      var status = config.strings.step + ' ' + (index + 1) + ' ' + config.strings.of + ' ' + currentSteps.length + ': ' + config.steps[current - 1];
+      if (caption.textContent !== status) caption.textContent = status;
+      if (!stepsList) {
+        track.setAttribute('aria-valuemax', String(currentSteps.length)); track.setAttribute('aria-valuenow', String(index + 1)); track.setAttribute('aria-valuetext', config.steps[current - 1]); fill.style.width = ((index + 1) * 100 / currentSteps.length) + '%';
+        return;
+      }
+      var signature = currentSteps.join(',');
+      if (renderedSteps !== signature) {
+        stepsList.textContent = '';
+        stepsList.classList.toggle('has-multiple-steps', currentSteps.length > 2);
+        currentSteps.forEach(function (step, position) {
+          var item = document.createElement('li');
+          var number = document.createElement('span');
+          var label = document.createElement('span');
+          number.className = 'hmdia-pro-flow-step-number';
+          number.setAttribute('aria-hidden', 'true');
+          number.textContent = String(position + 1);
+          label.className = 'hmdia-pro-flow-step-title';
+          label.textContent = config.steps[step - 1];
+          item.append(number, label);
+          stepsList.appendChild(item);
+        });
+        renderedSteps = signature;
+      }
+      Array.prototype.forEach.call(stepsList.children, function (item, position) {
+        if (position === index) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+      });
+    }
     function show(step, focus) {
       if (stepped) {
         currentSteps = availableSteps(); current = Math.min(config.steps.length, Math.max(1, Number(step) || 1));
@@ -235,8 +275,7 @@
         extras.forEach(function (node) { setHidden(node, current !== config.steps.length); });
         var index = currentSteps.indexOf(current);
         back.hidden = index <= 0; next.hidden = current === config.steps.length;
-        caption.textContent = config.strings.step + ' ' + (index + 1) + ' ' + config.strings.of + ' ' + currentSteps.length + ': ' + config.steps[current - 1];
-        track.setAttribute('aria-valuemax', String(currentSteps.length)); track.setAttribute('aria-valuenow', String(index + 1)); track.setAttribute('aria-valuetext', config.steps[current - 1]); fill.style.width = ((index + 1) * 100 / currentSteps.length) + '%';
+        updateProgress(index);
         form.setAttribute('data-hmdia-flow-current-step', String(current));
       }
       layouts.forEach(function (layout) { var owned = rows.filter(function (item) { return layout.contains(item.row); }); setHidden(layout, owned.length > 0 && owned.every(function (item) { return !item.active || stepped && item.step !== current; })); });
@@ -305,6 +344,7 @@
       if (!config.preview || config.surface !== detail.surface || (config.formId || '0') !== (detail.formId || '0') || parentOrigin !== undefined && (!config.parentOrigin || config.parentOrigin !== parentOrigin)) return;
       if (marker.hmdiaProFlow) marker.hmdiaProFlow.destroy();
       config.enabled = detail.flow.enabled; config.steps = detail.flow.steps; config.assignments = detail.flow.assignments; config.fields = detail.schema; config.conditions = detail.flow.conditions || Object.create(null);
+      if (detail.stepStyle === 'numbered' || detail.stepStyle === 'progress') config.stepStyle = detail.stepStyle;
       marker.setAttribute('data-hmdia-pro-flow-config', JSON.stringify(config));
       setup(marker);
       if (config.enabled && marker.hmdiaProFlow && Number.isInteger(detail.step) && detail.step > 0 && detail.step <= config.steps.length) {

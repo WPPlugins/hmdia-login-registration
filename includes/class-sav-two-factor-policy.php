@@ -83,15 +83,21 @@ final class HMDIA_Registration_Two_Factor_Policy {
             return new WP_Error( 'hmdia_2fa_policy_callback', __( 'Security settings could not be checked. Please try again.', 'hmdia-login-registration' ) );
         }
         if ( self::$policy_depth || self::$update_lock ) { return call_user_func( $callback ); }
-        return HMDIA_Registration_Security::with_lock( self::policy_scope(), static function () use ( $callback ) {
-            self::$policy_depth++;
-            // PHP exit bypasses finally; retain the lock name for shutdown cleanup.
-            self::$callback_lock = self::policy_lock_name();
+        $lock = HMDIA_Registration_Security::acquire_lock( self::policy_scope() );
+        if ( is_wp_error( $lock ) ) { return $lock; }
+        self::$policy_depth++;
+        // PHP exit bypasses finally; retain the lock for shutdown cleanup.
+        self::$callback_lock = $lock;
+        try {
             self::refresh_settings_cache();
             self::$policy_original_settings = get_option( self::SETTINGS_OPTION, false );
-            try { return call_user_func( $callback ); }
-            finally { self::$policy_depth--; self::$callback_lock = ''; self::$policy_original_settings = null; }
-        } );
+            return call_user_func( $callback );
+        } finally {
+            self::$policy_depth--;
+            self::$callback_lock = '';
+            self::$policy_original_settings = null;
+            HMDIA_Registration_Security::release_lock( $lock );
+        }
     }
 
     /** Restore only the exact policy captured before this still-locked transaction. */
@@ -114,11 +120,6 @@ final class HMDIA_Registration_Two_Factor_Policy {
     }
 
     private static function policy_scope() { return 'hmdia-2fa-policy:' . get_current_blog_id(); }
-
-    private static function policy_lock_name() {
-        $scope = HMDIA_Registration_Compatibility::legacy_lock_scope( self::policy_scope() );
-        return 'sav_' . substr( hash( 'sha256', $scope ), 0, 52 );
-    }
 
     private static function refresh_settings_cache() {
         // Enrollment checks must observe settings committed by the previous lock holder.
@@ -288,15 +289,12 @@ final class HMDIA_Registration_Two_Factor_Policy {
         if ( $new === $old ) { return $new; }
         $acquired_here = false;
         if ( ! self::$policy_depth && ! self::$update_lock ) {
-            global $wpdb;
-            $name = self::policy_lock_name();
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Same short advisory lock used by enrollment; retained until the option commits.
-            $acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, 2 ) );
-            if ( '1' !== (string) $acquired ) {
+            $lock = HMDIA_Registration_Security::acquire_lock( self::policy_scope() );
+            if ( is_wp_error( $lock ) ) {
                 self::$last_error = new WP_Error( 'hmdia_2fa_policy_busy', __( 'Security settings are being updated. Please try saving again.', 'hmdia-login-registration' ) );
                 return $old;
             }
-            self::$update_lock = $name;
+            self::$update_lock = $lock;
             $acquired_here = true;
             self::refresh_settings_cache();
             // A stale writer must not replace a newer policy committed before this lock.
@@ -327,23 +325,19 @@ final class HMDIA_Registration_Two_Factor_Policy {
     public static function release_update_lock() {
         if ( self::legacy_policy_available() ) { return HMDIA_Login_Pro_Method_Usage::release_update_lock(); }
         if ( ! self::$update_lock ) { return; }
-        global $wpdb;
-        $name = self::$update_lock;
+        $lock = self::$update_lock;
         self::$update_lock = '';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the connection-scoped policy lock acquired above.
-        $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+        HMDIA_Registration_Security::release_lock( $lock );
     }
 
     public static function release_policy_locks() {
         if ( self::legacy_policy_available() ) { return HMDIA_Login_Pro_Method_Usage::release_policy_locks(); }
         self::release_update_lock();
         if ( ! self::$callback_lock ) { return; }
-        global $wpdb;
-        $name = self::$callback_lock;
+        $lock = self::$callback_lock;
         self::$callback_lock = '';
         self::$policy_depth = 0;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Release a callback lock when PHP exit bypassed its finally block.
-        $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+        HMDIA_Registration_Security::release_lock( $lock );
     }
 
     /** SQL limits candidates to enrolled-data holders; each batch is bounded. */

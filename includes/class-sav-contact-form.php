@@ -51,6 +51,7 @@ final class HMDIA_Registration_Contact_Form {
             'title'                   => __( 'Contact us', 'hmdia-login-registration' ),
             'subtitle'                => __( 'Send us a message and we will get back to you.', 'hmdia-login-registration' ),
             'button'                  => __( 'Send message', 'hmdia-login-registration' ),
+            'step_style'              => 'progress',
             'success_message'         => __( 'Thanks — your message has been sent.', 'hmdia-login-registration' ),
             'recipient_email'         => sanitize_email( get_option( 'admin_email' ) ),
             'store_submissions'       => 1,
@@ -584,6 +585,8 @@ final class HMDIA_Registration_Contact_Form {
             $default = self::settings();
             $email_settings = HMDIA_Registration_Contact_Emails::effective_settings( $form_id, $default );
             $settings = array_replace( $default, $record['settings'], $email_settings, self::spam_settings( $record['settings'] ) );
+            // Additional forms own this preference. Older records default to the progress bar.
+            $settings['step_style'] = 'numbered' === ( $record['settings']['step_style'] ?? '' ) ? 'numbered' : 'progress';
             foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
                 $settings[ $key ] = self::supports_email_copies( $form_id ) ? self::stored_email_copy_list( $email_settings[ $key ] ?? '' ) : '';
             }
@@ -756,6 +759,18 @@ final class HMDIA_Registration_Contact_Form {
         return isset( $countries[ $registration_country ] ) ? $registration_country : HMDIA_Registration_Registration_Fields::default_country();
     }
 
+    /** Preserve existing byte limits without cutting a UTF-8 character in half. */
+    public static function limit_text_bytes( $value, $byte_limit ) {
+        $prefix = substr( $value, 0, $byte_limit );
+        $checked = wp_check_invalid_utf8( $prefix );
+        // A truncated UTF-8 character can leave up to three bytes at the end.
+        for ( $removed = 0; $removed < 3 && '' === $checked && '' !== $prefix; ++$removed ) {
+            $prefix = substr( $prefix, 0, -1 );
+            $checked = wp_check_invalid_utf8( $prefix );
+        }
+        return $checked;
+    }
+
     private static function sanitize_fields( $raw_fields ) {
         if ( ! is_array( $raw_fields ) ) { return self::default_fields(); }
         $repaired = false;
@@ -800,7 +815,7 @@ final class HMDIA_Registration_Contact_Form {
                 if ( is_scalar( $option ) ) {
                     $option = trim( sanitize_text_field( (string) $option ) );
                     if ( '' !== $option ) {
-                        $options[] = substr( $option, 0, 120 );
+                        $options[] = self::limit_text_bytes( $option, 120 );
                     }
                 }
             }
@@ -824,7 +839,7 @@ final class HMDIA_Registration_Contact_Form {
                 $layout = '';
                 $column = 0;
             }
-            $placeholder = isset( $raw['placeholder'] ) ? substr( sanitize_text_field( (string) $raw['placeholder'] ), 0, 140 ) : '';
+            $placeholder = isset( $raw['placeholder'] ) ? self::limit_text_bytes( sanitize_text_field( (string) $raw['placeholder'] ), 140 ) : '';
             if ( 'tel' === $type && in_array( trim( $placeholder ), array( 'Optional', __( 'Optional', 'hmdia-login-registration' ) ), true ) ) {
                 $placeholder = '';
             }
@@ -879,6 +894,36 @@ final class HMDIA_Registration_Contact_Form {
         return HMDIA_Registration_Field_Keys::suggest_existing( $fields, 'contact' );
     }
 
+    /** Validate a portable snapshot without repairing or renaming its stored field keys. */
+    public static function portable_field_definitions( $fields ) {
+        if ( ! is_array( $fields ) || array_values( $fields ) !== $fields || count( $fields ) > 30 ) {
+            return null;
+        }
+        $array_keys = array( 'options', 'key_aliases', 'address_parts', 'table_columns', 'table_rows' );
+        foreach ( $fields as $field ) {
+            if ( ! is_array( $field ) ) { return null; }
+            foreach ( $field as $key => $value ) {
+                if ( in_array( $key, $array_keys, true ) ? ! is_array( $value ) : ! is_scalar( $value ) ) {
+                    return null;
+                }
+            }
+        }
+        $clean = self::sanitize_fields( $fields );
+        if ( $clean != $fields || is_wp_error( HMDIA_Registration_Field_Keys::resolve( $clean, array(), 'contact', true ) ) ) {
+            return null;
+        }
+        return $clean;
+    }
+
+    /** Compare the full stored definition, with the same labels, defaults and layout as a fresh site. */
+    public static function has_stock_field_definitions( $settings ) {
+        if ( false === $settings ) { return true; }
+        if ( ! is_array( $settings ) ) { return false; }
+        if ( ! array_key_exists( 'fields', $settings ) ) { return true; }
+        $defaults = self::default_fields();
+        return $defaults === $settings['fields'] || self::sanitize_fields( $defaults ) === $settings['fields'];
+    }
+
     public static function validate_field_keys( $error ) {
         if ( is_wp_error( $error ) || ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( HMDIA_Registration_Security::nonce_value(), 'sav_save_settings' ) ) {
             return $error;
@@ -914,11 +959,12 @@ final class HMDIA_Registration_Contact_Form {
         $defaults = self::defaults();
         $raw = is_array( $raw ) ? $raw : array();
         $out = array_replace( $defaults, self::spam_settings( $raw ) );
+        $out['step_style'] = 'numbered' === ( $raw['step_style'] ?? '' ) ? 'numbered' : 'progress';
         foreach ( array( 'enabled', 'store_submissions', 'email_admin_active', 'email_user_active' ) as $key ) {
             $out[ $key ] = ! empty( $raw[ $key ] ) ? 1 : 0;
         }
         foreach ( array( 'title', 'subtitle', 'button', 'success_message' ) as $key ) {
-            $out[ $key ] = isset( $raw[ $key ] ) ? substr( sanitize_text_field( (string) $raw[ $key ] ), 0, 240 ) : $defaults[ $key ];
+            $out[ $key ] = isset( $raw[ $key ] ) ? self::limit_text_bytes( sanitize_text_field( (string) $raw[ $key ] ), 240 ) : $defaults[ $key ];
         }
         $recipient = isset( $raw['recipient_email'] ) ? sanitize_email( (string) $raw['recipient_email'] ) : '';
         $out['recipient_email'] = is_email( $recipient ) ? $recipient : sanitize_email( get_option( 'admin_email' ) );
@@ -959,7 +1005,7 @@ final class HMDIA_Registration_Contact_Form {
             $out[ $key ] = HMDIA_Registration_Security::sanitize_design_color( $raw[ $key ] ?? '' ) ?: $defaults[ $key ];
         }
         foreach ( array( 'email_admin_subject', 'email_user_subject' ) as $key ) {
-            $out[ $key ] = isset( $raw[ $key ] ) ? substr( sanitize_text_field( (string) $raw[ $key ] ), 0, 240 ) : $defaults[ $key ];
+            $out[ $key ] = isset( $raw[ $key ] ) ? self::limit_text_bytes( sanitize_text_field( (string) $raw[ $key ] ), 240 ) : $defaults[ $key ];
         }
         foreach ( array( 'email_admin_body', 'email_user_body' ) as $key ) {
             $out[ $key ] = isset( $raw[ $key ] ) ? wp_kses_post( (string) $raw[ $key ] ) : $defaults[ $key ];
@@ -1000,6 +1046,7 @@ final class HMDIA_Registration_Contact_Form {
         if ( ! array_key_exists( 'recipient_email', $raw ) ) {
             $raw['recipient_email'] = $current['recipient_email'];
         }
+        $raw['step_style'] = $raw['step_style'] ?? $current['step_style'];
         $raw += array_intersect_key( $current, self::SPAM_DEFAULTS );
         foreach ( self::COPY_RECIPIENT_KEYS as $key ) {
             if ( ! array_key_exists( $key, $raw ) ) {
@@ -1691,7 +1738,7 @@ final class HMDIA_Registration_Contact_Form {
             case 'tel':
                 // Older cached forms submit only the original contact_fields value.
                 if ( ! array_key_exists( $key, $phone_local ) ) {
-                    return substr( sanitize_text_field( $raw ), 0, 500 );
+                    return self::limit_text_bytes( sanitize_text_field( $raw ), 500 );
                 }
                 $countries = HMDIA_Registration_Registration_Fields::countries();
                 $country = isset( $phone_countries[ $key ] ) ? strtoupper( trim( wp_unslash( (string) $phone_countries[ $key ] ) ) ) : self::phone_default_country( isset( $field['default_country'] ) ? $field['default_country'] : '' );
@@ -1702,7 +1749,13 @@ final class HMDIA_Registration_Contact_Form {
                 if ( '' === $local ) {
                     return '';
                 }
-                $phone = strlen( $local ) <= 120 ? HMDIA_Registration_SMS::normalize_phone( '+' === substr( $local, 0, 1 ) ? $local : $countries[ $country ]['dial'] . $local ) : '';
+                $number = $local;
+                if ( '+' !== $local[0] ) {
+                    // The UK national trunk prefix is omitted after +44. Other countries can retain a significant zero.
+                    $national = 'GB' === $country ? preg_replace( '/^\D*0(?=\D*[1-9])/', '', $local ) : $local;
+                    $number = $countries[ $country ]['dial'] . $national;
+                }
+                $phone = strlen( $local ) <= 120 ? HMDIA_Registration_SMS::normalize_phone( $number ) : '';
                 return '' !== $phone ? $phone : new WP_Error( 'hmdia_contact_phone', sprintf( /* translators: %s: contact field label. */ __( 'Enter a valid phone number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
             case 'radio':
             case 'select':
@@ -1712,7 +1765,7 @@ final class HMDIA_Registration_Contact_Form {
             case 'url':
                 return esc_url_raw( $raw, array( 'http', 'https' ) );
             case 'textarea':
-                return substr( sanitize_textarea_field( $raw ), 0, 10000 );
+                return self::limit_text_bytes( sanitize_textarea_field( $raw ), 10000 );
             case 'number':
                 return is_numeric( $raw ) ? (string) (float) $raw : '';
             case 'date':
@@ -1720,7 +1773,7 @@ final class HMDIA_Registration_Contact_Form {
             case 'checkbox':
                 return '' !== $raw ? __( 'Yes', 'hmdia-login-registration' ) : '';
             default:
-                return substr( sanitize_text_field( $raw ), 0, 500 );
+                return self::limit_text_bytes( sanitize_text_field( $raw ), 500 );
         }
     }
 
@@ -2036,7 +2089,10 @@ final class HMDIA_Registration_Contact_Form {
          */
         do_action( 'hmdia_registration_contact_form_completed', $event_values, $submission_id, $form_id );
 
-        $message = ( $form_id || $admin_sent ) ? $settings['success_message'] : __( 'Thanks — your message has been received.', 'hmdia-login-registration' );
+        $message = $settings['success_message'];
+        if ( ! $form_id && ! $admin_sent && '' === $message ) {
+            $message = __( 'Thanks — your message has been received.', 'hmdia-login-registration' );
+        }
         wp_send_json_success( array( 'message' => $message ) );
     }
 

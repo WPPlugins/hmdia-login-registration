@@ -26,7 +26,7 @@ class HMDIA_Registration_Settings {
     use HMDIA_Registration_Settings_Wizard;
     private $info_help_index = 0;
     private static $preview_overrides = array();
-    private static $preview_passkey_enabled = null;
+    private static $preview_passkey_enabled = array();
     private static $admin_page_suggestions = array();
     private static $defaults_cache = null;
     private static $value_cache = array();
@@ -281,6 +281,14 @@ class HMDIA_Registration_Settings {
         self::$saved_cache = null;
     }
 
+    /** WordPress has already switched its database and option cache at this point. */
+    public static function clear_switched_site_cache( $site_id, $previous_site_id ) {
+        if ( (int) $site_id !== (int) $previous_site_id ) {
+            self::$defaults_cache = null;
+            self::clear_cache();
+        }
+    }
+
     /** Validate known setting shapes; the existing save/preview sanitizers own values. */
     private static function require_settings_shape( $input ) {
         if ( ! is_array( $input ) || ! HMDIA_Registration_Security::validate_data_tree( $input ) ) {
@@ -444,6 +452,7 @@ class HMDIA_Registration_Settings {
     }
 
     public function __construct() {
+        add_action( 'switch_blog', array( __CLASS__, 'clear_switched_site_cache' ), 0, 2 );
         // Older releases checked dozens of one-off migration options on every
         // request. Use one schema version gate so legacy migrations run only
         // during an actual upgrade, then collapse the old marker options.
@@ -595,7 +604,7 @@ class HMDIA_Registration_Settings {
 
         $settings = self::connect_auth_page_urls( $settings );
         $response = array();
-        foreach ( self::hmdia_auth_redirect_page_status( $settings ) as $type => $page ) {
+        foreach ( self::admin_auth_page_status( $settings ) as $type => $page ) {
             $page_id = ! empty( $page['page_id'] ) ? absint( $page['page_id'] ) : 0;
             $title   = $page_id ? get_the_title( $page_id ) : '';
             if ( ! is_string( $title ) || '' === trim( $title ) ) {
@@ -606,6 +615,7 @@ class HMDIA_Registration_Settings {
                 'title'         => $title,
                 'status'        => isset( $page['status'] ) ? (string) $page['status'] : '',
                 'published'     => ! empty( $page['published'] ),
+                'password_protected' => ! empty( $page['password_protected'] ),
                 'has_shortcode' => ! empty( $page['has_shortcode'] ),
                 'ready'         => ! empty( $page['ready'] ),
                 'required'      => ! empty( $page['required'] ),
@@ -686,8 +696,9 @@ class HMDIA_Registration_Settings {
 
     /** Suggest discovered pages in the admin form without writing during a page view. */
     private static function preview_auth_page_defaults() {
-        if ( self::$admin_page_suggestions ) {
-            self::$admin_page_suggestions = array();
+        $site_id = get_current_blog_id();
+        if ( isset( self::$admin_page_suggestions[ $site_id ] ) ) {
+            unset( self::$admin_page_suggestions[ $site_id ] );
             self::clear_cache();
         }
         $current   = (array) self::get();
@@ -701,7 +712,7 @@ class HMDIA_Registration_Settings {
         if ( $overrides ) {
             // Inline form previews clear their own overrides while the settings
             // page renders. Keep these display-only suggestions separate.
-            self::$admin_page_suggestions = $overrides;
+            self::$admin_page_suggestions[ $site_id ] = $overrides;
             self::clear_cache();
         }
         return (bool) $overrides;
@@ -916,8 +927,7 @@ class HMDIA_Registration_Settings {
     }
 
     /**
-     * Runtime guard: an invalid or unpublished selected destination pauses only
-     * the wp-login.php redirect. The four optional HMDIA pages are independent.
+     * Report whether ordinary WordPress sign-in has a usable redirect destination.
      */
     public static function wordpress_auth_redirects_enabled() {
         return (bool) self::get( 'redirect_wordpress_auth_to_hmdia' ) && '' !== self::wordpress_login_redirect_url();
@@ -1229,6 +1239,10 @@ class HMDIA_Registration_Settings {
             'email_logo_card_padding_left'   => 30,
             'email_logo_card_shadow'        => 0,
             'email_logo_card_border_width'  => 0,
+            'email_logo_card_border_top_width'    => 0,
+            'email_logo_card_border_right_width'  => 0,
+            'email_logo_card_border_bottom_width' => 0,
+            'email_logo_card_border_left_width'   => 0,
             'email_logo_card_border_color'  => '#dbe4ff',
             'email_logo_card_radius'        => 15,
             'email_logo_card_radius_top_left'     => 15,
@@ -1248,6 +1262,10 @@ class HMDIA_Registration_Settings {
             'email_content_card_padding_left'   => 30,
             'email_content_card_shadow'        => 0,
             'email_content_card_border_width'  => 0,
+            'email_content_card_border_top_width'    => 0,
+            'email_content_card_border_right_width'  => 0,
+            'email_content_card_border_bottom_width' => 0,
+            'email_content_card_border_left_width'   => 0,
             'email_content_card_border_color'  => '#dbe4ff',
             'email_content_card_radius'        => 0,
             'email_content_card_radius_top_left'     => 0,
@@ -1259,7 +1277,7 @@ class HMDIA_Registration_Settings {
             'email_content_card_font_weight'   => 400,
 
             // Footer card.
-            'email_footer'                     => '© {year} {site_name}. All rights reserved.',
+            'email_footer'                     => "Thank you!\n{site_name}.\n{site_url}",
             'email_footer_card_width'          => 620,
             'email_footer_card_background'     => '#ffffff',
             'email_footer_card_text'           => '#6b7280',
@@ -1270,6 +1288,10 @@ class HMDIA_Registration_Settings {
             'email_footer_card_padding_left'   => 30,
             'email_footer_card_shadow'         => 0,
             'email_footer_card_border_width'   => 0,
+            'email_footer_card_border_top_width'    => 0,
+            'email_footer_card_border_right_width'  => 0,
+            'email_footer_card_border_bottom_width' => 0,
+            'email_footer_card_border_left_width'   => 0,
             'email_footer_card_border_color'   => '#dbe4ff',
             'email_footer_card_radius'         => 15,
             'email_footer_card_radius_top_left'     => 0,
@@ -1349,6 +1371,7 @@ class HMDIA_Registration_Settings {
             'reg_subtitle'                  => 'Join us in just a few seconds.',
             'reg_button'                    => 'Create account',
             'reg_passwordless_button'       => 'Send Email OTP',
+            'reg_step_style'                => 'progress',
             'reg_max_width'                 => 460,
             'reg_max_width_unit'            => 'px',
             'reg_primary'                   => '#4f46e5',
@@ -1713,13 +1736,13 @@ class HMDIA_Registration_Settings {
     }
 
     public static function set_preview_overrides( $overrides = array() ) {
-        self::$preview_overrides = is_array( $overrides ) ? $overrides : array();
+        self::$preview_overrides[ get_current_blog_id() ] = is_array( $overrides ) ? $overrides : array();
         self::clear_cache();
     }
 
     public static function clear_preview_overrides() {
-        self::$preview_overrides = array();
-        self::$preview_passkey_enabled = null;
+        $site_id = get_current_blog_id();
+        unset( self::$preview_overrides[ $site_id ], self::$preview_passkey_enabled[ $site_id ] );
         self::clear_cache();
     }
 
@@ -1782,12 +1805,13 @@ class HMDIA_Registration_Settings {
 
     /** A request-local, administrator-authorized preview never activates a provider. */
     public static function preview_primary_passkey_available() {
-        return self::$preview_passkey_enabled;
+        return self::$preview_passkey_enabled[ get_current_blog_id() ] ?? null;
     }
 
     private static function current_primary_passkey_available() {
-        if ( null !== self::$preview_passkey_enabled ) {
-            return self::$preview_passkey_enabled;
+        $preview_passkey_enabled = self::preview_primary_passkey_available();
+        if ( null !== $preview_passkey_enabled ) {
+            return $preview_passkey_enabled;
         }
         if ( ! class_exists( 'HMDIA_Registration_Features' ) ) { return false; }
         $provider = HMDIA_Registration_Features::pro_class( 'strong-auth' );
@@ -1847,11 +1871,13 @@ class HMDIA_Registration_Settings {
     public static function get( $key = null ) {
         // Legacy Pro alert providers must not send a second set of security alerts.
         if ( 'security_alert_enabled' === $key ) { return 0; }
+        $site_id = get_current_blog_id();
+        $preview_overrides = self::$preview_overrides[ $site_id ] ?? array();
         $cache_key = null === $key ? '__raw_all' : (string) $key;
-        if ( empty( self::$preview_overrides ) && array_key_exists( $cache_key, self::$value_cache ) ) {
+        if ( empty( $preview_overrides ) && array_key_exists( $cache_key, self::$value_cache ) ) {
             return self::$value_cache[ $cache_key ];
         }
-        if ( null !== $key && 'license_key' !== $key && empty( self::$preview_overrides ) && isset( self::$value_cache['__effective_all'] ) && is_array( self::$value_cache['__effective_all'] ) ) {
+        if ( null !== $key && 'license_key' !== $key && empty( $preview_overrides ) && isset( self::$value_cache['__effective_all'] ) && is_array( self::$value_cache['__effective_all'] ) ) {
             return array_key_exists( $key, self::$value_cache['__effective_all'] ) ? self::$value_cache['__effective_all'][ $key ] : null;
         }
 
@@ -1861,12 +1887,12 @@ class HMDIA_Registration_Settings {
         }
         $raw = self::decrypt_stored_secrets( $raw );
 
-        if ( self::$admin_page_suggestions ) {
-            $raw = array_replace( $raw, self::$admin_page_suggestions );
+        if ( ! empty( self::$admin_page_suggestions[ $site_id ] ) ) {
+            $raw = array_replace( $raw, self::$admin_page_suggestions[ $site_id ] );
         }
 
-        if ( ! empty( self::$preview_overrides ) ) {
-            $raw = array_replace( $raw, self::$preview_overrides );
+        if ( $preview_overrides ) {
+            $raw = array_replace( $raw, $preview_overrides );
         }
 
         // v1.9.319 splits the old shared Email accent into independent Button/Code colors.
@@ -1908,6 +1934,7 @@ class HMDIA_Registration_Settings {
                 $raw[ $new ] = $raw[ $old ];
             }
         }
+        $raw = self::inherit_email_card_border_widths( $raw );
 
         // Upgrade the v1.3 stock login-link email so existing installations get
         // the direct URL fallback without overwriting a customized template.
@@ -2111,7 +2138,7 @@ class HMDIA_Registration_Settings {
             $settings['security_alert_email'] = '';
             // Before Email OTP was available in Core, its saved default could be
             // enabled while the Free sign-in form supported only passwords.
-            if ( empty( $settings['signin_email_code_free_configured'] ) && ! array_key_exists( 'signin_email_code_enabled', self::$preview_overrides ) ) {
+            if ( empty( $settings['signin_email_code_free_configured'] ) && ! array_key_exists( 'signin_email_code_enabled', $preview_overrides ) ) {
                 $settings['signin_password_enabled']   = 1;
                 $settings['signin_email_code_enabled'] = 0;
                 $settings['default_signin_method']     = 'password';
@@ -2226,7 +2253,7 @@ class HMDIA_Registration_Settings {
 
         $settings['security_alert_enabled'] = 0;
         $result = null === $key ? $settings : ( isset( $settings[ $key ] ) ? $settings[ $key ] : null );
-        if ( empty( self::$preview_overrides ) ) {
+        if ( empty( $preview_overrides ) ) {
             self::$value_cache[ $cache_key ] = $result;
             if ( null !== $key && 'license_key' !== $key ) {
                 self::$value_cache['__effective_all'] = $settings;
@@ -2580,6 +2607,7 @@ class HMDIA_Registration_Settings {
                 'pageStatusCheck' => __( 'Check page status', 'hmdia-login-registration' ),
                 'pageStatusChecking' => __( 'Checking…', 'hmdia-login-registration' ),
                 'pageStatusError' => __( 'Page status could not be checked. Please try again.', 'hmdia-login-registration' ),
+                'pageStatusPasswordProtected' => __( 'Password protected', 'hmdia-login-registration' ),
                 'formPreviewNonce' => wp_create_nonce( 'sav_form_preview' ),
                 'accountPreviewNonce' => wp_create_nonce( 'sav_account_preview' ),
                 'testEmailNonce' => wp_create_nonce( 'sav_send_test_email' ),
@@ -2588,6 +2616,7 @@ class HMDIA_Registration_Settings {
                 'colorPickerHexValue' => __( 'HEX color value', 'hmdia-login-registration' ),
                 'colorPickerChoose'   => __( 'Choose color', 'hmdia-login-registration' ),
                 'savingSettings' => __( 'Saving…', 'hmdia-login-registration' ),
+                'settingsInputLimit' => max( 1, (int) ( ini_get( 'max_input_vars' ) ?: 1000 ) ),
                 'choiceOptionOne' => __( 'Option 1', 'hmdia-login-registration' ),
                 'choiceOptionTwo' => __( 'Option 2', 'hmdia-login-registration' ),
                 'contactFieldText' => array(
@@ -2861,9 +2890,9 @@ class HMDIA_Registration_Settings {
                 ),
             ),
             'auth_redirect' => array(
-                'title' => __( 'Redirect default WordPress login', 'hmdia-login-registration' ),
+                'title' => __( 'Redirect WordPress login, registration, and password recovery', 'hmdia-login-registration' ),
                 'body'  => array(
-                    __( 'Send WordPress login and logged-out Dashboard visits to your selected page. Registration and password reset stay unchanged.', 'hmdia-login-registration' ),
+                    __( 'Send visitors from the default WordPress login, registration, and forgot-password screens to the corresponding HMDIA pages.', 'hmdia-login-registration' ),
                 ),
             ),
             'redirects_group' => array(
@@ -4042,18 +4071,28 @@ class HMDIA_Registration_Settings {
             </div>
             <div class="sav-email-setting-group">
                 <h3><?php esc_html_e( 'Border', 'hmdia-login-registration' ); ?></h3>
-                <div class="sav-grid two compact sav-control-grid">
-                    <?php
-                    $this->field( $prefix . '_border_width', 'Size', 'number', '', array( 'min' => '0', 'max' => '10' ) );
-                    $this->field( $prefix . '_border_color', 'Color', 'color' );
-                    ?>
+                <input type="hidden" name="sav[<?php echo esc_attr( $prefix . '_border_width' ); ?>]" value="<?php echo esc_attr( self::get( $prefix . '_border_width' ) ); ?>" />
+                <div class="sav-email-border-controls">
+                    <div class="sav-email-border-widths">
+                        <?php
+                        $sides = array(
+                            'top'    => __( 'Top', 'hmdia-login-registration' ),
+                            'right'  => __( 'Right', 'hmdia-login-registration' ),
+                            'bottom' => __( 'Bottom', 'hmdia-login-registration' ),
+                            'left'   => __( 'Left', 'hmdia-login-registration' ),
+                        );
+                        foreach ( $sides as $side => $label ) {
+                            $this->field( $prefix . '_border_' . $side . '_width', $label, 'number', '', array( 'min' => '0', 'max' => '10' ) );
+                        }
+                        ?>
+                    </div>
+                    <?php $this->field( $prefix . '_border_color', __( 'Color', 'hmdia-login-registration' ), 'color' ); ?>
                 </div>
             </div>
             <div class="sav-email-setting-group sav-email-setting-group-wide">
-                <h3><?php esc_html_e( 'Spacing & corners', 'hmdia-login-registration' ); ?></h3>
                 <div class="sav-email-box-pair">
-                    <?php $this->padding_field( $prefix . '_padding', 'Padding' ); ?>
-                    <?php $this->radius_field( $prefix . '_radius', 'Border radius' ); ?>
+                    <?php $this->radius_field( $prefix . '_radius', __( 'Border Radius', 'hmdia-login-registration' ) ); ?>
+                    <?php $this->padding_field( $prefix . '_padding', __( 'Padding', 'hmdia-login-registration' ) ); ?>
                 </div>
             </div>
         </div>
@@ -5073,8 +5112,8 @@ class HMDIA_Registration_Settings {
             'secret_encryption' => __( 'Settings were not saved because secure secret encryption is unavailable. Enable OpenSSL with AES-256-GCM on the server and try again.', 'hmdia-login-registration' ),
             'two_factor_method'       => __( 'Two-factor authentication was not saved. Enable at least one method before saving.', 'hmdia-login-registration' ),
             'two_factor_requirements' => __( 'Two-factor authentication was not saved. Select at least one 2FA method and at least one user role before saving.', 'hmdia-login-registration' ),
-            'wordpress_login_destination' => __( 'Redirect default WordPress login was not enabled. Choose Home or a published WordPress page as the login destination.', 'hmdia-login-registration' ),
-            'wordpress_login_account' => __( 'Redirect default WordPress login was not enabled. The private HMDIA Account page cannot also be the public login destination.', 'hmdia-login-registration' ),
+            'wordpress_login_destination' => __( 'WordPress redirects were not enabled. Choose Home or a published WordPress page as the login destination.', 'hmdia-login-registration' ),
+            'wordpress_login_account' => __( 'WordPress redirects were not enabled. Choose a public login destination other than the private HMDIA Account page.', 'hmdia-login-registration' ),
             'auth_page_login' => __( 'Page Setup was not saved. The selected Login page contains a different HMDIA form. Choose a page containing [hmdia_registration_login].', 'hmdia-login-registration' ),
             'auth_page_register' => __( 'Page Setup was not saved. The selected Registration page contains a different HMDIA form. Choose a page containing [hmdia_registration_register].', 'hmdia-login-registration' ),
             'auth_page_password_reset' => __( 'Page Setup was not saved. The selected Password reset page contains a different HMDIA form. Choose a page containing [hmdia_registration_reset_password].', 'hmdia-login-registration' ),
@@ -5130,6 +5169,7 @@ class HMDIA_Registration_Settings {
                         <input type="hidden" name="hmdia_design_return" value="" data-hmdia-design-return>
                         <input type="hidden" name="sav_reset_section" value="" data-sav-reset-section-input>
                         <?php wp_nonce_field( 'sav_save_settings' ); ?>
+                        <input type="hidden" name="hmdia_settings_begin" value="1">
                         <nav class="sav-tabs" aria-label="Settings sections">
                             <div class="sav-tabs-list">
                                 <button type="button" class="active" data-tab="general">General</button>
@@ -5149,6 +5189,7 @@ class HMDIA_Registration_Settings {
                                 <span class="hmdia-registration-header-version"><?php echo esc_html( sprintf( /* translators: %s: plugin version. */ __( 'Version %s', 'hmdia-login-registration' ), HMDIA_REGISTRATION_VERSION ) ); ?></span>
                             </div>
                         </nav>
+                        <?php if ( ! $show_setup_wizard ) { $this->render_sqlite_compatibility_notice(); } ?>
                         <?php $this->render_cache_notice( $show_setup_wizard ); ?>
                         <div class="sav-settings-save-bar" data-sav-settings-save-bar hidden style="display:none!important" role="group" aria-label="<?php esc_attr_e( 'Save settings', 'hmdia-login-registration' ); ?>">
                             <button type="button" class="button" data-sav-settings-cancel><?php esc_html_e( 'Cancel', 'hmdia-login-registration' ); ?></button>
@@ -5211,7 +5252,7 @@ class HMDIA_Registration_Settings {
                                         <div class="sav-general-block sav-auth-pages-setup">
                                             <div class="sav-auth-pages-intro">
                                                 <div>
-                                                    <h3 class="sav-option-label-line"><span><?php esc_html_e( 'Page Setup', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'auth_pages_setup', __( 'Page Setup', 'hmdia-login-registration' ), __( 'Choose the pages HMDIA should use. Missing pages can be created automatically.', 'hmdia-login-registration' ) ); ?></h3>
+                                                    <h3 class="sav-option-label-line"><span><?php esc_html_e( 'Page Setup', 'hmdia-login-registration' ); ?></span><?php $this->field_info_help( 'auth_pages_setup', __( 'Page Setup', 'hmdia-login-registration' ), __( 'Choose published pages that visitors can open without a page password. HMDIA can create new public pages for missing forms.', 'hmdia-login-registration' ) ); ?></h3>
                                                     
                                                 </div>
                                             </div>
@@ -5232,8 +5273,8 @@ class HMDIA_Registration_Settings {
                                                 'password_reset_page_id' => array( __( 'Password reset', 'hmdia-login-registration' ), '[hmdia_registration_reset_password]', 'hmdia_registration_reset_password', 'password_reset', 'password_reset' ),
                                                 'account_page_id'        => array( __( 'Account', 'hmdia-login-registration' ), '[hmdia_registration_account]', 'hmdia_registration_account', 'account', 'account' ),
                                             );
-                                            $sav_redirect_page_status = self::hmdia_auth_redirect_page_status();
-                                            $sav_redirect_pages_ready = self::hmdia_auth_redirect_pages_ready();
+                                            $sav_redirect_page_status = self::admin_auth_page_status();
+                                            $sav_redirect_pages_ready = ! in_array( false, array_column( $sav_redirect_page_status, 'ready' ), true );
                                             $sav_login_redirect_choices = self::wordpress_login_redirect_choices();
                                             $sav_login_redirect_status = self::wordpress_login_redirect_destination_status();
                                             $sav_login_redirect_target = isset( $sav_login_redirect_status['target'] ) ? (string) $sav_login_redirect_status['target'] : '';
@@ -5268,6 +5309,10 @@ class HMDIA_Registration_Settings {
                                                         $sav_page_status_label = __( 'Not published', 'hmdia-login-registration' );
                                                         $sav_page_row_class = 'is-missing';
                                                         $sav_page_status_icon = 'dashicons-warning';
+                                                    } elseif ( ! empty( $sav_page_state['password_protected'] ) ) {
+                                                        $sav_page_status_label = __( 'Password protected', 'hmdia-login-registration' );
+                                                        $sav_page_row_class = 'is-missing';
+                                                        $sav_page_status_icon = 'dashicons-warning';
                                                     } else {
                                                         $sav_page_status_label = __( 'Missing shortcode', 'hmdia-login-registration' );
                                                         $sav_page_row_class = 'is-missing';
@@ -5295,17 +5340,20 @@ class HMDIA_Registration_Settings {
                                                                     <?php foreach ( $sav_setup_pages as $sav_setup_page ) :
                                                                         $sav_setup_page_status = (string) get_post_status( $sav_setup_page );
                                                                         $sav_setup_page_has_shortcode = HMDIA_Registration_Auth_Pages::has_shortcode( $sav_setup_page, $sav_page_config[2] );
-                                                                        $sav_setup_page_ready = 'publish' === $sav_setup_page_status && $sav_setup_page_has_shortcode;
+                                                                        $sav_setup_page_password_protected = '' !== $sav_setup_page->post_password;
+                                                                        $sav_setup_page_ready = 'publish' === $sav_setup_page_status && ! $sav_setup_page_password_protected && $sav_setup_page_has_shortcode;
                                                                         $sav_setup_page_url = get_permalink( $sav_setup_page->ID );
                                                                         $sav_setup_page_url = is_string( $sav_setup_page_url ) ? $sav_setup_page_url : '';
                                                                         $sav_setup_page_label = $sav_setup_page->post_title ? $sav_setup_page->post_title : sprintf( /* translators: 1: sav setup page->ID. */ __( '(no title) #%d', 'hmdia-login-registration' ), $sav_setup_page->ID );
                                                                         if ( 'publish' !== $sav_setup_page_status ) {
                                                                             $sav_setup_page_label .= ' — ' . ucfirst( $sav_setup_page_status ? $sav_setup_page_status : __( 'Unavailable', 'hmdia-login-registration' ) );
+                                                                        } elseif ( $sav_setup_page_password_protected ) {
+                                                                            $sav_setup_page_label .= ' — ' . __( 'Password protected', 'hmdia-login-registration' );
                                                                         } elseif ( ! $sav_setup_page_has_shortcode ) {
                                                                             $sav_setup_page_label .= ' — ' . sprintf( /* translators: 1: sav page config 1. */ __( 'Missing %s', 'hmdia-login-registration' ), $sav_page_config[1] );
                                                                         }
                                                                     ?>
-                                                                        <option value="<?php echo esc_attr( $sav_setup_page->ID ); ?>" data-sav-page-status="<?php echo esc_attr( $sav_setup_page_status ); ?>" data-sav-page-shortcode="<?php echo $sav_setup_page_has_shortcode ? '1' : '0'; ?>" data-sav-page-ready="<?php echo $sav_setup_page_ready ? '1' : '0'; ?>" data-sav-page-url="<?php echo esc_attr( $sav_setup_page_url ); ?>" <?php selected( $sav_page_id, $sav_setup_page->ID ); ?>><?php echo esc_html( $sav_setup_page_label ); ?></option>
+                                                                        <option value="<?php echo esc_attr( $sav_setup_page->ID ); ?>" data-sav-page-status="<?php echo esc_attr( $sav_setup_page_status ); ?>" data-sav-page-shortcode="<?php echo $sav_setup_page_has_shortcode ? '1' : '0'; ?>" data-sav-page-password-protected="<?php echo $sav_setup_page_password_protected ? '1' : '0'; ?>" data-sav-page-ready="<?php echo $sav_setup_page_ready ? '1' : '0'; ?>" data-sav-page-url="<?php echo esc_attr( $sav_setup_page_url ); ?>" <?php selected( $sav_page_id, $sav_setup_page->ID ); ?>><?php echo esc_html( $sav_setup_page_label ); ?></option>
                                                                     <?php endforeach; ?>
                                                                 </select>
                                                             </label>
@@ -5334,8 +5382,8 @@ class HMDIA_Registration_Settings {
                                             </label>
                                             <div class="sav-inline-notice sav-login-destination-warning" data-sav-login-destination-warning <?php echo $sav_login_redirect_ready && empty( $sav_login_redirect_status['has_login_shortcode'] ) ? '' : 'hidden'; ?>><?php esc_html_e( 'No HMDIA login form was detected at this destination. Make sure it provides a sign-in form or link.', 'hmdia-login-registration' ); ?></div>
                                             <label class="sav-toggle-row sav-auth-redirect-toggle-row">
-                                                <span class="sav-option-label-line"><span><strong><?php esc_html_e( 'Redirect default WordPress login', 'hmdia-login-registration' ); ?></strong></span><?php $this->info_help( 'auth_redirect' ); ?></span>
-                                                <span class="sav-switch"><input type="checkbox" name="sav[redirect_wordpress_auth_to_hmdia]" value="1" data-sav-auth-redirect-toggle <?php checked( $sav_redirect_enabled ); ?> <?php disabled( ! $sav_login_redirect_ready ); ?>><i></i></span>
+                                                <span class="sav-option-label-line"><span><strong><?php esc_html_e( 'Redirect WordPress login, registration, and password recovery', 'hmdia-login-registration' ); ?></strong></span><?php $this->info_help( 'auth_redirect' ); ?></span>
+                                                <span class="sav-switch"><input type="checkbox" name="sav[redirect_wordpress_auth_to_hmdia]" value="1" data-sav-auth-redirect-toggle aria-label="<?php esc_attr_e( 'Redirect WordPress login, registration, and password recovery', 'hmdia-login-registration' ); ?>" <?php checked( $sav_redirect_enabled ); ?> <?php disabled( ! $sav_login_redirect_ready ); ?>><i></i></span>
                                             </label>
                                         </div>
                                         <div class="sav-general-block sav-setup-redirects-card">
@@ -6271,7 +6319,7 @@ class HMDIA_Registration_Settings {
                                     <div class="sav-email-source-nav sav-email-design-navigation" data-email-source-nav="design">
                                         <nav class="sav-email-nav-items sav-email-design-tabs" aria-label="<?php esc_attr_e( 'Email design and test sections', 'hmdia-login-registration' ); ?>">
                                             <button type="button" class="active" data-email-section-tab="canvas" aria-current="page"><span class="dashicons dashicons-admin-settings" aria-hidden="true"></span><span><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></span></button>
-                                            <button type="button" data-email-section-tab="logo"><span class="dashicons dashicons-format-image" aria-hidden="true"></span><span><?php esc_html_e( 'Logo', 'hmdia-login-registration' ); ?></span></button>
+                                            <button type="button" data-email-section-tab="logo"><span class="dashicons dashicons-format-image" aria-hidden="true"></span><span><?php esc_html_e( 'Header & Logo', 'hmdia-login-registration' ); ?></span></button>
                                             <button type="button" data-email-section-tab="content"><span class="dashicons dashicons-editor-alignleft" aria-hidden="true"></span><span><?php esc_html_e( 'Content', 'hmdia-login-registration' ); ?></span></button>
                                             <button type="button" data-email-section-tab="footer"><span class="dashicons dashicons-editor-insertmore" aria-hidden="true"></span><span><?php esc_html_e( 'Footer', 'hmdia-login-registration' ); ?></span></button>
                                             <div class="sav-email-template-nav-row sav-email-test-nav-row" role="presentation">
@@ -6356,16 +6404,25 @@ class HMDIA_Registration_Settings {
                                 </aside>
 
                                 <div class="sav-email-vertical-content sav-email-clean-content">
-                                    <section class="sav-email-section active" data-email-section-panel="canvas" data-email-source-panel="design" data-email-preview-type="registration_otp">
+                                    <section class="sav-email-section active" data-email-section-panel="canvas" data-email-source-panel="design" data-email-preview-type="design_sample">
                                         <article class="sav-card sav-email-section-card sav-email-split-card">
-                                            <?php $this->email_live_preview( 'registration_otp', 'General design' ); ?>
+                                            <?php $this->email_live_preview( 'design_sample', __( 'General design', 'hmdia-login-registration' ) ); ?>
                                             <div class="sav-email-edit-pane">
                                                 <div class="sav-card-heading sav-email-template-heading"><div><h2>General</h2></div></div>
                                                 <div class="sav-email-setting-group">
                                                     <h3><?php esc_html_e( 'Sender', 'hmdia-login-registration' ); ?></h3>
                                                     <div class="sav-grid two compact sav-control-grid"><?php
-                                                        $this->field( 'email_from_name', 'From name' );
-                                                        $this->field( 'email_from_email', 'From email', 'email' );
+                                                        $sender_suggestion = get_option( 'hmdia_registration_email_sender_suggestion' )
+                                                            ? is_email( (string) get_option( 'admin_email', '' ) )
+                                                            : false;
+                                                        $this->field( 'email_from_name', __( 'From name', 'hmdia-login-registration' ) );
+                                                        $this->field(
+                                                            'email_from_email',
+                                                            __( 'From email', 'hmdia-login-registration' ),
+                                                            'email',
+                                                            $sender_suggestion ? __( 'The placeholder shows your WordPress administration email. Leave this field blank to use your WordPress or SMTP sender.', 'hmdia-login-registration' ) : '',
+                                                            array( 'placeholder' => $sender_suggestion )
+                                                        );
                                                     ?></div>
                                                 </div>
                                                 <div class="sav-email-setting-group">
@@ -6388,7 +6445,7 @@ class HMDIA_Registration_Settings {
                                                     </div>
                                                 </div>
                                                 <div class="sav-email-setting-group sav-email-setting-group-wide">
-                                                    <h3><?php esc_html_e( 'Code', 'hmdia-login-registration' ); ?></h3>
+                                                    <h3><?php esc_html_e( 'OTP Code', 'hmdia-login-registration' ); ?></h3>
                                                     <div class="sav-grid two compact sav-control-grid"><?php
                                                         $this->field( 'email_code_background', 'Background color', 'color' );
                                                         $this->field( 'email_code_text', 'Text color', 'color' );
@@ -6404,9 +6461,9 @@ class HMDIA_Registration_Settings {
 
                                     <section class="sav-email-section" data-email-section-panel="logo" data-email-source-panel="design" data-email-preview-type="registration_otp" hidden>
                                         <article class="sav-card sav-email-section-card sav-email-split-card">
-                                            <?php $this->email_live_preview( 'registration_otp', 'Logo design' ); ?>
+                                            <?php $this->email_live_preview( 'registration_otp', __( 'Header & Logo design', 'hmdia-login-registration' ) ); ?>
                                             <div class="sav-email-edit-pane">
-                                                <div class="sav-card-heading sav-email-template-heading"><div><h2>Logo</h2></div></div>
+                                                <div class="sav-card-heading sav-email-template-heading"><div><h2><?php esc_html_e( 'Header & Logo', 'hmdia-login-registration' ); ?></h2></div></div>
                                                 <div class="sav-email-design-section-toggle" data-email-design-toggle="logo">
                                                     <?php $this->checkbox( 'email_logo_enabled', 'Show Logo Section on email' ); ?>
                                                     <input type="hidden" name="sav[email_logo_enabled_present]" value="1">
@@ -6414,8 +6471,14 @@ class HMDIA_Registration_Settings {
                                                 <div class="sav-email-design-dependent" data-email-design-options="logo"<?php echo self::get( 'email_logo_enabled' ) ? '' : ' hidden'; ?>>
                                                     <div class="sav-email-setting-group">
                                                         <h3><?php esc_html_e( 'Logo', 'hmdia-login-registration' ); ?></h3>
+                                                        <?php $this->field( 'email_logo', __( 'Image URL', 'hmdia-login-registration' ), 'url' ); ?>
+                                                        <?php if ( current_user_can( 'upload_files' ) ) : ?>
+                                                            <div class="sav-email-logo-media" data-sav-email-logo-media hidden>
+                                                                <span><?php esc_html_e( 'Or', 'hmdia-login-registration' ); ?></span>
+                                                                <button type="button" class="button" data-sav-email-logo-choose data-media-title="<?php esc_attr_e( 'Choose a logo image', 'hmdia-login-registration' ); ?>" data-media-button="<?php esc_attr_e( 'Use this image', 'hmdia-login-registration' ); ?>"><?php esc_html_e( 'Choose from Media Library', 'hmdia-login-registration' ); ?></button>
+                                                            </div>
+                                                        <?php endif; ?>
                                                         <div class="sav-grid two compact sav-control-grid"><?php
-                                                            $this->field( 'email_logo', 'Image URL', 'url' );
                                                             $this->field( 'email_logo_width', 'Width', 'number', '', array( 'min' => '20', 'max' => '400' ) );
                                                             $this->select_field( 'email_logo_align', 'Alignment', array( 'left' => 'Left', 'center' => 'Middle', 'right' => 'Right' ) );
                                                         ?></div>
@@ -6705,6 +6768,7 @@ class HMDIA_Registration_Settings {
                             </div>
                         </section>
 
+                        <input type="hidden" name="hmdia_settings_end" value="1">
                     </form>
                     <?php HMDIA_Registration_General_Feedback::render(); ?>
                 </main>
@@ -6715,7 +6779,7 @@ class HMDIA_Registration_Settings {
         <?php endif; ?>
         <?php
         if ( $auth_page_defaults_previewed ) {
-            self::$admin_page_suggestions = array();
+            unset( self::$admin_page_suggestions[ get_current_blog_id() ] );
             self::clear_cache();
         }
     }
@@ -7457,6 +7521,27 @@ class HMDIA_Registration_Settings {
         return __( 'The provider rejected the connection test. Check the site key, secret key, and authorized hostname.', 'hmdia-login-registration' );
     }
 
+    private static function inherit_email_card_border_widths( $settings ) {
+        $legacy = 'email_card_border_width';
+        $content = 'email_content_card_border_width';
+        if ( ! array_key_exists( $content, $settings ) && array_key_exists( $legacy, $settings ) ) {
+            $settings[ $content ] = $settings[ $legacy ];
+        }
+        foreach ( array( 'email_logo_card', 'email_content_card', 'email_footer_card' ) as $prefix ) {
+            $uniform_key = $prefix . '_border_width';
+            if ( ! isset( $settings[ $uniform_key ] ) ) {
+                continue;
+            }
+            foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+                $side_key = $prefix . '_border_' . $side . '_width';
+                if ( ! array_key_exists( $side_key, $settings ) ) {
+                    $settings[ $side_key ] = min( 10, absint( $settings[ $uniform_key ] ) );
+                }
+            }
+        }
+        return $settings;
+    }
+
     private function email_design_overrides_from_input( $in ) {
         $in = is_array( $in ) ? $in : array();
         $overrides = array(
@@ -7494,6 +7579,15 @@ class HMDIA_Registration_Settings {
         ) as $key ) {
             if ( isset( $in[ $key ] ) ) {
                 $overrides[ $key ] = absint( $in[ $key ] );
+            }
+        }
+        $in = self::inherit_email_card_border_widths( $in );
+        foreach ( array( 'email_logo_card', 'email_content_card', 'email_footer_card' ) as $prefix ) {
+            foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+                $side_key = $prefix . '_border_' . $side . '_width';
+                if ( isset( $in[ $side_key ] ) ) {
+                    $overrides[ $side_key ] = min( 10, absint( $in[ $side_key ] ) );
+                }
             }
         }
 
@@ -7551,7 +7645,10 @@ class HMDIA_Registration_Settings {
             'year'      => wp_date( 'Y' ),
             'time'      => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
             'ip'        => '203.0.113.42',
-            'registration_fields' => '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:7px 12px 7px 0;font-weight:600">Company</td><td style="padding:7px 0">HMDIA</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Country</td><td style="padding:7px 0">Canada</td></tr></table>',
+            'registration_fields' => HMDIA_Registration_Registration_Fields::registration_email_rows_html( array(
+                array( 'label' => __( 'Company', 'hmdia-login-registration' ), 'html' => 'HMDIA' ),
+                array( 'label' => __( 'Country', 'hmdia-login-registration' ), 'html' => __( 'Canada', 'hmdia-login-registration' ) ),
+            ) ),
         );
         $sent = HMDIA_Registration_Mailer::send_custom( $to, $subject, $body, $vars, $this->email_design_overrides_from_input( $in ) );
         if ( ! $sent ) {
@@ -7887,7 +7984,7 @@ class HMDIA_Registration_Settings {
         $prefix = in_array( $prefix, array( 'reg', 'login', 'reset' ), true ) ? $prefix : 'login';
         self::clear_preview_overrides();
         if ( null !== $pending_passkey_enabled ) {
-            self::$preview_passkey_enabled = self::primary_passkey_available_for_default( $pending_passkey_enabled );
+            self::$preview_passkey_enabled[ get_current_blog_id() ] = self::primary_passkey_available_for_default( $pending_passkey_enabled );
         }
         if ( 'reset' !== $prefix && ! empty( $input ) ) {
             $preview_values = $this->sanitize_form_preview_overrides( $prefix, $input );
@@ -7948,7 +8045,22 @@ class HMDIA_Registration_Settings {
         $html .= self::preview_asset_markup( 'style', $preview_css );
         $html .= self::form_flow_preview_assets( 'style' );
         $html .= '</head><body data-hmdia-preview-prefix="' . esc_attr( $popup ? 'popup' : $prefix ) . '"' . ( $step_design_preview ? ' data-hmdia-design-step-preview' : '' ) . '>';
-        $html .= '<main aria-label="' . esc_attr( $title ) . '">' . wp_kses( $markup, HMDIA_Registration_Security::allowed_ui_html() ) . '</main>';
+        $allowed_html = HMDIA_Registration_Security::allowed_ui_html();
+        $preview_markup = wp_kses( $markup, $allowed_html );
+        $required_marker = 'login' === $prefix ? 'name="auth_method"' : ( 'reg' === $prefix ? 'data-hmdia-pro-form-flow="registration"' : '' );
+        if ( ! $popup && ! $combined && $required_marker && function_exists( 'wp_sanitize_html_kses' )
+            && false !== strpos( $markup, $required_marker ) && false === strpos( $preview_markup, $required_marker ) ) {
+            // Some HTML API versions truncate these previews before the login controls or registration flow.
+            // Keep the same allowlist and retry with WordPress's legacy parser for this fragment.
+            $use_legacy_parser = static function () { return true; };
+            add_filter( 'wp_kses_force_legacy_parser', $use_legacy_parser, PHP_INT_MAX );
+            try {
+                $preview_markup = wp_kses( $markup, $allowed_html );
+            } finally {
+                remove_filter( 'wp_kses_force_legacy_parser', $use_legacy_parser, PHP_INT_MAX );
+            }
+        }
+        $html .= '<main aria-label="' . esc_attr( $title ) . '">' . $preview_markup . '</main>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is sanitized using the plugin's UI allowlist above.
         $html .= self::preview_asset_markup( 'script', 'registration-fields' );
         if ( 'reg' === $prefix ) {
             $html .= self::preview_asset_markup( 'script', 'contact-multiselect' );
@@ -8332,7 +8444,7 @@ class HMDIA_Registration_Settings {
 
 
         $type = isset( $_POST['email_type'] ) ? sanitize_key( wp_unslash( $_POST['email_type'] ) ) : '';
-        $built_in_types = array( 'otp', 'registration_otp', 'login_link', 'registration_link', 'registration', 'login', 'reset', 'email_change_confirm', 'email_change_requested', 'email_change_completed', 'password_changed', 'password_changed_admin', 'approval_pending_user', 'approval_user', 'approval_rejected_user', 'account_deleted_user', 'admin_registration', 'approval_admin', 'account_deleted_admin', 'admin_login', 'security_alert', 'temporary_access', 'test' );
+        $built_in_types = array( 'otp', 'registration_otp', 'login_link', 'registration_link', 'registration', 'login', 'reset', 'email_change_confirm', 'email_change_requested', 'email_change_completed', 'password_changed', 'password_changed_admin', 'approval_pending_user', 'approval_user', 'approval_rejected_user', 'account_deleted_user', 'admin_registration', 'approval_admin', 'account_deleted_admin', 'admin_login', 'security_alert', 'temporary_access', 'test', 'design_sample' );
         $registry_types = array();
         foreach ( $this->addon_email_sources() as $email_source ) {
             $registry_types = array_merge( $registry_types, array_keys( $email_source['templates'] ) );
@@ -8343,7 +8455,12 @@ class HMDIA_Registration_Settings {
         }
 
         $in = self::posted_settings();
-        if ( 'test' === $type ) {
+        if ( 'design_sample' === $type ) {
+            $subject = __( 'Design preview', 'hmdia-login-registration' );
+            $body = '<p>' . esc_html__( 'This is a test preview. Use it to customize your email design.', 'hmdia-login-registration' ) . '</p>'
+                . '<p><a class="sav-button" href="#hmdia-design-preview">' . esc_html__( 'Sample button', 'hmdia-login-registration' ) . '</a></p>'
+                . '<div class="sav-code">{code}</div>';
+        } elseif ( 'test' === $type ) {
             $subject = isset( $_POST['sav_test_email_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['sav_test_email_subject'] ) ) : __( 'Test email', 'hmdia-login-registration' );
             $body = isset( $_POST['sav_test_email_body'] ) ? wp_kses_post( wp_unslash( $_POST['sav_test_email_body'] ) ) : '<h2>Test email</h2><p>This is a test email from {site_name}.</p><p>If you received this message, your WordPress email delivery is working.</p>';
         } elseif ( in_array( $type, $built_in_types, true ) ) {
@@ -8360,56 +8477,7 @@ class HMDIA_Registration_Settings {
             $body    = wp_kses_post( (string) $external['body'] );
         }
 
-        $overrides = array(
-            'email_logo_enabled'   => isset( $in['email_logo_enabled'] ) ? 1 : 0,
-            'email_footer_enabled' => isset( $in['email_footer_enabled'] ) ? 1 : 0,
-        );
-        $color_keys = array(
-            'email_background','email_button_background','email_button_text','email_code_background','email_code_text',
-            'email_logo_card_background','email_logo_card_text','email_logo_card_border_color',
-            'email_content_card_background','email_content_card_text','email_content_card_border_color',
-            'email_footer_card_background','email_footer_card_text','email_footer_card_border_color',
-        );
-        foreach ( $color_keys as $key ) {
-            $color = HMDIA_Registration_Security::sanitize_design_color( $in[ $key ] ?? '' );
-            if ( $color ) {
-                $overrides[ $key ] = $color;
-            }
-        }
-
-        $number_keys = array(
-            'email_card_width','email_card_gap','email_logo_width',
-            'email_button_padding_top','email_button_padding_right','email_button_padding_bottom','email_button_padding_left',
-            'email_button_radius_top_left','email_button_radius_top_right','email_button_radius_bottom_right','email_button_radius_bottom_left',
-            'email_code_padding_top','email_code_padding_right','email_code_padding_bottom','email_code_padding_left',
-            'email_code_radius_top_left','email_code_radius_top_right','email_code_radius_bottom_right','email_code_radius_bottom_left',
-            'email_logo_card_width','email_logo_card_border_width',
-            'email_logo_card_padding_top','email_logo_card_padding_right','email_logo_card_padding_bottom','email_logo_card_padding_left',
-            'email_logo_card_radius_top_left','email_logo_card_radius_top_right','email_logo_card_radius_bottom_right','email_logo_card_radius_bottom_left',
-            'email_content_card_width','email_content_card_border_width','email_content_card_font_size','email_content_card_font_weight',
-            'email_content_card_padding_top','email_content_card_padding_right','email_content_card_padding_bottom','email_content_card_padding_left',
-            'email_content_card_radius_top_left','email_content_card_radius_top_right','email_content_card_radius_bottom_right','email_content_card_radius_bottom_left',
-            'email_footer_card_width','email_footer_card_border_width','email_footer_card_font_size','email_footer_card_font_weight',
-            'email_footer_card_padding_top','email_footer_card_padding_right','email_footer_card_padding_bottom','email_footer_card_padding_left',
-            'email_footer_card_radius_top_left','email_footer_card_radius_top_right','email_footer_card_radius_bottom_right','email_footer_card_radius_bottom_left',
-        );
-        foreach ( $number_keys as $key ) {
-            if ( isset( $in[ $key ] ) ) {
-                $overrides[ $key ] = absint( $in[ $key ] );
-            }
-        }
-
-        foreach ( array( 'email_logo_align','email_content_card_align','email_footer_card_align' ) as $key ) {
-            if ( isset( $in[ $key ] ) ) {
-                $overrides[ $key ] = sanitize_key( $in[ $key ] );
-            }
-        }
-        if ( isset( $in['email_logo'] ) ) {
-            $overrides['email_logo'] = esc_url_raw( $in['email_logo'] );
-        }
-        if ( isset( $in['email_footer'] ) ) {
-            $overrides['email_footer'] = wp_kses_post( $in['email_footer'] );
-        }
+        $overrides = $this->email_design_overrides_from_input( $in );
 
         if ( 'registration_link' === $type ) {
             $sample_verification_link = home_url( '/register/?hmdia_registration_verify=1&hmdia_registration_token=sample-secure-token' );
@@ -8436,7 +8504,11 @@ class HMDIA_Registration_Settings {
             'access_link'       => home_url( '/?sav_temp_access_start=1#sav_temp_access=sample-secure-temporary-token' ),
             'expires_at'        => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), time() + HOUR_IN_SECONDS ),
             'usage_limit'       => __( 'The link can be used once.', 'hmdia-login-registration' ),
-            'registration_fields' => '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:7px 12px 7px 0;font-weight:600">First name</td><td style="padding:7px 0">Alex</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Last name</td><td style="padding:7px 0">Morgan</td></tr><tr><td style="padding:7px 12px 7px 0;font-weight:600">Country</td><td style="padding:7px 0">Canada</td></tr></table>',
+            'registration_fields' => HMDIA_Registration_Registration_Fields::registration_email_rows_html( array(
+                array( 'label' => __( 'First name', 'hmdia-login-registration' ), 'html' => 'Alex' ),
+                array( 'label' => __( 'Last name', 'hmdia-login-registration' ), 'html' => 'Morgan' ),
+                array( 'label' => __( 'Country', 'hmdia-login-registration' ), 'html' => __( 'Canada', 'hmdia-login-registration' ) ),
+            ) ),
             'user_id'           => '42',
             'roles'             => 'Subscriber',
             'deleted_by'        => 'Site Administrator',
@@ -8603,7 +8675,7 @@ class HMDIA_Registration_Settings {
         // Start from the saved configuration so excluded values remain untouched.
         // Secret fields that have dedicated preserve-on-absence logic stay absent
         // here, preventing an encrypted Twilio token from being encrypted twice.
-        $prepared = array_replace( self::get_saved(), $portable );
+        $prepared = array_replace( self::get_saved(), self::inherit_email_card_border_widths( $portable ) );
         foreach ( array( 'twilio_auth_token', 'recaptcha_site_key', 'recaptcha_secret_key', 'turnstile_site_key', 'turnstile_secret_key' ) as $secret_key ) {
             unset( $prepared[ $secret_key ] );
         }
@@ -8737,8 +8809,8 @@ class HMDIA_Registration_Settings {
             $validation_messages = array(
                 'two_factor_method'       => __( 'Two-factor authentication was not saved. Enable at least one method before saving.', 'hmdia-login-registration' ),
                 'two_factor_requirements' => __( 'Two-factor authentication was not saved. Select at least one 2FA method and at least one user role before saving.', 'hmdia-login-registration' ),
-                'wordpress_login_destination' => __( 'Redirect default WordPress login was not enabled. Choose Home or a published WordPress page as the login destination.', 'hmdia-login-registration' ),
-                'wordpress_login_account' => __( 'Redirect default WordPress login was not enabled. The private HMDIA Account page cannot also be the public login destination.', 'hmdia-login-registration' ),
+                'wordpress_login_destination' => __( 'WordPress redirects were not enabled. Choose Home or a published WordPress page as the login destination.', 'hmdia-login-registration' ),
+                'wordpress_login_account' => __( 'WordPress redirects were not enabled. Choose a public login destination other than the private HMDIA Account page.', 'hmdia-login-registration' ),
                 'auth_page_login' => __( 'Page Setup was not saved. The selected Login page contains a different HMDIA form. Choose a page containing [hmdia_registration_login].', 'hmdia-login-registration' ),
                 'auth_page_register' => __( 'Page Setup was not saved. The selected Registration page contains a different HMDIA form. Choose a page containing [hmdia_registration_register].', 'hmdia-login-registration' ),
                 'auth_page_password_reset' => __( 'Page Setup was not saved. The selected Password reset page contains a different HMDIA form. Choose a page containing [hmdia_registration_reset_password].', 'hmdia-login-registration' ),
@@ -8824,6 +8896,26 @@ class HMDIA_Registration_Settings {
         exit;
     }
 
+    /** Restore oversized AJAX requests before the existing settings schemas run. */
+    private function restore_ajax_settings_payload() {
+        if ( ! wp_doing_ajax() || ! isset( $_POST['hmdia_settings_payload'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- save() verifies the nonce and capability before calling this helper.
+            return;
+        }
+
+        $fields = HMDIA_Registration_Security::post_serialized( 'hmdia_settings_payload', 6 * MB_IN_BYTES );
+        $reserved = array( 'action', '_wpnonce', '_ajax_nonce', 'nonce', 'hmdia_settings_payload' );
+        if ( ! $fields || array_intersect( $reserved, array_keys( $fields ) ) || array_intersect_key( $fields, $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compare names after authorization, before the owning settings schemas validate the values.
+            HMDIA_Registration_Security::reject_input();
+        }
+
+        // Core and the add-ons read the same slashed shape WordPress supplies
+        // for ordinary requests. Uploaded files retain their native transport.
+        $fields = wp_slash( $fields );
+        unset( $_POST['hmdia_settings_payload'], $_REQUEST['hmdia_settings_payload'] );
+        $_POST += $fields;
+        $_REQUEST = array_replace( $_REQUEST, $fields );
+    }
+
     public function save() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You are not allowed to do this.', 'hmdia-login-registration' ) );
@@ -8832,6 +8924,16 @@ class HMDIA_Registration_Settings {
         if ( false === $hmdia_nonce_result ) {
             wp_die( esc_html__( 'Security verification expired. Refresh the page and try again.', 'hmdia-login-registration' ), '', array( 'response' => 403 ) );
         }
+        $this->restore_ajax_settings_payload();
+
+        // The main form brackets its controls so a truncated request cannot
+        // proceed to settings writes. Standalone utility forms have neither marker.
+        $form_start = HMDIA_Registration_Security::post_scalar( 'hmdia_settings_begin', 1 );
+        $form_end = HMDIA_Registration_Security::post_scalar( 'hmdia_settings_end', 1 );
+        if ( ( null !== $form_start || null !== $form_end ) && ( '1' !== $form_start || '1' !== $form_end ) ) {
+            $this->general_addon_save_error( new WP_Error( 'hmdia_settings_incomplete', __( 'The settings request was incomplete. No settings were changed. Reload the page and try again.', 'hmdia-login-registration' ) ) );
+        }
+
         if ( is_callable( array( 'HMDIA_Registration_Two_Factor_Policy', 'clear_last_error' ) ) ) {
             HMDIA_Registration_Two_Factor_Policy::clear_last_error();
         }
@@ -8941,6 +9043,8 @@ class HMDIA_Registration_Settings {
         $d  = self::defaults();
         $stored = (array) get_option( 'hmdia_registration_settings', array() );
         $current = wp_parse_args( $stored, $d );
+        $stored_email_borders = self::inherit_email_card_border_widths( $stored );
+        $in = self::inherit_email_card_border_widths( $in );
         if ( isset( $in['reg_custom_fields'] ) ) {
             $registration_fields = HMDIA_Registration_Field_Keys::resolve(
                 $in['reg_custom_fields'],
@@ -9204,6 +9308,12 @@ class HMDIA_Registration_Settings {
         }
         foreach ( $bounds as $key => $range ) {
             $out[ $key ] = isset( $in[ $key ] ) ? min( $range[1], max( $range[0], absint( $in[ $key ] ) ) ) : $d[ $key ];
+        }
+        foreach ( array( 'email_logo_card', 'email_content_card', 'email_footer_card' ) as $prefix ) {
+            foreach ( array( 'width', 'top_width', 'right_width', 'bottom_width', 'left_width' ) as $suffix ) {
+                $key = $prefix . '_border_' . $suffix;
+                $out[ $key ] = min( 10, absint( $in[ $key ] ?? $stored_email_borders[ $key ] ?? $d[ $key ] ) );
+            }
         }
 
         foreach ( array( 'reg', 'login' ) as $prefix ) {
@@ -9663,6 +9773,7 @@ class HMDIA_Registration_Settings {
             }
             $out[ $key ] = isset( $in[ $key ] ) ? sanitize_text_field( $in[ $key ] ) : $d[ $key ];
         }
+        $out['reg_step_style'] = 'numbered' === ( $in['reg_step_style'] ?? $current['reg_step_style'] ) ? 'numbered' : 'progress';
         // These General presentation controls can be absent from a partial or
         // older settings form. Preserve the saved choice without changing any
         // enabled sign-in methods or their default.
@@ -9691,7 +9802,7 @@ class HMDIA_Registration_Settings {
         }
 
         foreach ( array( 'email_footer','otp_body','registration_otp_body','login_link_body','registration_link_body','registration_body','login_body','reset_body','email_change_confirm_body','email_change_requested_body','email_change_completed_body','password_changed_body','password_changed_admin_body','approval_pending_user_body','approval_user_body','approval_rejected_user_body','account_deleted_user_body','admin_registration_body','approval_admin_body','account_deleted_admin_body','admin_login_body','security_alert_body','temporary_access_body' ) as $key ) {
-            if ( 'password_changed_admin_body' === $key && ! array_key_exists( $key, $in ) ) {
+            if ( in_array( $key, array( 'password_changed_admin_body', 'email_footer' ), true ) && ! array_key_exists( $key, $in ) ) {
                 $out[ $key ] = isset( $current[ $key ] ) ? wp_kses_post( $current[ $key ] ) : $d[ $key ];
                 continue;
             }

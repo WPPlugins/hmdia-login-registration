@@ -7,6 +7,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Shared security primitives used by authentication and rate-limiting flows.
  */
 final class HMDIA_Registration_Security {
+    /** SQLite workers using the same database share one reentrant sidecar mutex. */
+    private static $sqlite_locks = array();
+
     /** Allow only CSS hex colors, including an optional eight-digit alpha value. */
     public static function sanitize_design_color( $value ) {
         return is_string( $value ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $value ) ? $value : '';
@@ -676,9 +679,8 @@ final class HMDIA_Registration_Security {
     /**
      * Execute a callback while holding a database-level advisory lock.
      *
-     * MySQL/MariaDB GET_LOCK is connection-scoped and serializes requests across
-     * PHP workers and web nodes that share the same WordPress database. This is
-     * used for short critical sections only (attempt counters / transient state).
+     * MySQL/MariaDB retains the named advisory lock. SQLite serializes these
+     * operations using an independent file without locking the WordPress database.
      *
      * @param string   $name     Logical lock name.
      * @param callable $callback Callback to execute after the lock is acquired.
@@ -686,27 +688,119 @@ final class HMDIA_Registration_Security {
      * @return mixed|WP_Error
      */
     public static function with_lock( $name, $callback, $timeout = 2 ) {
-        global $wpdb;
-
-        if ( ! is_callable( $callback ) || ! isset( $wpdb ) || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_var' ) ) {
-            return new WP_Error( 'sav_security_lock_unavailable', __( 'Security verification is temporarily unavailable. Please try again.', 'hmdia-login-registration' ) );
+        if ( ! is_callable( $callback ) ) {
+            return self::lock_unavailable();
         }
 
-        // Keep the lock domain shared with in-flight requests from older versions.
-        $name = HMDIA_Registration_Compatibility::legacy_lock_scope( $name );
-        $lock_name = 'sav_' . substr( hash( 'sha256', (string) $name ), 0, 52 );
-        $timeout   = min( 5, max( 0, absint( $timeout ) ) );
-        $acquired  = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, $timeout ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-
-        if ( '1' !== (string) $acquired ) {
-            return new WP_Error( 'sav_security_busy', __( 'Another verification request is already being processed. Please try again.', 'hmdia-login-registration' ) );
+        $lock = self::acquire_lock( $name, $timeout );
+        if ( is_wp_error( $lock ) ) {
+            return $lock;
         }
 
         try {
             return call_user_func( $callback );
         } finally {
-            $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+            self::release_lock( $lock );
         }
+    }
+
+    public static function uses_sqlite() {
+        global $wpdb;
+        $engine = defined( 'DB_ENGINE' ) ? DB_ENGINE : ( defined( 'DATABASE_TYPE' ) ? DATABASE_TYPE : '' );
+        return 'sqlite' === strtolower( (string) $engine ) || is_a( $wpdb, 'WP_SQLite_DB' );
+    }
+
+    /** Acquire a lock that an option filter can retain until the database write. */
+    public static function acquire_lock( $name, $timeout = 2 ) {
+        global $wpdb;
+        if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_var' ) ) {
+            return self::lock_unavailable();
+        }
+
+        $timeout = min( 5, max( 0, absint( $timeout ) ) );
+        if ( self::uses_sqlite() ) {
+            return self::acquire_sqlite_lock( $timeout );
+        }
+
+        // Keep the lock domain shared with in-flight requests from older versions.
+        $name = HMDIA_Registration_Compatibility::legacy_lock_scope( $name );
+        $lock_name = 'sav_' . substr( hash( 'sha256', (string) $name ), 0, 52 );
+        $acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, $timeout ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        return '1' === (string) $acquired ? array( 'backend' => 'mysql', 'name' => $lock_name, 'connection' => $wpdb ) : self::lock_busy();
+    }
+
+    public static function release_lock( $lock ) {
+        if ( 'mysql' === $lock['backend'] ) {
+            $wpdb = $lock['connection'];
+            $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock['name'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+            return;
+        }
+
+        $path = $lock['name'];
+        if ( --self::$sqlite_locks[ $path ]['depth'] > 0 ) {
+            return;
+        }
+
+        // Closing the independent PDO connection ends its transaction even if
+        // execution left a callback through PHP exit instead of its finally block.
+        unset( self::$sqlite_locks[ $path ] );
+    }
+
+    private static function acquire_sqlite_lock( $timeout ) {
+        $configured = defined( 'DB_PATH' ) ? DB_PATH : ( defined( 'FQDB' ) ? FQDB : '' );
+        $database = is_string( $configured ) && '' !== $configured ? realpath( $configured ) : false;
+        if ( false === $database || ! is_file( $database ) || ! extension_loaded( 'pdo_sqlite' ) ) {
+            return self::lock_unavailable();
+        }
+
+        $filename = basename( $database );
+        if ( '\\' === DIRECTORY_SEPARATOR ) {
+            $filename = strtolower( $filename );
+        }
+        $path = dirname( $database ) . DIRECTORY_SEPARATOR . '.hmdia-registration-' . substr( hash( 'sha256', $filename ), 0, 32 ) . '.lock.sqlite';
+        $lock = array( 'backend' => 'sqlite', 'name' => $path );
+        if ( isset( self::$sqlite_locks[ $path ] ) ) {
+            ++self::$sqlite_locks[ $path ]['depth'];
+            return $lock;
+        }
+
+        try {
+            // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__PDO -- Lock the empty sidecar without starting a transaction on WordPress's data connection.
+            $connection = new PDO( 'sqlite:' . $path, null, null, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+            $connection->exec( 'PRAGMA busy_timeout = 0' );
+        } catch ( PDOException $error ) {
+            return self::lock_unavailable();
+        }
+
+        $deadline = hrtime( true ) + $timeout * 1e9;
+        do {
+            try {
+                // Only the empty sidecar has an open transaction. WordPress and
+                // its hooks remain free to use the real database independently.
+                $connection->exec( 'BEGIN IMMEDIATE' );
+                self::$sqlite_locks[ $path ] = array( 'connection' => $connection, 'depth' => 1 );
+                return $lock;
+            } catch ( PDOException $error ) {
+                $code = (int) ( $error->errorInfo[1] ?? 0 ) & 0xff;
+                if ( 5 !== $code && 6 !== $code ) {
+                    return self::lock_unavailable();
+                }
+            }
+            $remaining = (int) ( ( $deadline - hrtime( true ) ) / 1000 );
+            if ( $remaining > 0 ) {
+                usleep( min( 25000, $remaining ) );
+            }
+        } while ( hrtime( true ) < $deadline );
+
+        return self::lock_busy();
+    }
+
+    private static function lock_unavailable() {
+        return new WP_Error( 'sav_security_lock_unavailable', __( 'Security verification is temporarily unavailable. Please try again.', 'hmdia-login-registration' ) );
+    }
+
+    private static function lock_busy() {
+        return new WP_Error( 'sav_security_busy', __( 'Another verification request is already being processed. Please try again.', 'hmdia-login-registration' ) );
     }
 
     public static function proxy_config() {

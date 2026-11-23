@@ -252,15 +252,15 @@ final class HMDIA_Registration_Form_Submissions {
         $form_label = sanitize_text_field( isset( $data['form_label'] ) ? $data['form_label'] : '' );
         $payload = isset( $data['payload'] ) && is_array( $data['payload'] ) ? $data['payload'] : array();
         $payload = array_map( static function ( $value ) {
-            return is_scalar( $value ) ? substr( sanitize_textarea_field( (string) $value ), 0, 10000 ) : '';
+            return is_scalar( $value ) ? HMDIA_Registration_Contact_Form::limit_text_bytes( sanitize_textarea_field( (string) $value ), 10000 ) : '';
         }, $payload );
         $row = array(
             'form_key'         => $form_key,
             'form_label'       => mb_substr( $form_label, 0, 120, 'UTF-8' ),
             'user_id'          => absint( isset( $data['user_id'] ) ? $data['user_id'] : 0 ),
-            'sender_name'      => substr( sanitize_text_field( isset( $data['sender_name'] ) ? $data['sender_name'] : '' ), 0, 190 ),
+            'sender_name'      => HMDIA_Registration_Contact_Form::limit_text_bytes( sanitize_text_field( isset( $data['sender_name'] ) ? $data['sender_name'] : '' ), 190 ),
             'sender_email'     => substr( sanitize_email( isset( $data['sender_email'] ) ? $data['sender_email'] : '' ), 0, 190 ),
-            'subject'          => substr( sanitize_text_field( isset( $data['subject'] ) ? $data['subject'] : '' ), 0, 255 ),
+            'subject'          => HMDIA_Registration_Contact_Form::limit_text_bytes( sanitize_text_field( isset( $data['subject'] ) ? $data['subject'] : '' ), 255 ),
             'payload'          => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
             'status'           => 'new',
             'admin_email_sent' => 0,

@@ -638,3 +638,34 @@
 body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-body,.sav-preview-modal-body){
   background:#fff!important;
 }
+
+.sav-admin-wrap .sav-email-border-controls {
+  display:grid;
+  grid-template-columns:minmax(0,7fr) minmax(0,3fr);
+  align-items:start;
+  gap:12px;
+}
+
+.sav-admin-wrap .sav-email-border-widths {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+
+.sav-admin-wrap .sav-email-border-controls .sav-field {
+  min-width:0;
+}
+
+.sav-admin-wrap .sav-email-logo-media:not([hidden]) {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  margin-block:10px 14px;
+}
+
+@media (max-width:600px) {
+  .sav-admin-wrap .sav-email-border-controls {
+    grid-template-columns:minmax(0,1fr);
+  }
+}

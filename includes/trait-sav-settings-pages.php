@@ -36,10 +36,20 @@ trait HMDIA_Registration_Settings_Pages {
 
         $selected    = array_values( array_intersect( array_keys( $definitions ), array_map( 'sanitize_key', (array) $selected ) ) );
         $post_status = 'publish' === sanitize_key( (string) $post_status ) ? 'publish' : 'draft';
+        $publishing  = 'publish' === $post_status;
+        $candidate_query = array(
+            'post_type'     => 'page',
+            'post_status'   => $publishing ? 'publish' : array( 'draft', 'publish', 'private', 'pending', 'future' ),
+            'no_found_rows' => true,
+        );
+        if ( $publishing ) {
+            $candidate_query['has_password'] = false;
+        }
         $result      = array(
             'created'  => 0,
             'existing' => 0,
             'failed'   => 0,
+            'assignments_failed' => false,
             'status'   => $post_status,
             'pages'    => array(),
             'errors'   => array(),
@@ -64,26 +74,24 @@ trait HMDIA_Registration_Settings_Pages {
             );
             $shortcode_tag = trim( $page['content'], '[]' );
 
-            // First repair the page the administrator already assigned. Older
-            // implementations searched only for an HMDIA marker/shortcode and
-            // could create a duplicate instead of repairing an assigned draft or
-            // page with a missing shortcode.
+            // A public page is needed in publish mode. Leave the visibility and
+            // content of any existing nonpublic page alone.
             $assigned_page_id = isset( $settings[ $page['setting_key'] ] ) ? absint( $settings[ $page['setting_key'] ] ) : 0;
             $assigned_page    = $assigned_page_id ? get_post( $assigned_page_id ) : null;
-            $found            = ( $assigned_page instanceof WP_Post && 'page' === $assigned_page->post_type && 'trash' !== get_post_status( $assigned_page_id ) )
-                ? array( $assigned_page_id )
-                : array();
+            $assigned_status  = $assigned_page instanceof WP_Post ? get_post_status( $assigned_page ) : '';
+            $can_reuse_assigned = $assigned_page instanceof WP_Post
+                && 'page' === $assigned_page->post_type
+                && 'trash' !== $assigned_status
+                && ( ! $publishing || ( 'publish' === $assigned_status && '' === $assigned_page->post_password ) );
+            $found = $can_reuse_assigned ? array( $assigned_page_id ) : array();
 
             if ( ! $found ) {
                 $found = HMDIA_Registration_Compatibility::get_posts(
-                    array(
-                        'post_type'      => 'page',
-                        'post_status'    => array( 'draft', 'publish', 'private', 'pending', 'future' ),
+                    $candidate_query + array(
                         'posts_per_page' => 1,
                         'fields'         => 'ids',
                         'meta_key'       => '_hmdia_registration_default_auth_page', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
                         'meta_value'     => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-                        'no_found_rows'  => true,
                     )
                 );
             }
@@ -92,13 +100,10 @@ trait HMDIA_Registration_Settings_Pages {
             // shortcode instead of creating a duplicate page.
             if ( ! $found ) {
                 $candidate_pages = HMDIA_Registration_Compatibility::get_posts(
-                    array(
-                        'post_type'      => 'page',
-                        'post_status'    => array( 'draft', 'publish', 'private', 'pending', 'future' ),
+                    $candidate_query + array(
                         'posts_per_page' => -1,
                         'orderby'        => 'ID',
                         'order'          => 'ASC',
-                        'no_found_rows'  => true,
                     )
                 );
                 foreach ( $candidate_pages as $candidate_page ) {
@@ -114,6 +119,8 @@ trait HMDIA_Registration_Settings_Pages {
                 $found_page = get_post( $page_id );
                 if ( ! ( $found_page instanceof WP_Post ) || 'page' !== $found_page->post_type ) {
                     $page_result['message'] = __( 'The existing page could not be loaded.', 'hmdia-login-registration' );
+                } elseif ( $publishing && ( 'publish' !== get_post_status( $found_page ) || '' !== $found_page->post_password ) ) {
+                    $page_result['message'] = __( 'The page is no longer public. Review its visibility or try again to create a new page.', 'hmdia-login-registration' );
                 } elseif ( HMDIA_Registration_Auth_Pages::is_elementor_page( $found_page ) && ! HMDIA_Registration_Auth_Pages::has_shortcode( $found_page, $shortcode_tag ) ) {
                     // Appending post_content does not repair an Elementor widget
                     // layout. Keep its content/status intact for the page owner.
@@ -125,10 +132,6 @@ trait HMDIA_Registration_Settings_Pages {
                 } else {
                     $updates      = array( 'ID' => $page_id );
                     $needs_update = false;
-                    if ( 'publish' === $post_status && 'publish' !== get_post_status( $page_id ) ) {
-                        $updates['post_status'] = 'publish';
-                        $needs_update = true;
-                    }
                     if ( ! HMDIA_Registration_Auth_Pages::has_shortcode( $found_page, $shortcode_tag ) ) {
                         $existing_content = trim( (string) $found_page->post_content );
                         $updates['post_content'] = $existing_content ? $existing_content . "\n\n" . $page['content'] : $page['content'];
@@ -146,7 +149,7 @@ trait HMDIA_Registration_Settings_Pages {
                         update_post_meta( $page_id, '_hmdia_registration_default_auth_page', $key );
                         $verified_page = get_post( $page_id );
                         $has_shortcode = $verified_page instanceof WP_Post && HMDIA_Registration_Auth_Pages::has_shortcode( $verified_page, $shortcode_tag );
-                        $published_ok  = 'publish' !== $post_status || 'publish' === get_post_status( $page_id );
+                        $published_ok  = ! $publishing || ( $has_shortcode && 'publish' === get_post_status( $verified_page ) && '' === $verified_page->post_password );
                         if ( $has_shortcode && $published_ok ) {
                             $page_result['page_id'] = $page_id;
                             $page_result['action']  = 'existing';
@@ -177,7 +180,7 @@ trait HMDIA_Registration_Settings_Pages {
                     update_post_meta( $page_id, '_hmdia_registration_default_auth_page', $key );
                     $verified_page = get_post( $page_id );
                     $has_shortcode = $verified_page instanceof WP_Post && HMDIA_Registration_Auth_Pages::has_shortcode( $verified_page, $shortcode_tag );
-                    $published_ok  = 'publish' !== $post_status || 'publish' === get_post_status( $page_id );
+                    $published_ok  = ! $publishing || ( $has_shortcode && 'publish' === get_post_status( $verified_page ) && '' === $verified_page->post_password );
                     if ( $has_shortcode && $published_ok ) {
                         $page_result['page_id'] = $page_id;
                         $page_result['action']  = 'created';
@@ -206,7 +209,40 @@ trait HMDIA_Registration_Settings_Pages {
         update_option( 'hmdia_registration_settings', $settings );
         self::clear_cache();
 
+        $saved = (array) get_option( 'hmdia_registration_settings', array() );
+        foreach ( $result['pages'] as $key => &$page_result ) {
+            $setting_key = $definitions[ $key ]['setting_key'];
+            if ( ! $page_result['ready'] || absint( $saved[ $setting_key ] ?? 0 ) === $page_result['page_id'] ) {
+                continue;
+            }
+            $page_result['ready'] = false;
+            $page_result['message'] = __( 'The page was prepared, but its assignment could not be saved.', 'hmdia-login-registration' );
+            $result[ $page_result['action'] ]--;
+            $result['failed']++;
+            $result['assignments_failed'] = true;
+            $result['errors'][] = sprintf( '%1$s: %2$s', $page_result['title'], $page_result['message'] );
+        }
+        unset( $page_result );
+
         return $result;
+    }
+
+    /** Page Setup expects published forms that visitors can open without a page password. */
+    private static function admin_auth_page_status( $settings = null ) {
+        $pages = self::hmdia_auth_redirect_page_status( $settings );
+        foreach ( $pages as &$page ) {
+            $post = ! empty( $page['published'] ) ? get_post( $page['page_id'] ) : null;
+            $page['password_protected'] = $post instanceof WP_Post && '' !== $post->post_password;
+            if ( ! empty( $page['required'] ) && $page['password_protected'] ) {
+                $page['ready'] = false;
+            }
+        }
+        unset( $page );
+        return $pages;
+    }
+
+    private static function admin_auth_pages_ready( $settings = null ) {
+        return ! in_array( false, array_column( self::admin_auth_page_status( $settings ), 'ready' ), true );
     }
 
 
@@ -214,7 +250,7 @@ trait HMDIA_Registration_Settings_Pages {
     private function enable_created_auth_page_prompts() {
         $settings = get_option( 'hmdia_registration_settings', array() );
         $settings = is_array( $settings ) ? $settings : array();
-        $pages    = self::hmdia_auth_redirect_page_status( $settings );
+        $pages    = self::admin_auth_page_status( $settings );
         if ( empty( $pages['login']['ready'] ) || empty( $pages['registration']['ready'] ) ) {
             return;
         }
@@ -257,6 +293,7 @@ trait HMDIA_Registration_Settings_Pages {
             $ready   = $page instanceof WP_Post
                 && 'page' === $page->post_type
                 && 'publish' === get_post_status( $page_id )
+                && '' === $page->post_password
                 && HMDIA_Registration_Auth_Pages::has_shortcode( $page, $definition['shortcode'] );
             if ( ! $ready ) {
                 $missing[] = $key;

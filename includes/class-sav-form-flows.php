@@ -377,6 +377,9 @@ final class HMDIA_Registration_Form_Flows {
             /* translators: %s: Step title. */
             'previewStep' => __( 'Preview %s', 'hmdia-login-registration' ),
             'renameStep' => __( 'Rename', 'hmdia-login-registration' ),
+            'stepStyle' => __( 'Step style', 'hmdia-login-registration' ),
+            'progressStyle' => __( 'Progress bar', 'hmdia-login-registration' ),
+            'numberedStyle' => __( 'Numbered steps', 'hmdia-login-registration' ),
             /* translators: %s: Step title. */
             'renameNamedStep' => __( 'Rename %s', 'hmdia-login-registration' ),
             'removeStep' => __( 'Remove', 'hmdia-login-registration' ),
@@ -431,11 +434,19 @@ final class HMDIA_Registration_Form_Flows {
         self::render_editor( 'contact', $fields, $form_id );
     }
 
+    private static function step_style( $surface, $form_id ) {
+        $value = 'registration' === $surface
+            ? HMDIA_Registration_Settings::get( 'reg_step_style' )
+            : ( HMDIA_Registration_Contact_Form::settings( $form_id )['step_style'] ?? '' );
+        return 'numbered' === $value ? 'numbered' : 'progress';
+    }
+
     public static function render_editor( $surface, $provided_schema = null, $form_id = 0 ) {
         if ( ! self::surface_enabled( $surface, $form_id ) || ! current_user_can( 'manage_options' ) ) { return; }
         $schema = self::schema( $surface, 'contact' === $surface && is_array( $provided_schema ) ? array( 'fields' => $provided_schema ) : null );
         $flow = $form_id ? self::additional_contact_settings( $form_id, $schema ) : self::settings( $surface, $schema );
         $name = self::INPUT . '[' . $surface . ']';
+        $style_name = 'registration' === $surface ? 'sav[reg_step_style]' : 'hmdia_contact[step_style]';
         $id = 'hmdia-pro-flow-' . $surface;
         $conditions_supported = self::enabled() && self::supports_conditions();
         if ( ! $conditions_supported ) {
@@ -443,8 +454,9 @@ final class HMDIA_Registration_Form_Flows {
         }
         ?>
         <div id="<?php echo esc_attr( $id ); ?>" hidden
-            data-hmdia-pro-flow-can-add="<?php echo self::can_add_steps( $surface, $form_id ) ? '1' : '0'; ?>" data-hmdia-pro-flow-editor="<?php echo esc_attr( $surface ); ?>" data-hmdia-pro-flow-contact-id="<?php echo esc_attr( (string) $form_id ); ?>" data-hmdia-pro-conditions-supported="<?php echo $conditions_supported ? '1' : '0'; ?>" data-hmdia-pro-all-condition-targets="<?php echo self::supports_all_condition_targets() ? '1' : '0'; ?>" data-hmdia-pro-flow-max-steps="<?php echo esc_attr( (string) self::MAX_STEPS ); ?>" data-hmdia-pro-flow-schema="<?php echo esc_attr( wp_json_encode( $schema ) ); ?>" data-sav-settings-dirty-fields="<?php echo esc_attr( wp_json_encode( array( $name ) ) ); ?>">
+            data-hmdia-pro-flow-can-add="<?php echo self::can_add_steps( $surface, $form_id ) ? '1' : '0'; ?>" data-hmdia-pro-flow-editor="<?php echo esc_attr( $surface ); ?>" data-hmdia-pro-flow-contact-id="<?php echo esc_attr( (string) $form_id ); ?>" data-hmdia-pro-conditions-supported="<?php echo $conditions_supported ? '1' : '0'; ?>" data-hmdia-pro-all-condition-targets="<?php echo self::supports_all_condition_targets() ? '1' : '0'; ?>" data-hmdia-pro-flow-max-steps="<?php echo esc_attr( (string) self::MAX_STEPS ); ?>" data-hmdia-pro-flow-schema="<?php echo esc_attr( wp_json_encode( $schema ) ); ?>" data-sav-settings-dirty-fields="<?php echo esc_attr( wp_json_encode( array( $name, $style_name ) ) ); ?>">
             <input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( wp_json_encode( $flow ) ); ?>" data-hmdia-pro-flow-payload>
+            <input type="hidden" name="<?php echo esc_attr( $style_name ); ?>" value="<?php echo esc_attr( self::step_style( $surface, $form_id ) ); ?>" data-hmdia-pro-flow-style>
             <?php if ( $conditions_supported ) : ?><div data-hmdia-pro-flow-conditions></div><?php endif; ?>
         </div>
         <?php
@@ -466,6 +478,7 @@ final class HMDIA_Registration_Form_Flows {
         $parent_url = $preview ? wp_parse_url( admin_url( '/' ) ) : array();
         $parent_origin = isset( $parent_url['scheme'], $parent_url['host'] ) ? $parent_url['scheme'] . '://' . $parent_url['host'] . ( isset( $parent_url['port'] ) ? ':' . $parent_url['port'] : '' ) : '';
         $config = array( 'enabled' => $flow['enabled'], 'surface' => $surface, 'formId' => (string) $form_id, 'steps' => $flow['steps'], 'assignments' => $flow['assignments'], 'fields' => $schema, 'conditions' => $conditions, 'conditionsSupported' => $conditions_supported, 'preview' => (bool) $preview, 'parentOrigin' => $parent_origin, 'strings' => array( 'next' => __( 'Next', 'hmdia-login-registration' ), 'back' => __( 'Back', 'hmdia-login-registration' ), 'step' => __( 'Step', 'hmdia-login-registration' ), 'of' => __( 'of', 'hmdia-login-registration' ), 'progress' => __( 'Form progress', 'hmdia-login-registration' ) ) );
+        $config['stepStyle'] = self::step_style( $surface, $form_id );
         echo '<div hidden data-hmdia-pro-form-flow="' . esc_attr( $surface ) . '" data-hmdia-pro-flow-config="' . esc_attr( wp_json_encode( $config ) ) . '"></div>';
     }
 }

@@ -380,7 +380,9 @@ class HMDIA_Registration_Mailer {
                 'phone'             => '+1 555 010 2026',
                 'registration_method' => self::authentication_method_label( 'password' ),
                 'signin_method'       => self::authentication_method_label( 'google' ),
-                'registration_fields' => '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:7px 12px 7px 0;font-weight:600">Country</td><td style="padding:7px 0">Canada</td></tr></table>',
+                'registration_fields' => HMDIA_Registration_Registration_Fields::registration_email_rows_html( array(
+                    array( 'label' => __( 'Country', 'hmdia-login-registration' ), 'html' => __( 'Canada', 'hmdia-login-registration' ) ),
+                ) ),
                 'user_id'           => '42',
                 'roles'             => 'Subscriber',
                 'deleted_by'        => 'Site Administrator',
@@ -803,6 +805,13 @@ class HMDIA_Registration_Mailer {
     }
 
     private static function card_settings( $prefix, $get ) {
+        $legacy_border = $get( $prefix . '_border_width' );
+        $border_widths = array();
+        foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+            $width = $get( $prefix . '_border_' . $side . '_width' );
+            $border_widths[] = min( 10, absint( null === $width || '' === $width ? $legacy_border : $width ) );
+        }
+
         return array(
             'padding_top'         => min( 80, absint( $get( $prefix . '_padding_top' ) ) ),
             'padding_right'       => min( 80, absint( $get( $prefix . '_padding_right' ) ) ),
@@ -811,7 +820,7 @@ class HMDIA_Registration_Mailer {
             'background'          => self::email_color( $get( $prefix . '_background' ), '#ffffff' ),
             'text'                => self::email_color( $get( $prefix . '_text' ), '#1f2937' ),
             'shadow'              => ! empty( $get( $prefix . '_shadow' ) ),
-            'border_width'        => min( 10, absint( $get( $prefix . '_border_width' ) ) ),
+            'border_widths'       => $border_widths,
             'border_color'        => self::email_color( $get( $prefix . '_border_color' ), '#dbe4ff' ),
             'radius_top_left'     => min( 60, absint( $get( $prefix . '_radius_top_left' ) ) ),
             'radius_top_right'    => min( 60, absint( $get( $prefix . '_radius_top_right' ) ) ),
@@ -827,6 +836,10 @@ class HMDIA_Registration_Mailer {
         $shadow = $card['shadow'] ? '0 10px 35px rgba(0,0,0,.07)' : 'none';
         $padding = absint( $card['padding_top'] ) . 'px ' . absint( $card['padding_right'] ) . 'px ' . absint( $card['padding_bottom'] ) . 'px ' . absint( $card['padding_left'] ) . 'px';
         $radius  = absint( $card['radius_top_left'] ) . 'px ' . absint( $card['radius_top_right'] ) . 'px ' . absint( $card['radius_bottom_right'] ) . 'px ' . absint( $card['radius_bottom_left'] ) . 'px';
+        $border  = 'border:' . $card['border_widths'][0] . 'px solid ' . $card['border_color'] . ';';
+        if ( count( array_unique( $card['border_widths'] ) ) > 1 ) {
+            $border .= 'border-width:' . implode( 'px ', $card['border_widths'] ) . 'px;';
+        }
         $typography = '';
         if ( ! empty( $card['font_size'] ) ) {
             $typography .= 'font-size:' . absint( $card['font_size'] ) . 'px;';
@@ -834,7 +847,7 @@ class HMDIA_Registration_Mailer {
         if ( ! empty( $card['font_weight'] ) ) {
             $typography .= 'font-weight:' . absint( $card['font_weight'] ) . ';';
         }
-        return 'box-sizing:border-box;width:100%;max-width:' . absint( $card['width'] ) . 'px;margin:0 auto ' . absint( $bottom_gap ) . 'px;background:' . $card['background'] . ';color:' . $card['text'] . ';padding:' . $padding . ';border:' . absint( $card['border_width'] ) . 'px solid ' . $card['border_color'] . ';border-radius:' . $radius . ';box-shadow:' . $shadow . ';text-align:' . self::alignment( $align ) . ';' . $typography;
+        return 'box-sizing:border-box;width:100%;max-width:' . absint( $card['width'] ) . 'px;margin:0 auto ' . absint( $bottom_gap ) . 'px;background:' . $card['background'] . ';color:' . $card['text'] . ';padding:' . $padding . ';' . $border . 'border-radius:' . $radius . ';box-shadow:' . $shadow . ';text-align:' . self::alignment( $align ) . ';' . $typography;
     }
 
     private static function alignment( $value ) {

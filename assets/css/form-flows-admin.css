@@ -187,6 +187,46 @@
 .sav-admin-wrap .hmdia-pro-flow-break-name:hover { text-decoration:underline; }
 .sav-admin-wrap .hmdia-pro-flow-break-name[aria-current="step"] { color:#312e81; }
 
+.sav-admin-wrap .hmdia-pro-step-style {
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:stretch;
+  gap:2px;
+  min-width:0;
+  max-width:100%;
+  min-height:36px;
+  padding:2px;
+  border:1px solid #dbe4ff;
+  border-radius:8px;
+  background:#fff;
+}
+
+.sav-admin-wrap .hmdia-pro-step-style-choice {
+  box-sizing:border-box;
+  appearance:none;
+  min-width:0;
+  margin:0;
+  padding:4px 8px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#475569;
+  font:600 12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+}
+
+.sav-admin-wrap .hmdia-pro-step-style-choice:hover,
+.sav-admin-wrap .hmdia-pro-step-style-choice[aria-pressed="true"] {
+  background:#eef2ff;
+  color:#3730a3;
+}
+
+.sav-admin-wrap .hmdia-pro-step-style-choice:focus-visible {
+  outline:2px solid #6366f1;
+  outline-offset:1px;
+}
+
 .sav-admin-wrap .hmdia-pro-flow-break .hmdia-pro-condition-button {
   box-sizing:border-box;
   appearance:none;

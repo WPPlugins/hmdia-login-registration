@@ -4,17 +4,22 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.6
+Stable tag: 2.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Build custom registration, login, account and contact forms with free Email OTP sign-in and 2FA. Pro adds passkeys, authenticator apps and SMS OTP.
+Custom login, registration, and account pages, plus contact forms. Free email OTP sign-in and 2FA. Pro adds passkeys, authenticator apps, and SMS.
 
 == Description ==
 
-HMDIA Login & Registration helps you create a sign-in and account experience that fits your site. Design login, registration, password reset and account pages; customize forms and emails; and verify new users with an Email OTP or magic link. Built-in spam protection, optional CAPTCHA, redirects and page access controls give you more control while using WordPress user accounts.
+HMDIA Login & Registration lets you build custom login, registration, password reset, and account pages using WordPress user accounts. Customize your forms and emails, verify new users with a one-time email code (OTP) or magic link, and manage redirects and page access. Built-in spam protection and optional CAPTCHA help protect your forms.
 
-The free plugin works on its own and includes Email OTP sign-in, Email OTP two-factor authentication, recovery codes, required roles and an enrollment grace period. Optional Pro adds more contact forms with multi-step layouts, separate email and spam protection settings, and submission filtering by form. Pro also adds passkey login, two-factor authentication with passkeys, an authenticator app or SMS OTP, and session tools. Separate add-ons extend traffic security, content submission and checkout fields and verification.
+The free plugin includes sign-in by email code, email-based two-factor authentication (2FA), and recovery codes. You can require 2FA for selected user roles and give users a grace period to set it up.
+
+Pro adds passkey sign-in, two-factor authentication with a passkey, authenticator app, or SMS code, and session management tools. It also extends Form Builder so you can create additional multi-step contact forms, configure email and spam protection for each form, and filter submissions by form.
+
+Separate add-ons extend traffic security, frontend content submission, and WooCommerce checkout fields and verification.
+
 
 = Free features =
 
@@ -169,6 +174,12 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 10. Traffic analytics.
 
 == Changelog ==
+
+= 2.2.7 =
+
+* Added optional numbered steps with live previews and improved spacing in Registration and Form Builder.
+* Improved private page visibility and settings save reliability.
+* Enhanced email previews, logo selection, border and spacing controls, default footer, and admin email formatting.
 
 = 2.2.6 =
 * Improved the dashboard design.

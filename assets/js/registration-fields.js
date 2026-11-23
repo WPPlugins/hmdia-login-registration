@@ -36,6 +36,9 @@
                 full.value = normalizeDigits(raw);
                 return;
             }
+            if (contactNative && countryValue.value === 'GB') {
+                raw = raw.replace(/^\D*0(?=\D*[1-9])/, '');
+            }
             full.value = normalizeDigits(currentDial() + raw);
         }
 

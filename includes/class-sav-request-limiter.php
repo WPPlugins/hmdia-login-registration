@@ -68,7 +68,15 @@ final class HMDIA_Registration_Request_Limiter {
     public static function cleanup() {
         global $wpdb;
         // A grace interval avoids deleting a row renewed by a concurrent request.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Security counter namespace deliberately bypasses object caches; allow/reset share a database lock and cleanup has a grace interval.
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < %d LIMIT 1000", $wpdb->esc_like( self::PREFIX ) . '%', time() - HOUR_IN_SECONDS ) );
+        $prefix = $wpdb->esc_like( self::PREFIX ) . '%';
+        $expired_before = time() - HOUR_IN_SECONDS;
+        if ( HMDIA_Registration_Security::uses_sqlite() ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Security counter namespace deliberately bypasses object caches.
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(CASE WHEN LOCATE(':', option_value) > 0 THEN SUBSTRING(option_value, 1, LOCATE(':', option_value) - 1) ELSE option_value END AS UNSIGNED) < %d LIMIT 1000", $prefix, $expired_before ) );
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Security counter namespace deliberately bypasses object caches.
+        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < %d LIMIT 1000", $prefix, $expired_before ) );
     }
 }

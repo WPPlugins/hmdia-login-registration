@@ -196,6 +196,11 @@ final class HMDIA_Registration_Form_Design_Templates {
             return;
         }
         self::$booted = true;
+        add_action( 'switch_blog', static function ( $site_id, $previous_site_id ) {
+            if ( (int) $site_id !== (int) $previous_site_id ) {
+                self::$cache = null;
+            }
+        }, 0, 2 );
         add_action( 'hmdia_settings_saved', array( __CLASS__, 'save_settings' ), 30, 3 );
         add_action( 'hmdia_settings_section_reset', array( __CLASS__, 'reset_settings' ), 30 );
         add_action( 'admin_init', array( __CLASS__, 'migrate_contact_assignment' ) );
