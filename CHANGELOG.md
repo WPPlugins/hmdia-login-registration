@@ -1,3 +1,7 @@
+# 2.2.9
+
+- Fixed mobile overflow on login, registration, and contact forms. Cloudflare Turnstile now uses its compact layout when the available width is under 300 px.
+
 # 2.2.8 (sign-in layout update)
 
 - Use WordPress page selectors for Terms, Login, Registration, and Password reset while keeping existing saved destinations.
@@ -16,7 +20,7 @@
 - Alternative sign-in methods start expanded. Removed the Expanded/Collapsed setting.
 - Reordered the General sidebar, added help for New user verification, and refined spacing and field widths in Setup, the wizard, and Emails.
 
-# 2.2.9
+# 2.2.9 (earlier development build)
 
 - Simplified the Setup Wizard and Page Setup. The WordPress redirect switch appears once the pages are ready, and the wizard edits HMDIA's existing sender and admin notification settings.
 - Grouped email fields under Emails and moved the new user role field to Authentication. Removed the General and Emails reset buttons.

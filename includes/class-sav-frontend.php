@@ -320,6 +320,16 @@ class HMDIA_Registration_Frontend {
         return $nonces;
     }
 
+    private function turnstile_layout_handle( $in_footer ) {
+        $handle = 'hmdia-registration-turnstile-layout';
+        if ( ! wp_script_is( $handle, 'registered' ) ) {
+            $file = 'assets/js/turnstile-layout.js';
+            $version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . $file ), 0, 12 );
+            wp_register_script( $handle, HMDIA_REGISTRATION_URL . $file, array(), $version, $in_footer );
+        }
+        return $handle;
+    }
+
     private function assets() {
         if ( self::$assets_loaded ) {
             return;
@@ -336,7 +346,7 @@ class HMDIA_Registration_Frontend {
         hmdia_registration_enqueue_browser_compat();
         HMDIA_Registration_Contact_Form::enqueue_multiselect_assets();
         hmdia_registration_enqueue_date_picker();
-        $script_dependencies = array( 'hmdia-registration-browser-compat', 'hmdia-registration-contact-multiselect', 'hmdia-registration-date-picker' );
+        $script_dependencies = array( $this->turnstile_layout_handle( true ), 'hmdia-registration-browser-compat', 'hmdia-registration-contact-multiselect', 'hmdia-registration-date-picker' );
         if ( class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) && ( HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_passwordless_enabled() || HMDIA_Registration_Features::pro_class( 'strong-auth' )::passkey_2fa_method_enabled() ) ) {
             if ( '' !== HMDIA_Registration_Features::pro_constant( 'URL' ) ) {
                 wp_enqueue_script( HMDIA_Registration_Features::passkey_handle(), HMDIA_Registration_Features::pro_constant( 'URL' ) . 'assets/js/passkeys.js', array( 'hmdia-registration-browser-compat' ), '' !== HMDIA_Registration_Features::pro_constant( 'VERSION' ) ? HMDIA_Registration_Features::pro_constant( 'VERSION' ) : HMDIA_REGISTRATION_VERSION, true );
@@ -877,7 +887,7 @@ class HMDIA_Registration_Frontend {
             $in_footer = did_action( 'wp_print_scripts' ) || did_action( 'wp_footer' ) || did_action( 'login_footer' );
             $startup_handle = 'hmdia-registration-turnstile-startup';
             $startup_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/turnstile-startup.js' ), 0, 12 );
-            wp_enqueue_script( $startup_handle, HMDIA_REGISTRATION_URL . 'assets/js/turnstile-startup.js', array(), $startup_version, $in_footer );
+            wp_enqueue_script( $startup_handle, HMDIA_REGISTRATION_URL . 'assets/js/turnstile-startup.js', array( $this->turnstile_layout_handle( $in_footer ) ), $startup_version, $in_footer );
             wp_localize_script( $startup_handle, 'HMDIA_Registration_Turnstile_Settings', array(
                 'captchaRequired' => __( 'Please complete the security verification.', 'hmdia-login-registration' ),
                 'turnstileDomain' => __( 'Cloudflare Turnstile is not authorized for this website hostname. Add this domain to the widget in Cloudflare Turnstile settings.', 'hmdia-login-registration' ),

@@ -41,13 +41,15 @@
     document.querySelectorAll(selector).forEach(function (el) {
       if (el.hasAttribute('data-ui-widget-id') || el.hmdiaTurnstileRendering) return;
       var form = el.closest('form');
+      var size = window.HMDIA_Registration_Turnstile_Size(el, render);
+      if (!size) return;
       el.hmdiaTurnstileRendering = true;
       try {
         var id = window.turnstile.render(el, {
           sitekey: el.getAttribute('data-sitekey') || '',
           action: el.getAttribute('data-action') || 'sav_form',
           theme: 'auto',
-          size: 'flexible',
+          size: size,
           appearance: 'always',
           retry: 'auto',
           'retry-interval': 8000,

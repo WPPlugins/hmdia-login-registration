@@ -126,6 +126,12 @@
 .ui-wrap .ui-login-identity-group{display:block!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .ui-wrap .ui-login-identity-group[hidden]{display:none!important}
 
+/* Keep wide widget content from setting the minimum width of every field. */
+.ui-wrap .ui-form:is([data-ui-form="login"],[data-ui-form="register"],[data-ui-form="contact"]){
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+}
+
 /* Turnstile: keep the managed widget responsive inside authentication cards. */
 .ui-captcha-turnstile{width:100%;overflow:visible}.ui-captcha-turnstile>[data-ui-captcha="turnstile"]{width:100%;max-width:100%}
 
