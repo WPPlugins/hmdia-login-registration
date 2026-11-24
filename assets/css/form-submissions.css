@@ -90,6 +90,17 @@ body:has(.sav-form-submissions-page) {
 .sav-form-submissions-page .sav-submissions-primary-header form{display:flex;align-items:center;line-height:1}.sav-form-submissions-page .sav-submissions-primary-header .button{height:36px!important;margin:0!important;box-sizing:border-box!important}
 .sav-submission-select-trigger,.sav-submission-select-menu button{font-size:13px}
 .sav-form-submissions-page .sav-submissions-primary-header{box-sizing:border-box}
+.sav-form-submissions-page .sav-submission-chart>header {
+  margin:-18px -22px 14px;
+  padding:14px 22px;
+  border-bottom:1px solid #dbe4ff;
+}
+@media(max-width:782px) {
+  .sav-form-submissions-page .sav-submission-chart>header {
+    margin:-14px -14px 14px;
+    padding:14px;
+  }
+}
 @media(min-width:783px){.sav-submission-drawer-panel{width:842px}}
 
 .sav-form-submissions-page.has-submission-row-links [data-sav-submission-row]{cursor:pointer}

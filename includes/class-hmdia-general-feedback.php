@@ -93,7 +93,7 @@ final class HMDIA_Registration_General_Feedback {
                         <div class="hmdia-feedback-browser-row">
                             <span class="hmdia-feedback-browser"><img src="<?php echo esc_url( HMDIA_REGISTRATION_URL . 'assets/images/browsers/chrome.svg' ); ?>" width="28" height="28" alt="" />Chrome</span>
                             <span class="hmdia-feedback-browser"><img src="<?php echo esc_url( HMDIA_REGISTRATION_URL . 'assets/images/browsers/firefox.svg' ); ?>" width="28" height="28" alt="" />Firefox</span>
-                            <strong class="hmdia-feedback-downloads"><?php esc_html_e( '2,000+ downloads', 'hmdia-login-registration' ); ?></strong>
+                            <strong class="hmdia-feedback-downloads"><?php esc_html_e( '6,000+ downloads', 'hmdia-login-registration' ); ?></strong>
                         </div>
                         <div class="sav-addon-promo-footer">
                             <a class="button sav-addon-promo-action" href="<?php echo esc_url( 'https://hmdia.com/hmdia-note/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=cross_promotion&utm_content=hmdia_note' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Explore HMDIA Note', 'hmdia-login-registration' ); ?><span aria-hidden="true"> →</span><span class="screen-reader-text"><?php esc_html_e( ' (opens in a new tab)', 'hmdia-login-registration' ); ?></span></a>

@@ -907,11 +907,6 @@
         return !option || option.value === '0' || option.getAttribute('data-sav-page-ready') !== '1';
       });
     }
-    function refreshCreateMissingPagesButton() {
-      if (!createMissingPagesButton) return;
-      createMissingPagesButton.hidden = savMissingPageSelects().length === 0;
-    }
-
     // Page recovery is a native admin-post form first, not an AJAX action.
     // JavaScript only adds confirmation/loading feedback; if this script fails,
     // the button still submits the independent recovery form normally.
@@ -937,12 +932,12 @@
         var body = new URLSearchParams();
         body.set('action', 'hmdia_registration_check_page_status');
         body.set('nonce', HMDIA_Registration_Admin.pageStatusNonce);
+        var requestedPages = {};
         document.querySelectorAll('[data-sav-auth-page-select]').forEach(function (select) {
-          body.set('pages[' + select.getAttribute('data-sav-auth-page-select') + ']', select.value || '0');
+          var type = select.getAttribute('data-sav-auth-page-select');
+          requestedPages[type] = select.value || '0';
+          body.set('pages[' + type + ']', requestedPages[type]);
         });
-        var loginDestination = document.querySelector('[data-sav-wordpress-login-destination]');
-        body.set('login_destination', loginDestination ? loginDestination.value : '');
-
         checkPageStatusButton.disabled = true;
         checkPageStatusButton.setAttribute('aria-busy', 'true');
         if (checkPageStatusLabel) checkPageStatusLabel.textContent = HMDIA_Registration_Admin.pageStatusChecking || 'Checking…';
@@ -958,20 +953,19 @@
           if (!result || !result.success || !result.data || !result.data.pages) {
             throw new Error(result && result.data && result.data.message ? result.data.message : (HMDIA_Registration_Admin.pageStatusError || 'Page status could not be checked. Please try again.'));
           }
-          if (loginDestination && !loginDestination.value && result.data.loginDestination && result.data.loginDestination.ready) {
-            loginDestination.value = result.data.loginDestination.target;
-            loginDestination.dispatchEvent(new Event('change', { bubbles: true }));
-          }
           Object.keys(result.data.pages).forEach(function (type) {
             var item = result.data.pages[type] || {};
             var select = document.querySelector('[data-sav-auth-page-select="' + type + '"]');
-            var option = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+            var option = select ? Array.prototype.find.call(select.options, function (choice) {
+              return choice.value === requestedPages[type];
+            }) : null;
             var row = document.querySelector('[data-sav-auth-page-requirement="' + type + '"]');
             if (!option) return;
             option.setAttribute('data-sav-page-status', item.status || '');
             option.setAttribute('data-sav-page-shortcode', item.has_shortcode ? '1' : '0');
             option.setAttribute('data-sav-page-password-protected', item.password_protected ? '1' : '0');
             option.setAttribute('data-sav-page-ready', item.published && !item.password_protected && item.has_shortcode ? '1' : '0');
+            option.setAttribute('data-sav-page-url', item.view_url || '');
             if (option.value !== '0') {
               var label = item.title || option.textContent.split(' — ')[0].trim();
               var requiredShortcode = row ? (row.getAttribute('data-sav-required-shortcode') || '') : '';
@@ -981,11 +975,7 @@
               option.textContent = label;
             }
           });
-          if (loginDestination && loginDestination.selectedIndex >= 0 && result.data.loginDestination) {
-            loginDestination.options[loginDestination.selectedIndex].setAttribute('data-sav-login-shortcode', result.data.loginDestination.has_login_shortcode ? '1' : '0');
-          }
           refreshAuthPageStatus();
-          refreshLoginDestination();
         }).catch(function (error) {
           window.alert(error && error.message ? error.message : (HMDIA_Registration_Admin.pageStatusError || 'Page status could not be checked. Please try again.'));
         }).then(function () {
@@ -1091,15 +1081,16 @@
       }
     }
 
-    // Page Setup health is informational and drives only the page-recovery UI.
-    // The independent WordPress-login destination below controls whether the
-    // wp-login.php redirect switch is available.
-    var authRedirectToggle = document.querySelector('[data-sav-auth-redirect-toggle]');
+    var authRedirectCard = document.querySelector('[data-sav-wordpress-auth-redirect]');
     var authRedirectMessage = document.querySelector('[data-sav-auth-redirect-message]');
     var authRedirectPrimaryAuthentication = document.querySelector('[data-sav-primary-authentication]');
     var authRedirectPasswordMethod = document.querySelector('[name="sav[signin_password_enabled]"]');
-    var loginDestinationSelect = document.querySelector('[data-sav-wordpress-login-destination]');
-    var loginDestinationWarning = document.querySelector('[data-sav-login-destination-warning]');
+    function updatePageSetupLink(link, url) {
+      if (url) link.setAttribute('href', url);
+      else link.removeAttribute('href');
+      link.querySelector('[data-sav-page-view-text]').textContent = url || '';
+      link.hidden = !url;
+    }
 
     function savAuthPageReady(type, required) {
       var row = document.querySelector('[data-sav-auth-page-requirement="' + type + '"]');
@@ -1128,36 +1119,26 @@
       }
       if (row) {
         var currentName = row.querySelector('[data-sav-page-current-name]');
+        var pageLink = row.querySelector('[data-sav-page-view]');
         var changeButton = row.querySelector('[data-sav-page-change]');
         if (currentName) {
           var optionName = option && option.value !== '0' ? option.textContent.split(' — ')[0].trim() : 'Not assigned';
           currentName.textContent = optionName;
         }
+        if (pageLink) updatePageSetupLink(pageLink, option ? option.getAttribute('data-sav-page-url') : '');
         if (changeButton) changeButton.textContent = option && option.value !== '0' ? 'Change' : 'Choose page';
       }
       return ready;
     }
 
-    function seedLoginDestination() {
-      if (!loginDestinationSelect || loginDestinationSelect.value) return;
-      var loginSelect = document.querySelector('[data-sav-auth-page-select="login"]');
-      var selected = loginSelect && loginSelect.selectedIndex >= 0 ? loginSelect.options[loginSelect.selectedIndex] : null;
-      if (!selected || selected.getAttribute('data-sav-page-ready') !== '1') return;
-      var value = 'page:' + selected.value;
-      var choice = Array.prototype.find.call(loginDestinationSelect.options, function (option) { return option.value === value; });
-      if (!choice || choice.disabled || choice.getAttribute('data-sav-login-destination-ready') === '0') return;
-      loginDestinationSelect.value = value;
-      loginDestinationSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
     function refreshAuthPageStatus() {
-      seedLoginDestination();
       var passwordless = !!(authRedirectPasswordMethod && !authRedirectPasswordMethod.checked);
       var loginReady = savAuthPageReady('login', true);
       var registrationReady = savAuthPageReady('registration', true);
       var resetReady = savAuthPageReady('password_reset', !passwordless);
       var accountReady = savAuthPageReady('account', true);
       var ready = loginReady && registrationReady && resetReady && accountReady;
+      var hasMissingPages = savMissingPageSelects().length > 0;
 
       if (authRedirectMessage) {
         authRedirectMessage.classList.toggle('is-ready', ready);
@@ -1166,23 +1147,13 @@
           ? 'All HMDIA pages are ready.'
           : 'Some HMDIA pages still need attention.';
       }
-      refreshCreateMissingPagesButton();
-      return ready;
-    }
-
-    function refreshLoginDestination() {
-      if (!authRedirectToggle) return false;
-      var option = loginDestinationSelect && loginDestinationSelect.selectedIndex >= 0
-        ? loginDestinationSelect.options[loginDestinationSelect.selectedIndex]
-        : null;
-      var ready = !!(option && option.value && option.getAttribute('data-sav-login-destination-ready') !== '0');
-      authRedirectToggle.disabled = !ready;
-      authRedirectToggle.setAttribute('aria-disabled', ready ? 'false' : 'true');
-      if (!ready && authRedirectToggle.checked) authRedirectToggle.checked = false;
-      if (loginDestinationWarning) {
-        loginDestinationWarning.hidden = !ready || option.getAttribute('data-sav-login-shortcode') === '1';
+      if (authRedirectCard) {
+        authRedirectCard.hidden = hasMissingPages;
+        authRedirectCard.querySelectorAll('input').forEach(function (input) {
+          input.disabled = hasMissingPages;
+        });
       }
-      return ready;
+      if (createMissingPagesButton) createMissingPagesButton.hidden = !hasMissingPages;
     }
 
     document.querySelectorAll('[data-sav-auth-page-select]').forEach(function (select) {
@@ -1190,9 +1161,7 @@
     });
     if (authRedirectPrimaryAuthentication) authRedirectPrimaryAuthentication.addEventListener('change', refreshAuthPageStatus);
     if (authRedirectPasswordMethod) authRedirectPasswordMethod.addEventListener('change', refreshAuthPageStatus);
-    if (loginDestinationSelect) loginDestinationSelect.addEventListener('change', refreshLoginDestination);
     refreshAuthPageStatus();
-    refreshLoginDestination();
 
     document.querySelectorAll('.sav-copy').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -2111,7 +2080,7 @@
       if (name.indexOf('sav[' + prefix + '_') === 0) return true;
       return [
         'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
-        'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
+        'sav[login_alternate_methods_label]', 'sav[login_alternate_methods_per_row]',
         'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
         'sav[passwordless_enabled]', 'sav[passwordless_method]',
         'sav[registration_verification]', 'sav[registration_verification_link]', 'sav[registration_verification_sms]',
@@ -3561,7 +3530,7 @@
         if (name.indexOf('sav[' + prefix + '_') === 0) return true;
         return [
           'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
-          'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
+          'sav[login_alternate_methods_label]', 'sav[login_alternate_methods_per_row]',
           'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
           'sav[passwordless_enabled]', 'sav[passwordless_method]',
           'sav[registration_verification]', 'sav[registration_verification_link]',
@@ -4063,8 +4032,12 @@
       };
     }
 
-    function savConditionalFormUrlIsValid(input) {
-      var value = input ? String(input.value || '').trim() : '';
+    function savConditionalFormUrlIsValid(controls) {
+      if (!controls.input) return false;
+      var selected = controls.input.options[controls.input.selectedIndex];
+      if (selected && selected.defaultSelected && controls.toggle && controls.toggle.defaultChecked) return true;
+      var value = String(controls.input.value || '').trim();
+      if (!value && controls.pageOption) value = String(controls.pageOption.getAttribute('data-sav-page-url') || '').trim();
       if (!value) return false;
       try {
         var parsed = new window.URL(value);
@@ -4074,16 +4047,16 @@
       }
     }
 
-    function savFillConditionalFormUrlFromPage(rule, controls) {
-      controls = controls || savConditionalFormUrlControls(rule);
-      if (!rule.page || !controls.input || String(controls.input.value || '').trim() || !controls.pageOption) return;
-      var pageUrl = String(controls.pageOption.getAttribute('data-sav-page-url') || '').trim();
-      if (savConditionalFormUrlIsValid({ value: pageUrl })) controls.input.value = pageUrl;
-    }
-
     function savSetConditionalFormUrlError(input, message) {
       var field = input && input.closest ? input.closest('.sav-field') : null;
       if (!field) return;
+      var trigger = field.querySelector('[data-sav-admin-select-trigger]');
+      field.classList.toggle('has-conditional-error', !!message);
+      [input, trigger].forEach(function (control) {
+        if (!control) return;
+        if (message) control.setAttribute('aria-invalid', 'true');
+        else control.removeAttribute('aria-invalid');
+      });
       var error = field.querySelector('[data-sav-conditional-url-error]');
       if (!error && message) {
         error = document.createElement('small');
@@ -4100,16 +4073,11 @@
     function savSyncConditionalFormUrlRule(rule) {
       var controls = savConditionalFormUrlControls(rule);
       if (!controls.input) return;
-      savFillConditionalFormUrlFromPage(rule, controls);
       var enabled = !!(controls.toggle && controls.toggle.checked);
       var field = controls.input.closest('.sav-field');
       controls.input.setAttribute('aria-required', enabled ? 'true' : 'false');
       if (field) field.classList.toggle('is-conditionally-required', enabled);
-      if (!enabled || savConditionalFormUrlIsValid(controls.input)) {
-        controls.input.removeAttribute('aria-invalid');
-        if (field) field.classList.remove('has-conditional-error');
-        savSetConditionalFormUrlError(controls.input, '');
-      }
+      if (!enabled || savConditionalFormUrlIsValid(controls)) savSetConditionalFormUrlError(controls.input, '');
     }
 
     function savRevealConditionalFormUrl(rule, input) {
@@ -4121,8 +4089,11 @@
       var sectionButton = document.querySelector('[data-sav-form-accordion-nav="' + rule.prefix + '"] [data-sav-form-accordion-setting="' + rule.section + '"]');
       if (sectionButton) sectionButton.click();
       window.requestAnimationFrame(function () {
-        if (typeof input.scrollIntoView === 'function') input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        input.focus();
+        var selectRoot = input.closest('[data-sav-admin-select]');
+        var target = selectRoot ? selectRoot.querySelector('[data-sav-admin-select-trigger]') : input;
+        if (!target) return;
+        if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus();
       });
     }
 
@@ -4130,17 +4101,13 @@
       var invalid = null;
       savConditionalFormUrlRules.forEach(function (rule) {
         var controls = savConditionalFormUrlControls(rule);
-        savFillConditionalFormUrlFromPage(rule, controls);
         var enabled = !!(controls.toggle && controls.toggle.checked);
-        if (!enabled || (controls.input && savConditionalFormUrlIsValid(controls.input))) {
+        if (!enabled || savConditionalFormUrlIsValid(controls)) {
           if (controls.input) savSetConditionalFormUrlError(controls.input, '');
           return;
         }
         if (!controls.input) return;
-        var field = controls.input.closest('.sav-field');
-        var message = controls.input.getAttribute('data-sav-required-message') || 'Enter a valid page URL beginning with http:// or https://.';
-        controls.input.setAttribute('aria-invalid', 'true');
-        if (field) field.classList.add('has-conditional-error');
+        var message = controls.input.getAttribute('data-sav-required-message');
         savSetConditionalFormUrlError(controls.input, message);
         if (!invalid) invalid = { rule: rule, input: controls.input, message: message };
       });
@@ -4159,25 +4126,9 @@
       savSyncConditionalFormUrlRule(rule);
     });
 
-    // A non-empty malformed type=url value is rejected by the browser before
-    // the form's submit event. Reveal its designer panel so the invalid control
-    // is always focusable and understandable.
+    // Reveal invalid design-template fields inside collapsed panels.
     if (settingsForm) {
       settingsForm.addEventListener('invalid', function (event) {
-        var input = event.target && event.target.matches && event.target.matches('[data-sav-required-when]') ? event.target : null;
-        if (input) {
-          var rule = savConditionalFormUrlRules.find(function (candidate) { return candidate.field === input.name.replace(/^sav\[|\]$/g, ''); });
-          if (rule) {
-            var message = input.getAttribute('data-sav-required-message') || 'Enter a valid page URL beginning with http:// or https://.';
-            var field = input.closest('.sav-field');
-            input.setAttribute('aria-invalid', 'true');
-            if (field) field.classList.add('has-conditional-error');
-            savSetConditionalFormUrlError(input, message);
-            savRevealConditionalFormUrl(rule, input);
-          }
-          return;
-        }
-
         var invalidControl = event.target && event.target.closest ? event.target : null;
         var accordion = invalidControl ? invalidControl.closest('details.sav-design-template-accordion') : null;
         var templatePanel = invalidControl ? invalidControl.closest('[data-sav-design-template-panel]') : null;
@@ -4233,7 +4184,7 @@
           'sav[woo_popup_form_mode]', 'sav[woo_popup_default_tab]', 'sav[woo_popup_background]', 'sav[woo_popup_background_opacity]',
           'sav[woo_popup_button_enabled]', 'sav[woo_popup_button_background]', 'sav[woo_popup_button_color]', 'sav[woo_popup_button_border_color]',
           'sav[default_signin_method]', 'sav[signin_password_enabled]', 'sav[signin_email_code_enabled]', 'sav[signin_magic_link_enabled]', 'sav[signin_sms_enabled]',
-          'sav[login_alternate_methods_display]', 'sav[login_alternate_methods_label]',
+          'sav[login_alternate_methods_label]', 'sav[login_alternate_methods_per_row]',
           'sav[primary_authentication]', 'sav[registration_method]', 'sav[registration_verification_method]',
           'sav[passwordless_enabled]', 'sav[passwordless_method]',
           'sav[registration_verification]', 'sav[registration_verification_link]',
@@ -4446,15 +4397,19 @@
     }
 
     var userSearch = document.querySelector('[data-sav-user-search]');
+    var refreshUserDirectory = function () {};
     if (userSearch) {
       var userRows = Array.prototype.slice.call(document.querySelectorAll('[data-sav-user-row]'));
       var visibleCount = document.querySelector('[data-sav-users-visible]');
       var noResults = document.querySelector('.sav-users-no-results');
       var usersTableBody = document.querySelector('.sav-users-table tbody');
+      var emptyDirectory = usersTableBody && usersTableBody.querySelector('.sav-users-empty');
       var userSortButtons = Array.prototype.slice.call(document.querySelectorAll('[data-sav-user-sort]'));
       var userPagination = document.querySelector('[data-sav-user-pagination]');
       var userFilter = document.querySelector('[data-sav-user-filter]');
       var userSortState = { key: '', direction: 'asc' };
+      var userApprovalOrder = ['', 'approved', 'rejected', 'pending'];
+      var userRoleCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
       var userCurrentPage = 1;
       var userPerPage = 50;
 
@@ -4474,7 +4429,7 @@
         userRows.forEach(function (row) { row.hidden = true; });
         pageRows.forEach(function (row) { row.hidden = false; });
         if (visibleCount) visibleCount.textContent = String(pageRows.length);
-        if (noResults) noResults.hidden = matches.length !== 0;
+        if (noResults) noResults.hidden = matches.length !== 0 || !!emptyDirectory;
         savRenderTablePagination(userPagination, userCurrentPage, totalPages, matches.length, userPerPage, function (page) {
           userCurrentPage = page;
           filterUsers();
@@ -4485,7 +4440,14 @@
 
       function savUserSortValue(row, key) {
         if (key === 'role') return String(row.getAttribute('data-sav-sort-role') || '');
-        return Number(row.getAttribute('data-sav-sort-' + key) || 0);
+        if (key === 'status') {
+          // Sort by presence first, then by registration status within each group.
+          var presence = Number(row.getAttribute('data-sav-sort-status') || 0);
+          var approval = Math.max(0, userApprovalOrder.indexOf(row.getAttribute('data-sav-user-approval')));
+          return presence * userApprovalOrder.length + approval;
+        }
+        var attribute = key === 'last_login' ? 'data-sav-sort-last-login' : 'data-sav-sort-registered';
+        return Number(row.getAttribute(attribute) || 0);
       }
 
       function savRefreshUserSortButtons() {
@@ -4496,9 +4458,34 @@
           button.classList.toggle('active', active);
           if (icon) icon.textContent = active ? (userSortState.direction === 'asc' ? '↑' : '↓') : '↕';
           var th = button.closest('th');
-          if (th) th.setAttribute('aria-sort', active ? (userSortState.direction === 'asc' ? 'ascending' : 'descending') : 'none');
+          if (th && active) th.setAttribute('aria-sort', userSortState.direction === 'asc' ? 'ascending' : 'descending');
+          else if (th) th.removeAttribute('aria-sort');
         });
       }
+
+      function savApplyUserSort() {
+        var key = userSortState.key;
+        if (!usersTableBody || !key) return;
+        var direction = userSortState.direction === 'asc' ? 1 : -1;
+        userRows = userRows.filter(function (row) { return row && row.isConnected; });
+        userRows.sort(function (a, b) {
+          var aValue = savUserSortValue(a, key);
+          var bValue = savUserSortValue(b, key);
+          var result = key === 'role' ? userRoleCollator.compare(aValue, bValue) : aValue - bValue;
+          if (result) return result * direction;
+          var registered = savUserSortValue(b, 'registered') - savUserSortValue(a, 'registered');
+          return registered || Number(a.getAttribute('data-sav-user-id')) - Number(b.getAttribute('data-sav-user-id'));
+        });
+        var rowsFragment = document.createDocumentFragment();
+        userRows.forEach(function (row) { rowsFragment.appendChild(row); });
+        if (noResults) rowsFragment.appendChild(noResults);
+        usersTableBody.appendChild(rowsFragment);
+      }
+
+      refreshUserDirectory = function () {
+        savApplyUserSort();
+        filterUsers();
+      };
 
       function savSortUsers(key) {
         if (!usersTableBody || !key) return;
@@ -4506,35 +4493,11 @@
           userSortState.direction = userSortState.direction === 'asc' ? 'desc' : 'asc';
         } else {
           userSortState.key = key;
-          userSortState.direction = key === 'registered' || key === 'last_login' || key === 'status' ? 'desc' : 'asc';
+          userSortState.direction = key === 'role' ? 'asc' : 'desc';
         }
-        var direction = userSortState.direction === 'asc' ? 1 : -1;
-        userRows = userRows.filter(function (row) { return row && row.isConnected; });
-        userRows.sort(function (a, b) {
-          // Keep Online users grouped first when sorting any column other than Status.
-          if (key !== 'status') {
-            var aOnline = Number(a.getAttribute('data-sav-sort-status') || 0);
-            var bOnline = Number(b.getAttribute('data-sav-sort-status') || 0);
-            if (aOnline !== bOnline) return bOnline - aOnline;
-          }
-          var aValue = savUserSortValue(a, key);
-          var bValue = savUserSortValue(b, key);
-          var result = 0;
-          if (key === 'role') result = aValue.localeCompare(bValue, undefined, { sensitivity: 'base' });
-          else result = aValue === bValue ? 0 : (aValue < bValue ? -1 : 1);
-          if (result === 0 && key !== 'registered') {
-            var aRegistered = Number(a.getAttribute('data-sav-sort-registered') || 0);
-            var bRegistered = Number(b.getAttribute('data-sav-sort-registered') || 0);
-            result = bRegistered - aRegistered;
-            return result;
-          }
-          return result * direction;
-        });
-        userRows.forEach(function (row) { usersTableBody.appendChild(row); });
-        if (noResults) usersTableBody.appendChild(noResults);
         userCurrentPage = 1;
         savRefreshUserSortButtons();
-        filterUsers();
+        refreshUserDirectory();
       }
 
       userSortButtons.forEach(function (button) {
@@ -4690,7 +4653,11 @@
               status.classList.add('is-offline');
               status.innerHTML = '<i aria-hidden="true"></i>Offline';
             }
-            if (row) row.setAttribute('data-sav-sort-status', '0');
+            if (row) {
+              row.setAttribute('data-sav-sort-status', '0');
+              row.setAttribute('data-sav-user-online', '0');
+              refreshUserDirectory();
+            }
             if (wasOnline) {
               var onlineCount = document.querySelector('[data-sav-users-online]');
               if (onlineCount) onlineCount.textContent = String(Math.max(0, parseInt(onlineCount.textContent, 10) - 1));
@@ -4972,7 +4939,8 @@
       var finishClose = function () {
         savUserModal.hidden = true;
         savUserModalIsolateBackground(false);
-        if (lastTrigger && lastTrigger.focus) savFocusWithoutScroll(lastTrigger);
+        var triggerVisible = lastTrigger && lastTrigger.isConnected && lastTrigger.getClientRects().length;
+        savFocusWithoutScroll(triggerVisible ? lastTrigger : userSearch);
       };
 
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -5035,6 +5003,7 @@
       if (avatar && user.avatar_url) avatar.src = user.avatar_url;
       row.setAttribute('data-sav-sort-role', user.role_sort || String(user.role || '').toLowerCase());
       row.setAttribute('data-sav-user-search-text', user.search_text || '');
+      refreshUserDirectory();
     }
 
     function savRefreshUserModalSummary(user) {
@@ -5384,7 +5353,7 @@
                 }
                 if (deleteLabel) deleteLabel.textContent = 'Removed';
                 deleteUser.classList.remove('is-loading');
-                if (userSearch) userSearch.dispatchEvent(new Event('input'));
+                refreshUserDirectory();
                 if (deleteGeneration !== savUserModalGeneration || savUserModal.hidden) return;
                 savUserModalMessage(data.message || 'User removed.', 'success');
                 window.setTimeout(function () {
@@ -5437,12 +5406,14 @@
               var row = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(approvalUserId) + '"]');
               if (row) {
                 row.setAttribute('data-sav-user-approval', data.status || '');
+                row.setAttribute('data-sav-user-pending', data.status === 'pending' ? '1' : '0');
                 row.querySelectorAll('.sav-approve-user,.sav-reject-user').forEach(function (item) { item.remove(); });
                 var rowApproval = row.querySelector('.sav-approval-status');
                 if (rowApproval) {
                   rowApproval.textContent = 'Registration: ' + (data.label || '');
                   rowApproval.className = 'sav-approval-status is-' + (data.status || '');
                 }
+                refreshUserDirectory();
               }
               savUserModalMessage(data.message || 'Registration updated.', 'success');
             })
@@ -5483,10 +5454,12 @@
               var row = document.querySelector('[data-sav-user-row][data-sav-user-id="' + String(modalForceLogout.getAttribute('data-user-id') || '0') + '"]');
               if (row) {
                 row.setAttribute('data-sav-sort-status', '0');
+                row.setAttribute('data-sav-user-online', '0');
                 var status = row.querySelector('[data-sav-user-status]');
                 if (status) { status.className = 'sav-presence is-offline'; status.innerHTML = '<i aria-hidden="true"></i>Offline'; }
                 var tableLogout = row.querySelector('[data-sav-force-logout]');
                 if (tableLogout) { tableLogout.disabled = true; tableLogout.classList.add('is-disabled'); tableLogout.setAttribute('aria-disabled', 'true'); }
+                refreshUserDirectory();
               }
             })
             .catch(function (error) {
@@ -7187,7 +7160,6 @@
       var isFieldSearch = select.hasAttribute('data-sav-searchable');
       var isPageSelect = select.hasAttribute('data-sav-page-searchable')
         || select.hasAttribute('data-sav-auth-page-select')
-        || select.hasAttribute('data-sav-wordpress-login-destination')
         || /_page_ids?(?:\]|\[|$)/i.test(selectName);
       var isSearchableSelect = isPageSelect || isCountrySelect || isFieldSearch;
       var hasSeparateSearch = isCountrySelect || isFieldSearch;
@@ -8833,6 +8805,7 @@
         if (!key || !Object.prototype.hasOwnProperty.call(values, key)) return;
         var type = String(control.getAttribute('type') || '').toLowerCase();
         if (type === 'checkbox') control.checked = !!values[key] && String(values[key]) !== '0';
+        else if (key === 'method_font_size' && Number(values[key]) === 0) control.value = '';
         else control.value = values[key];
         if (control.tagName === 'SELECT') {
           Array.prototype.forEach.call(control.options, function (option) {
@@ -9690,7 +9663,7 @@
       var signInText = !targets.length || targets.some(function (target) { return ['global', 'login', 'popup'].indexOf(target) !== -1; });
       var registrationLinks = !targets.length || targets.some(function (target) { return ['global', 'registration', 'popup'].indexOf(target) !== -1; });
       panel.querySelectorAll('[data-sav-design-links-group],[data-sav-design-contact-muted]').forEach(function (control) { control.hidden = contactOnly; });
-      panel.querySelectorAll('[data-sav-design-forms-main-text]').forEach(function (control) { control.hidden = contactOnly || !signInText; });
+      panel.querySelectorAll('[data-sav-design-forms-main-text],[data-sav-design-signin-icons]').forEach(function (control) { control.hidden = contactOnly || !signInText; });
       panel.querySelectorAll('[data-sav-design-choice-link]').forEach(function (control) { control.hidden = contactOnly || !registrationLinks; });
     }
 

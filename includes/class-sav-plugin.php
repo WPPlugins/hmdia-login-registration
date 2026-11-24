@@ -24,12 +24,14 @@ final class HMDIA_Registration_Plugin {
 
         if ( $fresh_install ) {
             $seed = array(
-                'reg_show_first_name'         => 1,
-                'reg_show_last_name'          => 1,
-                'reg_show_username'           => 1,
-                'reg_required_icon_first_name' => 1,
-                'reg_required_icon_last_name'  => 1,
-                'reg_field_order'              => array(
+                'reg_show_first_name'               => 1,
+                'reg_show_last_name'                => 1,
+                'reg_show_username'                 => 1,
+                'reg_required_icon_first_name'      => 1,
+                'reg_required_icon_last_name'       => 1,
+                'signin_email_code_enabled'         => 1,
+                'signin_email_code_free_configured' => 1,
+                'reg_field_order'                   => array(
                     'layout2:start:registration-names',
                     'first_name',
                     'last_name',
@@ -46,7 +48,12 @@ final class HMDIA_Registration_Plugin {
         if ( $seed_sender ) {
             $seed['email_from_name'] = sanitize_text_field( wp_specialchars_decode( get_option( 'blogname', '' ), ENT_QUOTES ) );
         }
-        update_option( 'hmdia_registration_settings', wp_parse_args( $seed, HMDIA_Registration_Settings::defaults() ) );
+        $settings = wp_parse_args( $seed, HMDIA_Registration_Settings::defaults() );
+        if ( ! array_key_exists( 'email_from_email', $seed ) ) {
+            // Let the wizard suggest the admin address until a sender address is explicitly saved.
+            unset( $settings['email_from_email'] );
+        }
+        update_option( 'hmdia_registration_settings', $settings );
 
         if ( $seed_sender ) {
             add_option( 'hmdia_registration_email_sender_suggestion', '1', '', false );
@@ -292,6 +299,19 @@ final class HMDIA_Registration_Plugin {
         $target = get_permalink( $page );
         $login_path = wp_parse_url( site_url( 'wp-login.php', 'login' ), PHP_URL_PATH );
         return $target && $login_path !== wp_parse_url( $target, PHP_URL_PATH ) ? $target : '';
+    }
+
+    /** Read the destinations for ordinary WordPress login-screen visits. */
+    public function admin_native_auth_redirect_urls() {
+        if ( ! $this->hmdia_auth_redirects_enabled() ) {
+            return array();
+        }
+
+        return array(
+            'login'          => esc_url_raw( wp_validate_redirect( HMDIA_Registration_Settings::wordpress_login_redirect_url(), '' ) ),
+            'registration'   => esc_url_raw( wp_validate_redirect( $this->wordpress_public_form_redirect_url( 'registration' ), '' ) ),
+            'password_reset' => esc_url_raw( wp_validate_redirect( $this->wordpress_public_form_redirect_url( 'password_reset' ), '' ) ),
+        );
     }
 
     /**

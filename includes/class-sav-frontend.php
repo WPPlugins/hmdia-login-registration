@@ -55,6 +55,7 @@ class HMDIA_Registration_Frontend {
         add_action( 'template_redirect', array( $this, 'handle_registration_verification_link' ), 1 );
         add_action( 'template_redirect', array( $this, 'exchange_password_reset_link' ), 0 );
         add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_assets' ), 20 );
+        add_action( 'wp_ajax_nopriv_hmdia_registration_popup_login_nonces', array( $this, 'ajax_popup_login_nonces' ) );
         add_filter( 'wp_resource_hints', array( $this, 'turnstile_resource_hints' ), 10, 2 );
         add_action( 'elementor/frontend/widget/before_render', array( $this, 'prepare_elementor_form_widget' ) );
 
@@ -104,6 +105,21 @@ class HMDIA_Registration_Frontend {
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_auth', array( $this, 'shortcode_auth' ) );
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_reset_password', array( $this, 'shortcode_reset' ) );
         HMDIA_Registration_Compatibility::add_shortcode( 'hmdia_registration_logout', array( $this, 'shortcode_logout' ) );
+    }
+
+    /** Supply only the guest tokens already rendered on this site's public login popup. */
+    public function ajax_popup_login_nonces() {
+        HMDIA_Registration_Cache_Compatibility::mark_no_cache();
+        $url = HMDIA_Registration_Security::post_scalar( 'page_url', 4096 );
+        if ( ! $this->same_origin_password_post() || ! $url || $this->browser_origin( $url ) !== $this->browser_origin( home_url( '/' ) ) ) {
+            wp_send_json_error( null, 403 );
+        }
+        $page_id = url_to_postid( $url );
+        $page    = $page_id ? get_post( $page_id ) : null;
+        if ( ! $page || ! is_post_publicly_viewable( $page ) || post_password_required( $page ) || ! HMDIA_Registration_WooCommerce::guest_popup_enabled_on_page( $page_id ) ) {
+            wp_send_json_error( null, 403 );
+        }
+        wp_send_json_success( array( 'nonce' => wp_create_nonce( 'sav_frontend' ), 'popupNonce' => wp_create_nonce( 'sav_popup_form' ) ) );
     }
 
     /** Keep form shortcode widgets from shrinking inside centered flex containers. */
@@ -1200,6 +1216,15 @@ class HMDIA_Registration_Frontend {
 
         if ( 'registration' === $surface ) {
             $values += HMDIA_Registration_Form_Design_Templates::multi_step_style_vars( $design );
+        } else {
+            $values['--ui-method-icon-size'] = absint( $design['method_icon_size'] ) . 'px';
+            $values['--ui-method-icon-color'] = $design['method_icon_color'];
+            if ( $design['method_font_size'] ) {
+                $values['--ui-method-font-size'] = $design['method_font_size'] . 'px';
+            }
+            if ( '' !== $design['method_hover_color'] ) {
+                $values['--ui-method-hover-color'] = $design['method_hover_color'];
+            }
         }
 
         $style = '';
@@ -1530,16 +1555,16 @@ class HMDIA_Registration_Frontend {
     /** Decorative icons for the built-in sign-in choices. */
     private function signin_method_icon( $method ) {
         $icons = array(
-            'password'   => '<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>',
-            'passkey'    => '<circle cx="8" cy="12" r="4"></circle><path d="M12 12h9m-3 0v3m-3-3v2"></path>',
-            'email_code' => '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 6 9 7 9-7"></path>',
-            'magic_link' => '<path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"></path>',
-            'sms_code'   => '<rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M10 5h4m-3 14h2"></path>',
+            'password'   => '<path fill-rule="evenodd" d="M7 9V7a5 5 0 0 1 10 0v2h.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2H7Zm2.5 0h5V7a2.5 2.5 0 0 0-5 0v2Zm2.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"></path>',
+            'email_code' => '<path fill-rule="evenodd" d="M4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5Zm1 3a.85.85 0 0 1 1.2-.14L12 12l5.3-4.14a.85.85 0 0 1 1.05 1.34l-5.83 4.56a.85.85 0 0 1-1.04 0L5.64 9.2A.85.85 0 0 1 5.5 8Z"></path>',
+            'sms_code'   => '<path fill-rule="evenodd" d="M7 4h10a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H9l-4.8 2.8A.8.8 0 0 1 3 20.1v-3.3A5 5 0 0 1 2 13V9a5 5 0 0 1 5-5Zm.5 5.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm4.5 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm4.5 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"></path>',
+            'magic_link' => '<path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" d="m7.4 11.9-2.5 2.5a3.35 3.35 0 0 0 4.74 4.74l3.4-3.4m3.56-3.64 2.5-2.5a3.35 3.35 0 0 0-4.74-4.74l-3.4 3.4m-1.76 6.54 5.6-5.6"></path>',
+            'passkey'    => '<circle cx="8" cy="7.2" r="3.5"></circle><path d="M2 19v-.75A5.25 5.25 0 0 1 7.25 13h1.5c1.5 0 2.91.64 3.9 1.73a5.03 5.03 0 0 0 .12 5.27H3a1 1 0 0 1-1-1Z"></path><path fill-rule="evenodd" d="M16.5 13a3.5 3.5 0 1 0 3.33 4.58h.91v1.37h1.4v-1.37h.7V15.4h-3.01A3.5 3.5 0 0 0 16.5 13Zm0 2.12a1.38 1.38 0 1 1 0 2.76 1.38 1.38 0 0 1 0-2.76Z"></path>',
         );
         if ( ! isset( $icons[ $method ] ) ) {
             return '';
         }
-        return '<svg class="ui-auth-method-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $icons[ $method ] . '</svg>';
+        return '<svg class="ui-auth-method-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">' . $icons[ $method ] . '</svg>';
     }
 
     public function render_admin_preview_form( $prefix, $popup = false ) {
@@ -1702,26 +1727,20 @@ class HMDIA_Registration_Frontend {
         $sms_code_note        = $this->signin_method_note( 'sms_code' );
         $passkey_note         = $this->signin_method_note( 'passkey' );
         $method_labels = array(
-            'password'   => __( 'Use password', 'hmdia-login-registration' ),
-            'email_code' => __( 'Send an Email OTP', 'hmdia-login-registration' ),
-            'magic_link' => __( 'Send a Magic Link', 'hmdia-login-registration' ),
-            'sms_code'   => __( 'Send an SMS OTP', 'hmdia-login-registration' ),
-            'passkey'    => __( 'Sign in with a passkey', 'hmdia-login-registration' ),
+            'password'   => __( 'Password', 'hmdia-login-registration' ),
+            'email_code' => __( 'Email OTP', 'hmdia-login-registration' ),
+            'magic_link' => __( 'Magic Link', 'hmdia-login-registration' ),
+            'sms_code'   => __( 'SMS OTP', 'hmdia-login-registration' ),
+            'passkey'    => __( 'Passkey', 'hmdia-login-registration' ),
         );
         $provider_context = array( 'surface' => 'login', 'auth_context' => $auth_context, 'popup' => (bool) $popup );
         $signin_provider_controls = $this->signin_provider_controls( $provider_context );
         $show_method_switcher = count( $signin_methods ) + count( $signin_provider_controls ) > 1;
-        $alternate_methods_display = HMDIA_Registration_Settings::get( 'login_alternate_methods_display' );
-        if ( 'always' === $alternate_methods_display ) {
-            $alternate_methods_display = 'open';
-        }
-        if ( ! in_array( $alternate_methods_display, array( 'open', 'closed' ), true ) ) {
-            $alternate_methods_display = 'closed';
-        }
         $alternate_methods_label = HMDIA_Registration_Settings::get( 'login_alternate_methods_label' );
         if ( ! is_string( $alternate_methods_label ) || '' === trim( $alternate_methods_label ) ) {
-            $alternate_methods_label = __( 'Use another sign-in method', 'hmdia-login-registration' );
+            $alternate_methods_label = __( 'or continue with', 'hmdia-login-registration' );
         }
+        $alternate_methods_per_row = (int) HMDIA_Registration_Settings::get( 'login_alternate_methods_per_row' );
         $alternate_methods_id = $login_form_id . '-alternate-methods';
         $initial_identity_group = 'password' === $default_method ? 'primary' : ( 'sms_code' === $default_method ? 'phone' : 'email' );
         $needs_email_identity   = 'email' === $identity_mode || in_array( 'email_code', $signin_methods, true ) || in_array( 'magic_link', $signin_methods, true ) || $show_passkey_login;
@@ -1810,10 +1829,9 @@ class HMDIA_Registration_Frontend {
                     </form>
 
                     <?php if ( $show_method_switcher ) : ?>
-                        <div class="ui-signin-method-switcher" data-ui-alternate-methods-display="<?php echo esc_attr( $alternate_methods_display ); ?>">
-                            <div id="<?php echo esc_attr( $alternate_methods_id . '-heading' ); ?>" class="ui-auth-method-heading" data-ui-auth-method-heading hidden><?php echo esc_html( $alternate_methods_label ); ?></div>
-                            <button id="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" type="button" class="ui-link ui-auth-method-toggle" data-ui-auth-method-toggle aria-expanded="<?php echo 'closed' === $alternate_methods_display ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $alternate_methods_id ); ?>"><?php echo esc_html( $alternate_methods_label ); ?></button>
-                            <div id="<?php echo esc_attr( $alternate_methods_id ); ?>" class="ui-auth-method-menu" data-ui-auth-method-menu role="group" aria-labelledby="<?php echo esc_attr( $alternate_methods_id . '-toggle' ); ?>" <?php echo 'closed' === $alternate_methods_display ? 'hidden' : ''; ?>>
+                        <div class="ui-signin-method-switcher" data-ui-alternate-methods-display="open" data-ui-alternate-methods-per-row="<?php echo esc_attr( $alternate_methods_per_row ); ?>">
+                            <div id="<?php echo esc_attr( $alternate_methods_id . '-heading' ); ?>" class="ui-auth-method-heading" data-ui-auth-method-heading><span><?php echo esc_html( $alternate_methods_label ); ?></span></div>
+                            <div id="<?php echo esc_attr( $alternate_methods_id ); ?>" class="ui-auth-method-menu" data-ui-auth-method-menu role="group" aria-labelledby="<?php echo esc_attr( $alternate_methods_id . '-heading' ); ?>">
                                 <?php foreach ( array( 'password', 'email_code', 'sms_code', 'magic_link', 'passkey', 'providers' ) as $signin_method ) : ?>
                                     <?php
                                     if ( 'providers' === $signin_method ) {
@@ -2159,7 +2177,7 @@ class HMDIA_Registration_Frontend {
         <div class="ui-view <?php echo $active_request ? 'active' : ''; ?>" data-view="reset-request">
             <div class="ui-head"><h2><?php esc_html_e( 'Reset password', 'hmdia-login-registration' ); ?></h2><p><?php esc_html_e( 'Enter your username or email and we will send a secure reset link.', 'hmdia-login-registration' ); ?></p></div>
             <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="reset-request" novalidate>
-                <?php HMDIA_Registration_Security::render_form_script_notice(); ?>
+                <?php HMDIA_Registration_Security::render_form_script_notice( 'reset' ); ?>
                 <?php $this->input( 'login', __( 'Username or email', 'hmdia-login-registration' ), 'text', 'username', 1 ); ?>
                 <?php echo wp_kses( $this->captcha_widget( 'reset' ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                 <div class="ui-status" role="status" aria-live="polite"></div>
@@ -2170,7 +2188,7 @@ class HMDIA_Registration_Frontend {
         <div class="ui-view <?php echo $active_new ? 'active' : ''; ?>" data-view="reset-new">
             <div class="ui-head"><h2 data-ui-reset-title data-success-title="<?php esc_attr_e( 'Password updated', 'hmdia-login-registration' ); ?>"><?php esc_html_e( 'Choose a new password', 'hmdia-login-registration' ); ?></h2><p data-ui-reset-instructions><?php printf( /* translators: %d: minimum password length. */ esc_html__( 'Use at least %d characters and avoid reusing an old password.', 'hmdia-login-registration' ), absint( $password_min_length ) ); ?></p></div>
             <form class="ui-form" method="post" data-hmdia-form-guard data-ui-form="reset-new" novalidate>
-                <?php HMDIA_Registration_Security::render_form_script_notice(); ?>
+                <?php HMDIA_Registration_Security::render_form_script_notice( 'reset' ); ?>
                 <?php $this->input( 'password', __( 'New password', 'hmdia-login-registration' ), 'password', 'new-password', 1, $password_min_length ); ?>
                 <?php $this->input( 'password_confirm', __( 'Confirm new password', 'hmdia-login-registration' ), 'password', 'new-password', 1, $password_min_length ); ?>
                 <div id="<?php echo esc_attr( $reset_status_id ); ?>" class="ui-status" role="status" aria-live="polite"></div>

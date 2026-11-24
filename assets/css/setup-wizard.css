@@ -230,7 +230,8 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
   border-radius:14px;
   background:#FFF;
 }
-.sav-wizard-setting-card.is-disabled{background:#F8FAFC}
+.sav-wizard-redirect-card{min-width:0;margin:14px 0 0}
+.sav-wizard-create-pages[hidden],.sav-wizard-redirect-card[hidden]{display:none!important}
 .sav-wizard-setting-icon,.sav-wizard-field-icon{
   display:flex;
   align-items:center;
@@ -246,9 +247,9 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-setting-copy strong,.sav-wizard-field-copy strong{color:#1F2937;font-size:13.5px;font-weight:600}
 .sav-wizard-setting-copy>span,.sav-wizard-field-copy small{color:#64748B;font-size:12px;line-height:1.45}
 .sav-wizard-setting-copy small{color:#C2410C;font-size:11px;font-weight:700}
-.sav-wizard-field-card select{width:220px;min-height:40px;border:1px solid #CBD5E1;border-radius:9px;background:#FFF;color:#334155;font-size:13px;font-weight:600}
+.sav-wizard-field-card :is(select,input){width:220px;min-height:40px;margin:0;padding-inline:10px;border:1px solid #CBD5E1;border-radius:9px;background:#FFF;color:#334155;font-size:13px;font-weight:600}
 .sav-wizard-field-card select option{font-weight:600}
-.sav-wizard-field-card select:focus{border-color:var(--sav-wizard-primary);box-shadow:0 0 0 1px var(--sav-wizard-primary)}
+.sav-wizard-field-card :is(select,input):focus{border-color:var(--sav-wizard-primary);box-shadow:0 0 0 1px var(--sav-wizard-primary)}
 .sav-wizard-switch{position:relative;display:inline-flex;flex:0 0 auto}
 .sav-wizard-switch input{position:absolute;opacity:0;pointer-events:none}
 .sav-wizard-switch>span{position:relative;display:block;width:44px;height:24px;border-radius:999px;background:#CBD5E1;transition:.18s ease;cursor:pointer}
@@ -334,7 +335,7 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-back,.sav-wizard-next,.sav-wizard-finish{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:40px!important;padding:0 16px!important;border-radius:10px!important;font-size:13px!important;font-weight:650!important}
 .sav-wizard-back[hidden],.sav-wizard-next[hidden],.sav-wizard-finish[hidden]{display:none!important}
 .sav-wizard-next,.sav-wizard-finish{background:var(--sav-wizard-primary)!important;border-color:var(--sav-wizard-primary)!important;color:#FFF!important}
-.sav-wizard-next:hover,.sav-wizard-next:focus,.sav-wizard-finish:hover,.sav-wizard-finish:focus{background:var(--sav-wizard-primary-dark)!important;border-color:var(--sav-wizard-primary-dark)!important;color:#FFF!important}
+.sav-wizard-next:is(:hover,:focus),.sav-wizard-finish:is(:hover,:focus){background:var(--sav-wizard-primary-dark)!important;border-color:var(--sav-wizard-primary-dark)!important;color:#FFF!important}
 .sav-wizard-finish.is-loading{opacity:.78;pointer-events:none}
 .sav-wizard-finish.is-loading .dashicons{animation:savWizardSpin .7s linear infinite}
 @keyframes savWizardSpin{to{transform:rotate(360deg)}}
@@ -356,7 +357,7 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
   .sav-wizard-create-pages{width:100%}
   .sav-wizard-setting-card,.sav-wizard-field-card{grid-template-columns:42px minmax(0,1fr);padding:14px}
   .sav-wizard-switch{grid-column:2;justify-self:start;margin-top:3px}
-  .sav-wizard-field-card select{grid-column:2;width:100%;margin-top:3px}
+  .sav-wizard-field-card :is(select,input){grid-column:2;width:100%;margin-top:3px}
   .sav-wizard-choice-grid{grid-template-columns:1fr}
   .sav-wizard-choice{min-height:96px}
   .sav-wizard-credentials{grid-template-columns:1fr}
@@ -371,7 +372,7 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
   .sav-wizard-summary strong{text-align:left}
 }
 
-/* v2.0.15 — searchable WordPress page destination in Setup Wizard. */
+/* Wizard role selector. */
 .sav-wizard-field-card>.sav-wizard-page-select{position:relative;width:220px;min-width:0}
 .sav-wizard-page-native-select{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;opacity:0!important;pointer-events:none!important}
 .sav-wizard-page-select-trigger{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;margin:0;padding:7px 11px;border:1px solid #CBD5E1;border-radius:9px;background:#FFF;color:#334155;box-shadow:none;text-align:left;font:inherit;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer}
@@ -382,23 +383,14 @@ body.sav-wizard-active .sav-setup-wizard{position:absolute;top:0;left:0;right:0;
 .sav-wizard-page-select-trigger[aria-expanded=true] .dashicons{transform:rotate(180deg)}
 .sav-wizard-page-select-menu{position:absolute;z-index:50;top:calc(100% + 5px);right:0;width:max(100%,320px);max-width:min(420px,calc(100vw - 40px));max-height:340px;padding:7px;overflow:auto;border:1px solid #DCE2EB;border-radius:10px;background:#FFF;box-shadow:0 16px 38px rgba(15,23,42,.18);box-sizing:border-box}
 .sav-wizard-page-select-menu[hidden]{display:none!important}
-.sav-wizard-page-select-search{position:sticky;z-index:2;top:-7px;display:flex;align-items:center;gap:7px;min-height:38px;margin:-1px -1px 6px;padding:0 10px;border:1px solid #D7DCE6;border-radius:8px;background:#FFF;box-shadow:0 7px 10px rgba(255,255,255,.92)}
-.sav-wizard-page-select-search:focus-within{border-color:var(--sav-wizard-primary);box-shadow:0 0 0 1px var(--sav-wizard-primary)}
-.sav-wizard-page-select-search .dashicons{flex:0 0 auto;width:17px;height:17px;font-size:17px;line-height:17px;color:#94A3B8}
-.sav-wizard-page-select-search input[type=search]{appearance:none;width:100%;min-width:0;height:34px;min-height:34px;margin:0;padding:0;border:0;background:transparent;color:#334155;box-shadow:none;outline:0;font:inherit;font-size:13px;font-weight:600;line-height:34px}
-.sav-wizard-page-select-search input[type=search]::placeholder{color:#94A3B8;opacity:1}
 .sav-wizard-page-select-option{appearance:none;display:block;width:100%;min-height:34px;margin:0;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:#334155;box-shadow:none;text-align:left;font:inherit;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer;white-space:normal}
 .sav-wizard-page-select-option:hover,.sav-wizard-page-select-option:focus-visible{outline:0;background:var(--sav-wizard-primary);color:#FFF}
 .sav-wizard-page-select-option.is-selected{background:#EEF2FF;color:#4338CA;font-weight:700}
 .sav-wizard-page-select-option.is-selected:hover,.sav-wizard-page-select-option.is-selected:focus-visible{background:var(--sav-wizard-primary);color:#FFF}
 .sav-wizard-page-select-option:disabled{color:#A1A9B5;cursor:not-allowed}
-.sav-wizard-page-select-option[hidden]{display:none!important}
-.sav-wizard-page-select-empty{padding:16px 10px;color:#64748B;text-align:center;font-size:13px;font-weight:600}
-.sav-wizard-page-select-empty[hidden]{display:none!important}
 @media(max-width:782px){.sav-wizard-field-card>.sav-wizard-page-select{grid-column:2;width:100%;margin-top:3px}.sav-wizard-page-select-menu{right:auto;left:0;width:100%;max-width:100%}}
 
 
 /* Wizard select menus retain their component styling in the body portal. */
 .sav-wizard-page-select-menu.is-portalled{--sav-wizard-primary:#4F46E5;position:fixed;z-index:100000;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:start;direction:inherit}
 .sav-wizard-page-select-menu.is-portalled *{box-sizing:border-box}
-.sav-wizard-page-select-menu.is-portalled .sav-wizard-page-select-search{top:0}

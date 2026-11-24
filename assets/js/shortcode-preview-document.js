@@ -24,7 +24,7 @@
         document.querySelectorAll('form').forEach(function (form) { form.removeAttribute('action'); form.setAttribute('autocomplete', 'off'); });
         document.querySelectorAll('a').forEach(function (anchor) { anchor.removeAttribute('href'); anchor.removeAttribute('target'); anchor.setAttribute('aria-disabled', 'true'); });
         document.querySelectorAll('button,input,select,textarea').forEach(function (control) {
-            var presentation = control.matches('[data-hmdia-auth-tab],[data-ui-account-preview-tab],[data-ui-account-mobile-toggle],[data-ui-account-password-toggle],[data-ui-account-image-help],[data-ui-auth-method-toggle]');
+            var presentation = control.matches('[data-hmdia-auth-tab],[data-ui-account-preview-tab],[data-ui-account-mobile-toggle],[data-ui-account-password-toggle],[data-ui-account-image-help]');
             if (!presentation) { control.disabled = true; control.setAttribute('aria-disabled', 'true'); }
         });
         if (['profile', 'password', 'security', 'sessions'].indexOf(kind) !== -1) {
@@ -34,7 +34,6 @@
             var shell = document.querySelector('.ui-account-shell'), logout = shell && shell.querySelector('.ui-account-logout-action');
             if (shell) { var button = logout ? logout.cloneNode(true) : document.createElement('span'); if (!logout) button.textContent = 'Log out'; button.setAttribute('aria-disabled', 'true'); button.setAttribute('role', 'link'); shell.replaceChildren(button); }
         }
-        document.querySelectorAll('[data-ui-auth-method-toggle]').forEach(function (button) { button.addEventListener('click', function () { var wrap = button.closest('[data-ui-alternate-methods-display]'), menu = wrap && wrap.querySelector('[data-ui-auth-method-menu]'); if (!menu) return; menu.hidden = !menu.hidden; button.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true'); }); });
         root.setAttribute('data-hmdia-shortcode-preview-ready', '1');
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();

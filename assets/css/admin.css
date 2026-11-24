@@ -4004,7 +4004,6 @@ body.toplevel_page_hmdia-registration-settings{
 .sav-forms-workbench .sav-form-settings-content{margin-top:0!important}
 .sav-label-margin-row .sav-box-values-field{margin-top:14px!important}
 .sav-label-color-row{margin-top:14px!important}
-.sav-form-link-copy-grid>.sav-field:last-child{grid-column:1/-1!important;width:100%;max-width:none}
 .sav-form-link-design-grid{margin-top:14px!important}
 .sav-form-preview-card{
   --sav-preview-label-margin-top:0px;
@@ -4072,7 +4071,6 @@ body.toplevel_page_hmdia-registration-settings{
 }
 
 @media (max-width:600px){
-  .sav-form-link-copy-grid>.sav-field:last-child{grid-column:auto!important}
   .sav-email-section-card.sav-email-split-card .sav-email-live-preview-content{padding:12px}
   .sav-email-section-card.sav-email-split-card .sav-email-edit-pane{padding:16px!important}
 }
@@ -11939,6 +11937,10 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   grid-template-columns:minmax(0,1fr) minmax(220px,300px)!important;
   align-items:center!important;
   gap:14px!important;
+  background:#fff;
+}
+.sav-admin-wrap .sav-directory-card .sav-users-table thead th{
+  background:#fff;
 }
 .sav-admin-wrap .sav-directory-filters .sav-users-search{
   position:relative!important;
@@ -12240,11 +12242,12 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 .sav-admin-wrap .sav-design-template-usage p{margin:0!important;color:inherit!important;font-size:11px!important;font-weight:500!important;line-height:1.45!important}
 .sav-admin-wrap .sav-design-template-groups{display:grid;gap:10px;min-width:0}
 .sav-admin-wrap .sav-design-template-groups>.sav-design-template-accordion{
+  --sav-design-accordion-inner-radius:calc(var(--sav-dashboard-section-radius,10px) - 1px);
   margin:0!important;
   padding:0!important;
   overflow:visible;
   border:1px solid #e1e7f0!important;
-  border-radius:10px!important;
+  border-radius:var(--sav-dashboard-section-radius,10px)!important;
   background:#fff!important;
 }
 .sav-admin-wrap .sav-design-template-accordion>summary{
@@ -12254,7 +12257,7 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
   gap:12px;
   min-height:44px;
   padding:11px 13px;
-  border-radius:9px;
+  border-radius:var(--sav-design-accordion-inner-radius);
   color:#111827;
   cursor:pointer;
   list-style:none;
@@ -12281,7 +12284,8 @@ html.sav-preview-modal-open,body.sav-preview-modal-open{overflow:hidden!importan
 }
 .sav-admin-wrap .sav-design-template-accordion[open]>summary{
   border-bottom:1px solid #e1e7f0;
-  border-radius:9px 9px 0 0;
+  border-bottom-right-radius:0;
+  border-bottom-left-radius:0;
   background:#f8faff;
 }
 .sav-admin-wrap .sav-design-template-accordion[open]>summary::after{content:"−"}
@@ -12897,7 +12901,8 @@ html.sav-design-confirm-open{overflow:hidden!important}
   color:#dc2626;
   font-weight:750;
 }
-.sav-admin-wrap .sav-field.has-conditional-error input{
+.sav-admin-wrap .sav-field.has-conditional-error select,
+.sav-admin-wrap .sav-field.has-conditional-error .sav-admin-select-trigger{
   border-color:#dc2626!important;
   box-shadow:0 0 0 1px rgba(220,38,38,.14)!important;
 }

@@ -249,10 +249,6 @@
     min-height:var(--sav-ui-control-height,36px)!important;
     box-sizing:border-box!important;
   }
-  .sav-admin-wrap .sav-auth-registration-preview-layout .sav-registration-method-grid>.sav-field:nth-child(2),
-  .sav-admin-wrap .sav-auth-registration-preview-layout .sav-registration-method-grid>.sav-field:nth-child(3){
-    margin-top:10px!important;
-  }
   .sav-admin-wrap .sav-auth-signin-preview-layout .sav-default-signin-method-field{
     margin-top:20px!important;
   }

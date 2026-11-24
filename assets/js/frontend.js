@@ -239,6 +239,33 @@
     scheduleTurnstileRender();
   }
 
+  function prepareAuthForm(form) {
+    var popupMarker = form.querySelector('[name="sav_popup_form_nonce"]');
+    if (form.getAttribute('data-ui-form') !== 'login' || !popupMarker || !form.closest('[data-ui-woo-popup]')) return prepareCaptcha(form);
+
+    // The public page can outlive both tokens. Refresh them before sending credentials.
+    var body = new URLSearchParams();
+    body.set('action', 'hmdia_registration_popup_login_nonces');
+    body.set('page_url', window.location.href);
+    return fetch(HMDIA_Login_Frontend.ajaxUrl, {
+      method: 'POST',
+      mode: 'same-origin',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: body.toString()
+    }).then(function (response) {
+      if (!response.ok) throw invalidAjaxResponse();
+      return response.json();
+    }).then(function (result) {
+      if (!result.success || !result.data || typeof result.data.nonce !== 'string' || !result.data.nonce || typeof result.data.popupNonce !== 'string' || !result.data.popupNonce) throw invalidAjaxResponse();
+      HMDIA_Login_Frontend.nonce = result.data.nonce;
+      popupMarker.value = result.data.popupNonce;
+      return prepareCaptcha(form);
+    });
+  }
+
   function prepareCaptcha(form) {
     if (!form || !window.HMDIA_Login_Frontend) return Promise.resolve();
 
@@ -558,21 +585,7 @@
 
   var alternateMethodsIdSequence = 0;
 
-  function alternateMethodsSwitcher(root) {
-    return root.matches('.ui-signin-method-switcher') ? root : root.querySelector('.ui-signin-method-switcher');
-  }
-
-  function setAlternateMethodsExpanded(root, expanded) {
-    var switcher = alternateMethodsSwitcher(root);
-    var scope = switcher || root;
-    var menu = scope.querySelector('[data-ui-auth-method-menu]');
-    var toggle = scope.querySelector('[data-ui-auth-method-toggle]');
-    if (menu) menu.hidden = !expanded;
-    if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-  }
-
   function ensureAlternateMethodsId(el, base) {
-    if (!el) return '';
     var duplicate = false;
     if (el.id) document.querySelectorAll('[id]').forEach(function (candidate) {
       if (candidate !== el && candidate.id === el.id) duplicate = true;
@@ -584,38 +597,14 @@
     return id;
   }
 
-  function initializeAlternateMethods(root) {
-    var switcher = alternateMethodsSwitcher(root);
-    if (!switcher || switcher.hmdiaAlternateMethodsBound) return;
-    var mode = switcher.getAttribute('data-ui-alternate-methods-display');
-    if (mode === 'always') mode = 'open';
-    if (mode !== 'open') mode = 'closed';
-    switcher.setAttribute('data-ui-alternate-methods-display', mode);
+  function labelAlternateMethods(switcher) {
+    if (switcher.hmdiaAlternateMethodsLabeled) return;
     var menu = switcher.querySelector('[data-ui-auth-method-menu]');
-    var toggle = switcher.querySelector('[data-ui-auth-method-toggle]');
     var heading = switcher.querySelector('[data-ui-auth-method-heading]');
-    if (!menu || !toggle) return;
+    if (!menu || !heading) return;
     var menuId = ensureAlternateMethodsId(menu, 'hmdia-alternate-methods');
-    var toggleId = ensureAlternateMethodsId(toggle, menuId + '-toggle');
-    ensureAlternateMethodsId(heading, menuId + '-heading');
-    toggle.setAttribute('aria-controls', menuId);
-    menu.setAttribute('aria-labelledby', toggleId);
-    if (toggle) toggle.hidden = false;
-    if (heading) heading.hidden = true;
-    setAlternateMethodsExpanded(switcher, mode !== 'closed');
-    switcher.hmdiaAlternateMethodsBound = true;
-    switcher.addEventListener('click', function (e) {
-      if (e.target.closest('[data-ui-auth-method-toggle]') !== toggle) return;
-      e.preventDefault();
-      setAlternateMethodsExpanded(switcher, menu.hidden);
-    });
-    switcher.addEventListener('keydown', function (e) {
-      if ((e.key !== 'Escape' && e.key !== 'Esc') || menu.hidden) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setAlternateMethodsExpanded(switcher, false);
-      toggle.focus();
-    });
+    menu.setAttribute('aria-labelledby', ensureAlternateMethodsId(heading, menuId + '-heading'));
+    switcher.hmdiaAlternateMethodsLabeled = true;
   }
 
   function applyLoginAuthMethod(root, method) {
@@ -670,7 +659,6 @@
       button.hidden = button.getAttribute('data-ui-auth-method-value') === method;
     });
 
-    setAlternateMethodsExpanded(root, false);
     status(form, '', '');
     passkeyStatus(root.querySelector('[data-ui-passkey-login-status]'), '', '');
     if (method === 'password' && passwordInput) window.setTimeout(function () { passwordInput.focus(); }, 30);
@@ -714,7 +702,7 @@
       if (res.data && res.data.challenge) installSecurityChallenge(loginForm, res.data.challenge);
       return new Error((res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError);
     }
-    prepareCaptcha(loginForm).then(function () {
+    prepareAuthForm(loginForm).then(function () {
       var data = passkeyLoginData();
       data.context = 'passwordless';
       data.login = email;
@@ -797,7 +785,30 @@
     } catch (error) {}
   }
 
+  function preserveGoogleButtonWidth(root) {
+    var targets = root.querySelectorAll('[data-ui-auth-method-menu] [data-hmdia-google-purpose="login"] .hmdia-google-button-target');
+    targets.forEach(function (target) {
+      function preserveFrameWidths() {
+        target.querySelectorAll('iframe').forEach(function (frame) {
+          var width = frame.style.width;
+          // Google sizes the iframe to fit the button and its internal gutters.
+          if (width.endsWith('px') && frame.style.getPropertyPriority('width') !== 'important') {
+            frame.style.setProperty('width', width, 'important');
+          }
+        });
+      }
+
+      if (window.MutationObserver) {
+        new MutationObserver(preserveFrameWidths).observe(target, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['style']
+        });
+      }
+      preserveFrameWidths();
+    });
+  }
+
   function initRoot(root) {
+    preserveGoogleButtonWidth(root);
     if (!window.HMDIA_Login_Frontend || !HMDIA_Login_Frontend.ajaxUrl || !HMDIA_Login_Frontend.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
     root.addEventListener('click', function (e) {
       var passwordToggle = e.target.closest('[data-ui-password-toggle]');
@@ -999,7 +1010,7 @@
 
         loading(form, true);
         status(form, '', '');
-        prepareCaptcha(form).then(function () {
+        prepareAuthForm(form).then(function () {
           var data = formData(form);
           if ((kind === 'register' || kind === 'login' || kind === 'reset-new') && Object.prototype.hasOwnProperty.call(data, 'password_confirm') && data.password !== data.password_confirm) {
             loading(form, false);
@@ -1060,9 +1071,6 @@
     if (initialLoginMethod && initialLoginMethod.value) {
       applyLoginAuthMethod(root, initialLoginMethod.value);
     }
-    // Enhance only after the existing default-method presentation has settled.
-    initializeAlternateMethods(root);
-
     var initialTwoFactorView = root.querySelector('[data-view="two-factor"][data-ui-initial-2fa-token]');
     if (initialTwoFactorView && initialTwoFactorView.getAttribute('data-ui-initial-2fa-token')) {
       beginTwoFactor(root, {
@@ -1326,7 +1334,7 @@
     ensureWooNativeCaptchaFallbacks();
     initNativeCaptchaForms();
     renderTurnstileWidgets();
-    document.querySelectorAll('[data-ui-root] .ui-signin-method-switcher').forEach(initializeAlternateMethods);
+    document.querySelectorAll('[data-ui-root] .ui-signin-method-switcher').forEach(labelAlternateMethods);
   }
 
   function initializeFrontend() {

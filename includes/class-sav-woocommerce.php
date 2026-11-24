@@ -88,17 +88,16 @@ class HMDIA_Registration_WooCommerce {
     }
 
     private function popup_url_matches() {
+        return is_page() && self::guest_popup_enabled_on_page( get_queried_object_id() );
+    }
+
+    public static function guest_popup_enabled_on_page( $page_id ) {
         if ( is_user_logged_in() || ! HMDIA_Registration_Settings::get( 'woo_popup_enabled' ) ) {
             return false;
         }
 
         $selected = array_values( array_filter( array_map( 'absint', (array) HMDIA_Registration_Settings::get( 'woo_popup_pages' ) ) ) );
-        if ( ! $selected || ! is_page() ) {
-            return false;
-        }
-
-        $current_page_id = absint( get_queried_object_id() );
-        return $current_page_id && in_array( $current_page_id, $selected, true );
+        return in_array( absint( $page_id ), $selected, true );
     }
 
     public function maybe_enqueue_assets() {

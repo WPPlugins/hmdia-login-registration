@@ -54,12 +54,6 @@ final class HMDIA_Registration_Addons_Admin {
         $purchase_url  = self::purchase_url();
         ?>
         <div class="sav-addons-workspace">
-            <div class="sav-addons-heading">
-                <div>
-                    <h2 class="sav-option-label-line"><span><?php esc_html_e( 'HMDIA Add-ons', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'addons_overview', __( 'HMDIA Add-ons', 'hmdia-login-registration' ), array( __( 'Extend HMDIA Login & Registration with optional modules that use the same HMDIA Pro license.', 'hmdia-login-registration' ) ) ); ?></h2>
-                </div>
-            </div>
-
             <div class="sav-addons-grid">
                 <?php foreach ( $addons as $addon ) : ?>
                     <?php
@@ -120,21 +114,6 @@ final class HMDIA_Registration_Addons_Admin {
                         </div>
                     </article>
                 <?php endforeach; ?>
-                <?php if ( ! class_exists( 'HMDIA_Registration_Features' ) || ! HMDIA_Registration_Features::pro_enabled() ) : ?>
-                    <article class="sav-addon-promo" aria-labelledby="sav-addon-promo-heading">
-                        <div class="sav-addon-promo-copy">
-                            <h3 id="sav-addon-promo-heading"><?php esc_html_e( 'Get 25% Off HMDIA Pro', 'hmdia-login-registration' ); ?></h3>
-                            <p><?php esc_html_e( 'Black Friday Deal: unlock advanced features and powerful add-ons. Save 25% on any annual or lifetime Pro plan at checkout.', 'hmdia-login-registration' ); ?></p>
-                        </div>
-                        <div class="sav-addon-promo-footer">
-                            <p class="sav-addon-promo-coupon"><?php
-                                /* translators: %s: the promotional coupon code, SAVE25. */
-                                echo wp_kses( sprintf( __( 'Use code %s at checkout.', 'hmdia-login-registration' ), '<strong>SAVE25</strong>' ), array( 'strong' => array() ) );
-                            ?></p>
-                            <a class="button sav-addon-promo-action" href="<?php echo esc_url( self::PRICING_URL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get 25% Off', 'hmdia-login-registration' ); ?></a>
-                        </div>
-                    </article>
-                <?php endif; ?>
             </div>
         </div>
         <?php

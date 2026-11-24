@@ -774,7 +774,7 @@ class HMDIA_Registration_Registration_Fields {
 
                 case 'number':
                     $number_raw = trim( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ) );
-                    if ( '' !== $number_raw && ! is_numeric( $number_raw ) ) {
+                    if ( '' !== $number_raw && ( ! is_numeric( $number_raw ) || ! is_finite( (float) $number_raw ) ) ) {
                         return new WP_Error( 'sav_custom_number', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
                     }
                     if ( '' !== $number_raw ) {
@@ -784,6 +784,16 @@ class HMDIA_Registration_Registration_Fields {
                         }
                         if ( '' !== $field['max'] && $number > (float) $field['max'] ) {
                             return new WP_Error( 'sav_custom_number_max', sprintf( /* translators: 1: field label; 2: field max. */ __( '%1$s must be no more than %2$s.', 'hmdia-login-registration' ), $field['label'], $field['max'] ) );
+                        }
+                        if ( '' !== $field['step'] && 'any' !== $field['step'] ) {
+                            // The rendered number input uses the minimum as its step base, or zero without a minimum.
+                            $step       = (float) $field['step'];
+                            $base       = (float) $field['min'];
+                            $increments = ( $number - $base ) / $step;
+                            $tolerance  = min( 1e-7, 4 * PHP_FLOAT_EPSILON * max( 1, abs( $number / $step ), abs( $base / $step ), abs( $increments ) ) );
+                            if ( ! is_finite( $increments ) || abs( $increments - round( $increments ) ) > $tolerance ) {
+                                return new WP_Error( 'sav_custom_number_step', sprintf( /* translators: 1: field label; 2: allowed increment. */ __( 'Choose a value for %1$s in increments of %2$s.', 'hmdia-login-registration' ), $field['label'], $field['step'] ) );
+                            }
                         }
                         $value = $number_raw;
                     }

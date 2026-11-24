@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.7
+Stable tag: 2.2.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,8 +175,12 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 
 == Changelog ==
 
-= 2.2.7 =
+= 2.2.8 =
+* Refined the dashboard layout and styling.
+* Updated how sign-in methods appear on the frontend.
+* Simplified the setup wizard.
 
+= 2.2.7 =
 * Added optional numbered steps with live previews and improved spacing in Registration and Form Builder.
 * Improved private page visibility and settings save reliability.
 * Enhanced email previews, logo selection, border and spacing controls, default footer, and admin email formatting.

@@ -6,6 +6,7 @@
 
   document.body.classList.add('sav-wizard-active');
 
+  var wizardSelectText = window.hmdiaRegistrationWizardSelect || {};
   var form = root.querySelector('[data-wizard-form]');
   var panels = Array.prototype.slice.call(root.querySelectorAll('[data-wizard-panel]'));
   var progress = Array.prototype.slice.call(root.querySelectorAll('[data-wizard-progress]'));
@@ -17,27 +18,21 @@
   var createPages = root.querySelector('[data-wizard-create-pages]');
   var redirectToggle = root.querySelector('[data-wizard-redirect-toggle]');
   var redirectCard = root.querySelector('[data-wizard-redirect-card]');
-  var redirectNote = root.querySelector('[data-wizard-redirect-note]');
-  var loginDestination = root.querySelector('[data-wizard-login-destination]');
   var loginDestinationWarning = root.querySelector('[data-wizard-login-destination-warning]');
+  var wizardEmails = Array.prototype.slice.call(root.querySelectorAll('[data-wizard-email]'));
   var pagesReadyBox = root.querySelector('[data-wizard-pages-ready]');
   var pagesReadyText = root.querySelector('[data-wizard-pages-ready-text]');
   var current = parseInt(root.getAttribute('data-start-step') || '1', 10);
   var maxStep = 6;
   var pagesReady = !!(pagesReadyBox && pagesReadyBox.classList.contains('is-ready'));
-  var initialLoginDestinationOption = loginDestination && loginDestination.selectedIndex >= 0
-    ? loginDestination.options[loginDestination.selectedIndex]
-    : null;
-  var loginDestinationReady = !!(initialLoginDestinationOption && initialLoginDestinationOption.value && initialLoginDestinationOption.getAttribute('data-login-destination-ready') !== '0');
   var creatingPages = false;
   var firstRender = true;
 
   var activeWizardSelect = null;
   var wizardSelectSequence = 0;
-  var wizardSelectText = window.hmdiaRegistrationWizardSelect || {};
 
   // Keep the native control authoritative while sharing the HMDIA select UI.
-  function enhanceWizardPageSelect(select, searchable) {
+  function enhanceWizardRoleSelect(select) {
     if (!select || select.getAttribute('data-wizard-page-search-enhanced') === '1') return;
     var wrap = document.createElement('div');
     wrap.className = 'sav-wizard-page-select';
@@ -66,42 +61,11 @@
     optionsHost.setAttribute('aria-label', select.getAttribute('aria-label') || '');
     optionsHost.setAttribute('data-wizard-page-select-options', '');
     trigger.setAttribute('aria-controls', listId);
-    var search = null;
-    var empty = null;
-    if (searchable) {
-      var searchLabel = document.createElement('label');
-      searchLabel.className = 'sav-wizard-page-select-search';
-      search = document.createElement('input');
-      search.type = 'search';
-      search.autocomplete = 'off';
-      search.spellcheck = false;
-      search.placeholder = wizardSelectText.search || '';
-      search.setAttribute('aria-label', wizardSelectText.search || '');
-      searchLabel.appendChild(search);
-      menu.appendChild(searchLabel);
-    }
     menu.appendChild(optionsHost);
-    if (searchable) {
-      empty = document.createElement('div');
-      empty.className = 'sav-wizard-page-select-empty';
-      empty.hidden = true;
-      empty.textContent = wizardSelectText.empty || '';
-      menu.appendChild(empty);
-    }
     wrap.appendChild(menu);
 
     function choices() {
-      return Array.prototype.filter.call(optionsHost.querySelectorAll('button'), function (button) { return !button.hidden && !button.disabled; });
-    }
-    function filter() {
-      var query = String(search ? search.value : '').toLowerCase().trim();
-      var visible = 0;
-      Array.prototype.forEach.call(optionsHost.querySelectorAll('button'), function (button) {
-        var matches = !query || String(button.getAttribute('data-search') || '').indexOf(query) !== -1;
-        button.hidden = !matches;
-        if (matches) visible += 1;
-      });
-      if (empty) empty.hidden = visible !== 0;
+      return Array.prototype.slice.call(optionsHost.querySelectorAll('button:not(:disabled)'));
     }
     function position() {
       if (menu.hidden) return;
@@ -109,11 +73,11 @@
       var rect = trigger.getBoundingClientRect();
       var vw = document.documentElement.clientWidth;
       var vh = window.innerHeight;
-      var width = Math.min(vw - 24, Math.max(rect.width, searchable ? 280 : 180));
+      var width = Math.min(vw - 24, Math.max(rect.width, 180));
       var below = vh - rect.bottom - 17;
       var above = rect.top - 17;
       var up = below < 180 && above > below;
-      var height = Math.max(40, Math.min(searchable ? 340 : 286, up ? above : below));
+      var height = Math.max(40, Math.min(286, up ? above : below));
       menu.style.width = Math.max(1, width) + 'px';
       menu.style.maxWidth = Math.max(1, vw - 24) + 'px';
       menu.style.maxHeight = height + 'px';
@@ -131,7 +95,6 @@
         button.className = 'sav-wizard-page-select-option';
         button.setAttribute('role', 'option');
         button.setAttribute('data-wizard-page-select-option', '');
-        button.setAttribute('data-search', String((option.textContent || option.value) + ' ' + option.value).toLowerCase());
         button.setAttribute('aria-selected', option.selected ? 'true' : 'false');
         button.classList.toggle('is-selected', option.selected);
         button.disabled = !!option.disabled;
@@ -149,7 +112,6 @@
       trigger.setAttribute('aria-label', (select.getAttribute('aria-label') || '') + ': ' + label.textContent);
       trigger.disabled = !!select.disabled;
       wrap.classList.toggle('is-disabled', !!select.disabled);
-      filter();
       if (trigger.disabled) close(false);
       else position();
     }
@@ -163,15 +125,13 @@
       if (trigger.disabled) return;
       if (activeWizardSelect && activeWizardSelect !== close) activeWizardSelect(false);
       sync();
-      if (search) { search.value = ''; filter(); }
       document.body.appendChild(menu);
       menu.classList.add('is-portalled');
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       activeWizardSelect = close;
       position();
-      if (search && !which) search.focus();
-      else focusOption(which);
+      focusOption(which);
     }
     function close(restoreFocus) {
       menu.hidden = true;
@@ -189,14 +149,12 @@
         open(event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : null);
       } else if (event.key === 'Escape') { event.preventDefault(); close(true); }
     });
-    if (search) search.addEventListener('input', function () { filter(); position(); });
     menu.addEventListener('keydown', function (event) {
       var available = choices();
       var index = available.indexOf(document.activeElement);
       if (event.key === 'Escape') { event.preventDefault(); close(true); }
       else if (event.key === 'Tab') { close(true); }
       else if (event.key === 'Home' || event.key === 'End') {
-        if (event.target === search) return;
         event.preventDefault(); focusOption(event.key === 'Home' ? 'first' : 'last');
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -217,8 +175,7 @@
     select.setAttribute('aria-hidden', 'true');
   }
 
-  enhanceWizardPageSelect(loginDestination, true);
-  enhanceWizardPageSelect(root.querySelector('[data-wizard-role-select]'), false);
+  enhanceWizardRoleSelect(root.querySelector('[data-wizard-role-select]'));
 
   function setMessage(text, type) {
     if (!message) return;
@@ -286,7 +243,7 @@
     var verification = root.querySelector('[data-wizard-summary-verification]');
     var captcha = root.querySelector('[data-wizard-summary-captcha]');
     setSummaryValue(pages, pagesReady ? 'Ready' : 'Needs attention', !pagesReady);
-    var redirectOn = !!(redirectToggle && redirectToggle.checked && loginDestinationReady);
+    var redirectOn = !!(redirectToggle && redirectToggle.checked);
     setSummaryValue(redirect, redirectOn ? 'On' : 'Off', !redirectOn);
     setSummaryValue(role, selectedText('wizard[registration_role]', 'Subscriber'), false);
     if (verification) {
@@ -370,7 +327,7 @@
     });
   }
 
-  function setPagesReady(ready) {
+  function setPagesReady(ready, redirectReady, loginDestination) {
     pagesReady = !!ready;
     if (pagesReadyBox) pagesReadyBox.classList.toggle('is-ready', pagesReady);
     if (pagesReadyText) pagesReadyText.textContent = pagesReady
@@ -382,22 +339,12 @@
       readyIcon.classList.toggle('dashicons-info-outline', !pagesReady);
     }
     if (createPages) createPages.hidden = pagesReady;
-    updateSummary();
-  }
-
-  function refreshLoginDestination() {
-    var option = loginDestination && loginDestination.selectedIndex >= 0
-      ? loginDestination.options[loginDestination.selectedIndex]
-      : null;
-    loginDestinationReady = !!(option && option.value && option.getAttribute('data-login-destination-ready') !== '0');
-    if (redirectToggle) {
-      redirectToggle.disabled = !loginDestinationReady;
-      if (!loginDestinationReady) redirectToggle.checked = false;
+    if (redirectCard) {
+      redirectCard.hidden = !redirectReady;
+      redirectCard.disabled = !redirectReady;
     }
-    if (redirectCard) redirectCard.classList.toggle('is-disabled', !loginDestinationReady);
-    if (redirectNote) redirectNote.hidden = loginDestinationReady;
     if (loginDestinationWarning) {
-      loginDestinationWarning.hidden = !loginDestinationReady || option.getAttribute('data-has-login-shortcode') === '1';
+      loginDestinationWarning.hidden = !loginDestination || !loginDestination.ready || !!loginDestination.has_login_shortcode;
     }
     updateSummary();
   }
@@ -596,8 +543,13 @@
     });
   });
 
+  function validateEmailFields() {
+    return wizardEmails.every(function (field) { return field.reportValidity(); });
+  }
+
   if (next) {
     next.addEventListener('click', function () {
+      if (current === 3 && !validateEmailFields()) return;
       if (!validateCaptchaStep()) return;
       showStep(current + 1);
     });
@@ -612,6 +564,7 @@
   progress.forEach(function (item) {
     item.addEventListener('click', function () {
       var target = parseInt(item.getAttribute('data-wizard-progress'), 10);
+      if (target > 3 && !validateEmailFields()) return;
       if (target > current && !validateCaptchaStep()) return;
       showStep(target);
     });
@@ -629,7 +582,11 @@
     honeypotToggle.addEventListener('change', updateSummary);
   }
 
-  if (loginDestination) loginDestination.addEventListener('change', refreshLoginDestination);
+  wizardEmails.forEach(function (field) {
+    field.addEventListener('invalid', function () {
+      if (current !== 3) showStep(3);
+    });
+  });
   if (redirectToggle) redirectToggle.addEventListener('change', updateSummary);
 
   if (createPages) {
@@ -649,23 +606,8 @@
         if (!result || !result.success) {
           throw new Error(result && result.data && result.data.message ? result.data.message : 'The pages could not be created.');
         }
-        if (loginDestination && result.data.loginChoices) {
-          var previous = loginDestination.value;
-          var choices = result.data.loginChoices;
-          Object.keys(choices).forEach(function (value) {
-            var choice = choices[value];
-            var option = Array.prototype.find.call(loginDestination.options, function (item) { return item.value === value; });
-            if (!option) { option = document.createElement('option'); option.value = value; loginDestination.appendChild(option); }
-            option.textContent = choice.label;
-            option.disabled = !choice.available;
-            option.setAttribute('data-login-destination-ready', choice.available ? '1' : '0');
-            option.setAttribute('data-has-login-shortcode', choice.has_login_shortcode ? '1' : '0');
-          });
-          loginDestination.value = previous || (result.data.loginDestination && result.data.loginDestination.ready ? result.data.loginDestination.target : '');
-          loginDestination.dispatchEvent(new Event('change', { bubbles: true }));
-        }
         updatePageRows(result.data.pages);
-        setPagesReady(!!result.data.pagesReady);
+        setPagesReady(result.data.pagesReady, result.data.redirectReady, result.data.loginDestination);
         setMessage(result.data.message || 'HMDIA pages are ready.', result.data.failed ? 'error' : 'success');
       }).catch(function (error) {
         setMessage(error && error.message ? error.message : 'The pages could not be created. Please try again.', 'error');
@@ -702,9 +644,11 @@
       var data = new FormData(form);
       request(data).then(function (result) {
         if (!result || !result.success) {
+          var errorCode = result && result.data && result.data.code;
+          if (errorCode === 'email_invalid') showStep(3);
+          if (errorCode === 'pages_required' || errorCode === 'login_destination_required') showStep(2);
           throw new Error(result && result.data && result.data.message ? result.data.message : 'The setup could not be saved.');
         }
-        setMessage(result.data.message || 'Setup complete.', 'success');
         if (result.data.redirect) window.location.href = result.data.redirect;
       }).catch(function (error) {
         setMessage(error && error.message ? error.message : 'The setup could not be saved. Please try again.', 'error');
@@ -719,7 +663,6 @@
   }
 
   showStep(current);
-  refreshLoginDestination();
   updateCaptchaFields();
   updateChoiceStates();
   updateSummary();

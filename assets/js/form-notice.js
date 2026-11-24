@@ -3,6 +3,8 @@
 
   // Independent of form handlers so a blocked handler can still be explained.
   function watch(form) {
+    var fallback = form.querySelector('.hmdia-form-noscript-notice');
+    if (fallback) fallback.hidden = true;
     var notice = form.querySelector('[data-hmdia-form-script-notice]');
     if (!notice || !notice.hidden || notice.getAttribute('data-hmdia-form-notice-watched') === '1') return;
     notice.setAttribute('data-hmdia-form-notice-watched', '1');

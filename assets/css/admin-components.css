@@ -437,8 +437,15 @@
 .sav-admin-wrap .sav-license-addons-workspace,
 .sav-admin-wrap .sav-license-addons-workspace .sav-license-addons-section,
 .sav-admin-wrap .sav-license-addons-workspace .sav-addons-workspace{gap:16px!important;min-width:0}
-.sav-admin-wrap .sav-license-addons-workspace .sav-addons-heading{padding:18px 20px;border-radius:14px}
-.sav-admin-wrap .sav-license-addons-workspace .sav-addons-heading h2{margin:0}
+.sav-admin-wrap .sav-license-addons-panel{
+  --sav-panel-divider:#e1e6ee;
+  border:1px solid var(--sav-panel-divider);
+  border-radius:var(--sav-dashboard-section-radius);
+  background:#fff;
+}
+.sav-admin-wrap .sav-license-addons-workspace{
+  padding:var(--sav-settings-content-padding,25px);
+}
 .sav-admin-wrap .sav-license-intro-grid,
 .sav-admin-wrap .sav-license-addons-workspace .sav-license-grid,
 .sav-admin-wrap .sav-license-addons-workspace .sav-addons-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px!important;margin:0!important}
@@ -600,15 +607,15 @@
   .sav-password-code-subgroup,
   .sav-diagnostic-card,
   .sav-addons-heading,
-  .sav-addon-promo,
-  .hmdia-general-feedback__card > h2
+  .sav-addon-promo
 ){
   border-radius:var(--sav-dashboard-section-radius)!important;
 }
 
 /* Match the Tools title row: one line of text, 28px padding, and two 1px borders. */
 .sav-admin-wrap .sav-tools-settings-panel > .sav-diagnostics-heading,
-.sav-admin-wrap .sav-general-settings-panel > h2.sav-setup-panel-heading{
+.sav-admin-wrap .sav-general-settings-panel > h2.sav-setup-panel-heading,
+.sav-admin-wrap .sav-license-addons-panel > h2{
   flex-direction:row;
   align-items:center;
   gap:8px;
@@ -616,6 +623,11 @@
   line-height:1.25;
   min-height:calc(1.25em + 30px)!important;
   padding-block:0!important;
+}
+.sav-admin-wrap .sav-license-addons-panel > h2{
+  display:flex;
+  font-weight:700;
+  color:#111827;
 }
 .sav-admin-wrap .sav-tools-settings-panel > .sav-diagnostics-heading h2{
   margin:0!important;
@@ -633,9 +645,11 @@
   .sav-popup-preview-content,
   .sav-contact-preview-stage,
   .sav-design-preview-stage,
-  .sav-email-live-preview-body
+  .sav-email-live-preview-content,
+  .sav-email-live-preview-body,
+  .sav-email-live-preview-frame
 ),
-body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-body,.sav-preview-modal-body){
+body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-body,.sav-preview-modal-body,.sav-email-preview-frame){
   background:#fff!important;
 }
 
@@ -664,6 +678,127 @@ body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-bo
   margin-block:10px 14px;
 }
 
+/* Horizontal section navigation uses a stronger active state than the settings rails. */
+.sav-admin-wrap :is(.sav-email-source-tabs,.sav-form-source-tabs,.sav-users-view-tabs)>button.active {
+  background:#4f46e5!important;
+  border-color:#4f46e5!important;
+  color:#fff!important;
+  box-shadow:none!important;
+}
+.sav-admin-wrap :is(.sav-email-source-tabs,.sav-form-source-tabs,.sav-users-view-tabs)>button.active>.dashicons {
+  color:inherit!important;
+}
+
+/* Panel headings span the card and use its border as the divider. */
+.sav-admin-wrap .sav-tab :is(
+  .sav-general-settings-panel>h2,
+  .sav-license-addons-panel>h2,
+  .sav-tools-settings-panel>.sav-diagnostics-heading,
+  .sav-form-settings-pane-header,
+  .sav-account-settings-panel>h2,
+  .sav-email-section[data-email-section-panel] .sav-email-edit-pane>.sav-email-template-heading,
+  .sav-email-edit-pane>.sav-email-template-heading,
+  .sav-popup-settings-head,
+  .sav-activity-toolbar,
+  .sav-temp-access-heading,
+  .sav-temp-access-list-heading,
+  .sav-design-template-editor-header,
+  .sav-form-preview-toolbar
+) {
+  border:0!important;
+  border-block-end:1px solid var(--sav-panel-divider,#dbe4ff)!important;
+  border-radius:var(--sav-dashboard-section-radius) var(--sav-dashboard-section-radius) 0 0!important;
+  background:#fff!important;
+  box-shadow:none!important;
+}
+.sav-admin-wrap .sav-tab :is(
+  .sav-general-settings-panel>h2,
+  .sav-license-addons-panel>h2,
+  .sav-tools-settings-panel>.sav-diagnostics-heading,
+  .sav-form-settings-pane-header,
+  .sav-email-section[data-email-section-panel] .sav-email-edit-pane>.sav-email-template-heading,
+  .sav-email-edit-pane>.sav-email-template-heading,
+  .sav-activity-toolbar
+) {
+  margin:0!important;
+}
+.sav-admin-wrap .sav-tab :is(
+  .sav-general-settings-panel>h2,
+  .sav-license-addons-panel>h2,
+  .sav-tools-settings-panel>.sav-diagnostics-heading,
+  .sav-form-settings-pane-header,
+  .sav-account-settings-panel>h2,
+  .sav-email-edit-pane>.sav-email-template-heading
+) {
+  padding-inline:var(--sav-settings-content-padding,25px)!important;
+}
+.sav-admin-wrap .sav-tab .sav-form-settings-pane-header {
+  top:0!important;
+}
+.sav-admin-wrap .sav-tab .sav-account-settings-panel>h2 {
+  margin:0 -25px 25px!important;
+}
+.sav-admin-wrap .sav-tab .sav-temp-access-list-heading {
+  border-radius:0!important;
+  border-block-start:1px solid var(--sav-panel-divider,#dbe4ff)!important;
+}
+.sav-admin-wrap :is(
+  .sav-general-settings-panel,
+  .sav-form-settings-content,
+  .sav-form-live-preview,
+  .sav-account-settings-panel,
+  .sav-email-edit-pane
+) {
+  --sav-panel-divider:#e1e6ee;
+}
+.sav-admin-wrap :is(.sav-form-settings-content,.sav-form-live-preview) {
+  scrollbar-gutter:auto!important;
+}
+
+.sav-admin-wrap .sav-page-setup-selected {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:3px 10px;
+  min-width:0;
+}
+.sav-admin-wrap .sav-page-setup-selected>a {
+  color:#4338ca;
+  font-size:12px;
+  line-height:1.4;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.sav-admin-wrap .sav-page-setup-picker {
+  width:min(100%,220px);
+}
+.sav-admin-wrap .sav-auth-pages-setup .sav-wordpress-auth-redirect-card {
+  margin-block-start:30px;
+}
+.sav-admin-wrap .sav-toggle-row.sav-toggle-half-width {
+  box-sizing:border-box;
+  inline-size:max(50%,min(100%,360px));
+}
+.sav-admin-wrap .sav-email-section[data-email-section-panel="canvas"] .sav-control-grid.sav-email-address-grid {
+  --sav-email-address-gap:10px;
+  column-gap:var(--sav-email-address-gap)!important;
+  grid-template-columns:repeat(auto-fill,minmax(max(min(100%,175px),calc((100% - var(--sav-email-address-gap)) / 2)),1fr))!important;
+}
+.sav-admin-wrap :is([data-sav-page-view],[data-sav-wordpress-auth-redirect],[data-sav-create-missing-pages],[data-sav-woo-popup-options],[data-sav-temp-admin-warning])[hidden] {
+  display:none!important;
+}
+
+.sav-admin-wrap .sav-trusted-proxy-settings>summary {
+  cursor:pointer;
+  color:#111827;
+  font-size:var(--sav-ui-subheading,14px);
+  font-weight:700;
+}
+.sav-admin-wrap .sav-trusted-proxy-settings[open]>.sav-trusted-proxy-fields {
+  display:grid;
+  gap:12px;
+  margin-block-start:14px;
+}
 @media (max-width:600px) {
   .sav-admin-wrap .sav-email-border-controls {
     grid-template-columns:minmax(0,1fr);

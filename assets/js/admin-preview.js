@@ -159,13 +159,6 @@
     // Match the public form's initial presentation without loading any sign-in
     // handler into the read-only preview document.
     document.querySelectorAll('[data-ui-alternate-methods-display]').forEach(function (switcher) {
-        var mode = switcher.getAttribute('data-ui-alternate-methods-display');
-        if (mode === 'always') mode = 'open';
-        if (mode !== 'open') mode = 'closed';
-        switcher.setAttribute('data-ui-alternate-methods-display', mode);
-        var toggle = switcher.querySelector('[data-ui-auth-method-toggle]');
-        var heading = switcher.querySelector('[data-ui-auth-method-heading]');
-        var menu = switcher.querySelector('[data-ui-auth-method-menu]');
         var loginRoot = switcher.closest('[data-ui-root]');
         var selectedMethod = loginRoot ? loginRoot.querySelector('[data-ui-form="login"] [data-ui-auth-method]') : null;
         if (selectedMethod) {
@@ -173,12 +166,6 @@
                 button.hidden = button.getAttribute('data-ui-auth-method-value') === selectedMethod.value;
             });
         }
-        if (toggle) {
-            toggle.hidden = false;
-            toggle.setAttribute('aria-expanded', mode === 'closed' ? 'false' : 'true');
-        }
-        if (heading) heading.hidden = true;
-        if (menu) menu.hidden = mode === 'closed';
     });
 
     if (root) {

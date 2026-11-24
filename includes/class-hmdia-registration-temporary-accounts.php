@@ -43,7 +43,11 @@ final class HMDIA_Registration_Temporary_Accounts {
         return self::session_allowed( $user_id ) ? $user_id : 0;
     }
 
-    public static function filter_auth_cookies( $send, $expire, $expiration, $user_id ) {
+    public static function filter_auth_cookies( $send, $expire = 0, $expiration = 0, $user_id = 0 ) {
+        // Some plugins call this filter without WordPress's cookie context.
+        if ( func_num_args() < 4 ) {
+            return $send;
+        }
         return $send && self::session_allowed( $user_id );
     }
 

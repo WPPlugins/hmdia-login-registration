@@ -444,9 +444,13 @@ final class HMDIA_Registration_Security {
         );
         $class = isset( $classes[ $surface ] ) ? $classes[ $surface ] : $classes['frontend'];
         $message = esc_html__( 'If this form stays unavailable, enable JavaScript and reload this page.', 'hmdia-login-registration' );
-        return '<div class="hmdia-form-script-notice ' . esc_attr( $class ) . '" data-hmdia-form-script-notice hidden role="status">'
-            . $message . '</div><noscript><div class="hmdia-form-noscript-notice ' . esc_attr( $class ) . '" role="status">'
-            . $message . '</div></noscript>';
+        $notice = '<div class="hmdia-form-script-notice ' . esc_attr( $class ) . '" data-hmdia-form-script-notice hidden role="status">' . $message . '</div>';
+        $fallback = '<div class="hmdia-form-noscript-notice ' . esc_attr( $class ) . '" role="status">' . $message . '</div>';
+        // The complete reset view passes through KSES, which stops at an opening noscript tag on WordPress 7.2.
+        if ( 'reset' === $surface ) {
+            return $notice . $fallback;
+        }
+        return $notice . '<noscript>' . $fallback . '</noscript>';
     }
 
     /**
@@ -900,26 +904,26 @@ final class HMDIA_Registration_Security {
     public static function render_proxy_settings() {
         $config = self::proxy_config();
         ?>
-        <div class="sav-general-block sav-diagnostics-section sav-trusted-proxy-settings" data-sav-proxy-settings>
-            <h3 class="sav-option-label-line"><span><?php esc_html_e( 'Trusted proxies', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'trusted_proxies', __( 'Trusted proxies', 'hmdia-login-registration' ), array( __( 'Identify visitor IP addresses consistently for authentication limits and Traffic & IP Security.', 'hmdia-login-registration' ) ) ); ?></h3>
-            
-            <label class="sav-field sav-proxy-mode-field">
-                <span class="sav-option-label-line"><span><?php esc_html_e( 'Proxy mode', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'trusted_proxy_mode', __( 'Proxy mode', 'hmdia-login-registration' ), array( __( 'Use Cloudflare only when it connects directly to WordPress. For an additional hosting proxy, choose Custom trusted proxies.', 'hmdia-login-registration' ) ) ); ?></span>
-                <select name="sav[trusted_proxy_mode]" data-sav-proxy-mode aria-controls="sav-trusted-proxy-ranges">
-                    <option value="none" <?php selected( $config['mode'], 'none' ); ?>><?php esc_html_e( 'Direct connection', 'hmdia-login-registration' ); ?></option>
-                    <option value="cloudflare" <?php selected( $config['mode'], 'cloudflare' ); ?>>Cloudflare</option>
-                    <option value="custom" <?php selected( $config['mode'], 'custom' ); ?>><?php esc_html_e( 'Custom trusted proxies', 'hmdia-login-registration' ); ?></option>
-                </select>
-            </label>
-            
-            <div id="sav-trusted-proxy-ranges" data-sav-proxy-ranges <?php echo 'custom' === $config['mode'] ? '' : 'hidden'; ?>>
-                <label class="sav-field">
-                    <span class="sav-option-label-line"><span><?php esc_html_e( 'Trusted IP addresses or CIDRs', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'trusted_proxy_ranges', __( 'Trusted IP addresses or CIDRs', 'hmdia-login-registration' ), array( __( 'Enter only your trusted proxy addresses or networks, one per line. HMDIA reads their X-Forwarded-For header.', 'hmdia-login-registration' ) ) ); ?></span>
-                    <textarea name="sav[trusted_proxy_ranges]" rows="4"><?php echo esc_textarea( $config['ranges'] ); ?></textarea>
+        <details class="sav-general-block sav-diagnostics-section sav-trusted-proxy-settings" data-sav-proxy-settings>
+            <summary><?php esc_html_e( 'Trusted proxies', 'hmdia-login-registration' ); ?></summary>
+            <div class="sav-trusted-proxy-fields">
+                <label class="sav-field sav-proxy-mode-field">
+                    <span class="sav-option-label-line"><span><?php esc_html_e( 'Proxy mode', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'trusted_proxy_mode', __( 'Proxy mode', 'hmdia-login-registration' ), array( __( 'Identify visitor IP addresses for authentication limits and Traffic & IP Security.', 'hmdia-login-registration' ), __( 'Use Cloudflare only when it connects directly to WordPress. For an additional hosting proxy, choose Custom trusted proxies.', 'hmdia-login-registration' ) ) ); ?></span>
+                    <select name="sav[trusted_proxy_mode]" data-sav-proxy-mode aria-controls="sav-trusted-proxy-ranges">
+                        <option value="none" <?php selected( $config['mode'], 'none' ); ?>><?php esc_html_e( 'Direct connection', 'hmdia-login-registration' ); ?></option>
+                        <option value="cloudflare" <?php selected( $config['mode'], 'cloudflare' ); ?>>Cloudflare</option>
+                        <option value="custom" <?php selected( $config['mode'], 'custom' ); ?>><?php esc_html_e( 'Custom trusted proxies', 'hmdia-login-registration' ); ?></option>
+                    </select>
                 </label>
-                
+
+                <div id="sav-trusted-proxy-ranges" data-sav-proxy-ranges <?php echo 'custom' === $config['mode'] ? '' : 'hidden'; ?>>
+                    <label class="sav-field">
+                        <span class="sav-option-label-line"><span><?php esc_html_e( 'Trusted IP addresses or CIDRs', 'hmdia-login-registration' ); ?></span><?php HMDIA_Registration_Settings::render_info_help( 'trusted_proxy_ranges', __( 'Trusted IP addresses or CIDRs', 'hmdia-login-registration' ), array( __( 'Enter only your trusted proxy addresses or networks, one per line. HMDIA reads their X-Forwarded-For header.', 'hmdia-login-registration' ) ) ); ?></span>
+                        <textarea name="sav[trusted_proxy_ranges]" rows="4"><?php echo esc_textarea( $config['ranges'] ); ?></textarea>
+                    </label>
+                </div>
             </div>
-        </div>
+        </details>
         <?php
     }
 

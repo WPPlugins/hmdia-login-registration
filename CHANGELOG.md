@@ -1,3 +1,36 @@
+# 2.2.8 (sign-in layout update)
+
+- Use WordPress page selectors for Terms, Login, Registration, and Password reset while keeping existing saved destinations.
+- Match the spacing between the four Registration settings in Authentication.
+- Update the download count shown on the HMDIA Note card.
+- Added a responsive three-per-row layout and protected the official Google button's full width.
+- Added label font size and hover text color controls for sign-in method buttons.
+- Fixed the top corners of expanded Design sections.
+- Keep the sign-in method divider static and alternative choices visible.
+- Use adjustable Soft solid icons and smaller labels for built-in choices. Place icons next to labels when showing one choice per row.
+- Give the Google sign-in button room to display and use the same gap as the other choices.
+
+# 2.2.10
+
+- Added a choice of one or two alternative sign-in methods per row and updated the default heading and button labels.
+- Alternative sign-in methods start expanded. Removed the Expanded/Collapsed setting.
+- Reordered the General sidebar, added help for New user verification, and refined spacing and field widths in Setup, the wizard, and Emails.
+
+# 2.2.9
+
+- Simplified the Setup Wizard and Page Setup. The WordPress redirect switch appears once the pages are ready, and the wizard edits HMDIA's existing sender and admin notification settings.
+- Grouped email fields under Emails and moved the new user role field to Authentication. Removed the General and Emails reset buttons.
+- Updated the email preview and user directory backgrounds, fixed user directory sorting, and combined the license and add-on cards in one panel.
+- Enabled Email OTP sign-in and expanded alternative sign-in methods by default on fresh installations.
+
+# 2.2.8 (earlier build)
+
+- Page Setup shows readiness and view links for assigned pages. It also shows the effective WordPress login, registration, and password recovery destinations based on saved settings.
+- The Setup Wizard links to Page Setup from the Pages step and provides a registration URL, a copy action, and a test email after saving.
+- Active tabs in secondary navigation use the primary HMDIA color. Admin panel headers use a white background and a divider that matches the panel border.
+- Renamed the New user verification, Account page, and One-time code labels. Moved Trusted proxies below Environment checks in a collapsed section.
+- Hid the Login & Registration tabs settings while the popup is off, kept the temporary Administrator warning for active Pro licenses, and removed the License & Add-ons discount card.
+
 # 2.2.7
 
 - Preserve the visibility of existing pages when creating missing account pages.

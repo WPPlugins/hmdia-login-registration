@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.2.7
+**Current version:** 2.2.8
 
 **Forms → Design** includes a default contact template and reusable templates assigned only to contact forms. Free users can style the default contact form. With Pro 2.2.3 or newer, additional forms can share a template or use their own.
 
@@ -129,7 +129,7 @@ Free primary sign-in uses **Email & password**. HMDIA Pro can extend the same lo
 - Optional Google Sign-In for login and registration
 - Optional primary passkey sign-in for existing users
 
-**Passkey** appears beneath Magic link in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Sign in with a passkey** under **Use another sign-in method** switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. With Pro 2.0.45, **Account → Security** lets users choose **Passkey sign-in** or **Use for 2FA**; enabling one turns off the other, and required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
+**Passkey** appears beneath **Magic Link** in **General → Authentication → Sign-in Methods** with Pro 2.0.41+ and requires Core 2.0.96+. It is off by default. Choosing **Passkey** under the alternative sign-in heading switches the login form to an email-only identity field. After entering the account email and submitting, the user confirms with their device, password manager or security key. Pro verifies the discoverable passkey and requires its account's current email to match the submitted email, including after required 2FA. This method does not create new accounts. With Pro 2.0.45, **Account → Security** lets users choose **Passkey sign-in** or **Use for 2FA**; enabling one turns off the other, and required additional verification uses an independent eligible factor. Older non-discoverable passkeys or records without the site's relying-party ID may need re-enrollment. See Pro's `docs/passkey-login.md` for setup and limitations.
 
 Use Core 2.1.9 and Pro 2.1.9 together for the default-method selector and coordinated Passkey policy. Install Core first, then Pro. Existing enrolled keys are retained during the sequential update.
 
@@ -137,7 +137,7 @@ Core 2.0.96 changes the login markup and frontend method switching for email-fir
 
 The Login and Registration settings include compact previews rendered from the real front-end forms so authentication changes can be checked without leaving the dashboard.
 
-Below **Default method** in **General → Authentication → Sign-in Methods**, choose whether alternate methods start **Expanded** or **Collapsed**. Users can open or close the list in either mode. The heading text is editable. Existing sites keep the collapsed layout until changed; these presentation settings do not enable or disable sign-in methods.
+Available alternative methods appear below the **or continue with** divider. In **General → Authentication → Sign-in Methods**, customize the divider text or choose **One per row**, **Two per row**, or **Three per row**. Narrow forms use fewer columns to keep labels readable. Under **Forms → Design → Sign-in method buttons**, set the built-in icon size and color, label font size, and hover text color for the templates used by Login and Popup.
 
 ### Password and code controls
 
@@ -209,7 +209,7 @@ The **Account** admin tab includes a real Account preview with desktop/mobile mo
 
 ## Redirects
 
-The default WordPress-login redirect has its own destination selector: Home or any published WordPress page. It does not require Login, Registration, Password Reset, or Account page assignments. It redirects ordinary `wp-login.php` and logged-out admin sign-ins only; WordPress registration and password-reset actions stay native. A missing `[hmdia_registration_login]` shortcode produces a warning, not a save block.
+The WordPress redirect switch appears below the Page Setup list and in the Pages step of the Setup Wizard once the HMDIA pages are ready. It guides visitors from the standard WordPress login, registration, and password recovery screens to the HMDIA destinations. Existing custom login destinations are retained on upgrade.
 
 Post-authentication redirects remain independent and support configurable destinations after registration, sign-in, and logout using No redirection, WordPress Dashboard, Internal page, or External URL. **Advanced role-specific registration and sign-in destinations are supplied by HMDIA Pro.** Registration role rules override the general After registration destination after a successful HMDIA registration. Administrator sign-ins preserve safe WordPress admin destinations unless a Pro sign-in role rule intentionally overrides them.
 

@@ -247,6 +247,9 @@ final class HMDIA_Registration_Form_Design_Templates {
             'button_radius_top_left' => 10, 'button_radius_top_right' => 10, 'button_radius_bottom_right' => 10, 'button_radius_bottom_left' => 10,
             'button_margin_top' => 0, 'button_margin_right' => 0, 'button_margin_bottom' => 0, 'button_margin_left' => 0,
 
+            'method_icon_size' => 20, 'method_icon_color' => '#2c2c2b',
+            'method_font_size' => 0, 'method_hover_color' => '',
+
             'link_text_font_size' => 14, 'link_text_font_weight' => 400, 'link_text_color' => '#000000',
             'link_anchor_font_size' => 14, 'link_anchor_font_weight' => 650, 'link_anchor_color' => '#4f46e5',
 
@@ -283,7 +286,11 @@ final class HMDIA_Registration_Form_Design_Templates {
 
     /** Additive style fields may be absent from otherwise complete schema-1 values. */
     private static function optional_value_keys() {
-        return array_merge( array( 'button_hover_border_color', 'button_alignment' ), self::account_value_keys(), array_keys( self::multi_step_defaults() ) );
+        return array_merge(
+            array( 'button_hover_border_color', 'button_alignment', 'method_icon_size', 'method_icon_color', 'method_font_size', 'method_hover_color' ),
+            self::account_value_keys(),
+            array_keys( self::multi_step_defaults() )
+        );
     }
 
     private static function account_value_keys() {
@@ -325,6 +332,7 @@ final class HMDIA_Registration_Form_Design_Templates {
             'label_color','required_color','field_background','field_text','field_border_color','choice_text_color','choice_link_color',
             'choice_box_background','choice_box_border_color','choice_checked_background','choice_check_color',
             'button_background','button_hover_background','button_text','button_hover_text','button_border_color','button_hover_border_color',
+            'method_icon_color','method_hover_color',
             'link_text_color','link_anchor_color','success_background','success_text','success_border','error_background','error_text','error_border',
             'account_background','account_card_background','account_text','account_muted','account_border','account_title_color',
             'account_nav_background','account_nav_text','account_nav_active_background','account_nav_active_text',
@@ -360,6 +368,7 @@ final class HMDIA_Registration_Form_Design_Templates {
             'choice_text_font_size' => array( 8, 32 ), 'choice_box_size' => array( 14, 32 ),
             'choice_box_border_width' => array( 0, 5 ), 'choice_box_radius' => array( 0, 16 ),
             'button_font_size' => array( 8, 32 ), 'button_font_weight' => array( 100, 900 ), 'button_border_width' => array( 0, 10 ),
+            'method_icon_size' => array( 12, 40 ),
             'link_text_font_size' => array( 8, 32 ), 'link_text_font_weight' => array( 100, 900 ),
             'link_anchor_font_size' => array( 8, 32 ), 'link_anchor_font_weight' => array( 100, 900 ),
             'message_font_size' => array( 8, 32 ), 'message_font_weight' => array( 100, 900 ), 'message_radius' => array( 0, 30 ),
@@ -384,6 +393,9 @@ final class HMDIA_Registration_Form_Design_Templates {
             $value = absint( self::scalar_or_default( $raw, $key, $defaults[ $key ] ) );
             $out[ $key ] = min( $range[1], max( $range[0], $value ) );
         }
+        $method_font_size = (int) self::scalar_or_default( $raw, 'method_font_size', $defaults['method_font_size'] );
+        $out['method_font_size'] = $method_font_size > 0 ? min( 32, max( 8, $method_font_size ) ) : 0;
+
         // Forms retain their exact value set; absent Account additions must
         // still inherit the older Account settings until explicitly captured.
         foreach ( self::account_value_keys() as $key ) {
@@ -1798,16 +1810,20 @@ final class HMDIA_Registration_Form_Design_Templates {
     }
 
     private static function input( $id, $key, $label, $value, $type = 'number', $attributes = array() ) {
+        $placeholder = $attributes['placeholder'] ?? '';
         if ( 'color' === $type ) {
             $fallback_key = 'button_hover_border_color' === $key ? 'button_border_color' : ( $attributes['fallback_key'] ?? '' );
             $optional = '' !== $fallback_key;
             $fallback_color = isset( $attributes['inherit_color'] ) ? HMDIA_Registration_Security::sanitize_design_color( $attributes['inherit_color'] ) : '';
             $color = HMDIA_Registration_Security::sanitize_design_color( $value ) ?: ( $fallback_color ?: '#000000' );
             $input_color = $optional && '' === trim( (string) $value ) ? '' : strtoupper( $color );
-            ?><label class="sav-field sav-field-color"<?php if ( 'main_text' === $key ) : ?> data-sav-design-forms-main-text<?php elseif ( 'main_muted' === $key ) : ?> data-sav-design-contact-muted<?php elseif ( 'choice_link_color' === $key ) : ?> data-sav-design-choice-link<?php endif; ?>><span class="sav-option-label-line"><span><?php echo esc_html( $label ); ?></span><?php if ( 'main_text' === $key ) { HMDIA_Registration_Settings::render_info_help( 'design_method_text_' . $id, $label, array( __( 'Sets text on alternate sign-in method buttons in Login and Popup forms. Titles, labels, input text, and links use their own color controls.', 'hmdia-login-registration' ) ) ); } ?></span><span class="sav-hex-color-control" data-sav-hex-color<?php if ( $optional ) : ?> data-sav-color-optional="1" data-sav-color-fallback-key="<?php echo esc_attr( $fallback_key ); ?>" data-sav-color-fallback-value="<?php echo esc_attr( $fallback_color ); ?>"<?php endif; ?>><button class="sav-hex-color-swatch" type="button" style="--sav-swatch-color:<?php echo esc_attr( $color ); ?>" aria-label="<?php echo esc_attr( $label . ' color. Open color picker.' ); ?>" data-sav-color-swatch></button><input class="sav-hex-color-value" type="text" value="<?php echo esc_attr( $input_color ); ?>"<?php if ( 'button_hover_border_color' === $key ) : ?> placeholder="<?php esc_attr_e( 'Use border color', 'hmdia-login-registration' ); ?>"<?php endif; ?> maxlength="9" spellcheck="false" autocomplete="off" inputmode="text" aria-label="<?php echo esc_attr( $label . ' HEX value' ); ?>" data-sav-color-value data-sav-design-value="<?php echo esc_attr( $key ); ?>"></span></label><?php
+            if ( 'button_hover_border_color' === $key ) {
+                $placeholder = __( 'Use border color', 'hmdia-login-registration' );
+            }
+            ?><label class="sav-field sav-field-color"<?php if ( 'main_text' === $key ) : ?> data-sav-design-forms-main-text<?php elseif ( 'main_muted' === $key ) : ?> data-sav-design-contact-muted<?php elseif ( 'choice_link_color' === $key ) : ?> data-sav-design-choice-link<?php endif; ?>><span class="sav-option-label-line"><span><?php echo esc_html( $label ); ?></span><?php if ( 'main_text' === $key ) { HMDIA_Registration_Settings::render_info_help( 'design_method_text_' . $id, $label, array( __( 'Sets text on alternate sign-in method buttons in Login and Popup forms. Titles, labels, input text, and links use their own color controls.', 'hmdia-login-registration' ) ) ); } ?></span><span class="sav-hex-color-control" data-sav-hex-color<?php if ( $optional ) : ?> data-sav-color-optional="1" data-sav-color-fallback-key="<?php echo esc_attr( $fallback_key ); ?>" data-sav-color-fallback-value="<?php echo esc_attr( $fallback_color ); ?>"<?php endif; ?>><button class="sav-hex-color-swatch" type="button" style="--sav-swatch-color:<?php echo esc_attr( $color ); ?>" aria-label="<?php echo esc_attr( $label . ' color. Open color picker.' ); ?>" data-sav-color-swatch></button><input class="sav-hex-color-value" type="text" value="<?php echo esc_attr( $input_color ); ?>"<?php if ( '' !== $placeholder ) : ?> placeholder="<?php echo esc_attr( $placeholder ); ?>"<?php endif; ?> maxlength="9" spellcheck="false" autocomplete="off" inputmode="text" aria-label="<?php echo esc_attr( $label . ' HEX value' ); ?>" data-sav-color-value data-sav-design-value="<?php echo esc_attr( $key ); ?>"></span></label><?php
             return;
         }
-        ?><label class="sav-field"><span><?php echo esc_html( $label ); ?></span><input type="<?php echo esc_attr( $type ); ?>" value="<?php echo esc_attr( $value ); ?>" <?php foreach ( array( 'min', 'max', 'step' ) as $attribute ) : if ( isset( $attributes[ $attribute ] ) && is_numeric( $attributes[ $attribute ] ) ) : ?><?php echo esc_attr( $attribute ); ?>="<?php echo esc_attr( $attributes[ $attribute ] ); ?>" <?php endif; endforeach; ?> data-sav-design-value="<?php echo esc_attr( $key ); ?>"></label><?php
+        ?><label class="sav-field"><span><?php echo esc_html( $label ); ?></span><input type="<?php echo esc_attr( $type ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php if ( '' !== $placeholder ) : ?> placeholder="<?php echo esc_attr( $placeholder ); ?>"<?php endif; ?> <?php foreach ( array( 'min', 'max', 'step' ) as $attribute ) : if ( isset( $attributes[ $attribute ] ) && is_numeric( $attributes[ $attribute ] ) ) : ?><?php echo esc_attr( $attribute ); ?>="<?php echo esc_attr( $attributes[ $attribute ] ); ?>" <?php endif; endforeach; ?> data-sav-design-value="<?php echo esc_attr( $key ); ?>"></label><?php
     }
 
     private static function select( $id, $key, $label, $value, $options ) {
@@ -1971,6 +1987,21 @@ final class HMDIA_Registration_Form_Design_Templates {
                 <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Checkboxes & choices', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'choice_text_font_size', 'Font size', $values['choice_text_font_size'], 'number', array( 'min' => 8, 'max' => 32 ) ); self::input( $id, 'choice_text_color', 'Text color', $values['choice_text_color'], 'color' ); self::input( $id, 'choice_link_color', 'Link color', $values['choice_link_color'], 'color' ); self::input( $id, 'choice_box_size', 'Box size', $values['choice_box_size'], 'number', array( 'min' => 14, 'max' => 32 ) ); self::input( $id, 'choice_box_background', 'Background', $values['choice_box_background'], 'color' ); self::input( $id, 'choice_box_border_width', 'Border size', $values['choice_box_border_width'], 'number', array( 'min' => 0, 'max' => 5 ) ); self::input( $id, 'choice_box_border_color', 'Border color', $values['choice_box_border_color'], 'color' ); self::input( $id, 'choice_box_radius', __( 'Checkbox corner radius', 'hmdia-login-registration' ), $values['choice_box_radius'], 'number', array( 'min' => 0, 'max' => 16 ) ); self::input( $id, 'choice_checked_background', 'Checked background', $values['choice_checked_background'], 'color' ); self::input( $id, 'choice_check_color', __( 'Checkmark / indicator color', 'hmdia-login-registration' ), $values['choice_check_color'], 'color' ); ?></div><?php self::box( $id, 'choice_margin', 'Margin', $values ); ?></div></details>
                 <?php endif; ?>
                 <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Submit button', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'button_font_size', 'Font size', $values['button_font_size'], 'number', array( 'min' => 8, 'max' => 32 ) ); self::input( $id, 'button_font_weight', 'Font weight', $values['button_font_weight'], 'number', array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); self::input( $id, 'button_text', 'Text color', $values['button_text'], 'color' ); self::input( $id, 'button_hover_text', 'Hover text color', $values['button_hover_text'], 'color' ); self::input( $id, 'button_background', 'Background color', $values['button_background'], 'color' ); self::input( $id, 'button_hover_background', 'Hover background', $values['button_hover_background'], 'color' ); self::input( $id, 'button_border_width', 'Border size', $values['button_border_width'], 'number', array( 'min' => 0, 'max' => 10 ) ); self::select( $id, 'button_border_style', 'Border style', $values['button_border_style'], array( 'solid'=>'Solid','dashed'=>'Dashed','dotted'=>'Dotted','double'=>'Double','none'=>'None' ) ); self::input( $id, 'button_border_color', 'Border color', $values['button_border_color'], 'color' ); self::input( $id, 'button_hover_border_color', __( 'Hover border color', 'hmdia-login-registration' ), isset( $values['button_hover_border_color'] ) ? $values['button_hover_border_color'] : '', 'color', array( 'inherit_color' => $values['button_border_color'] ) ); self::select( $id, 'button_alignment', __( 'Alignment', 'hmdia-login-registration' ), isset( $values['button_alignment'] ) ? $values['button_alignment'] : 'legacy', array( 'left' => __( 'Left', 'hmdia-login-registration' ), 'center' => __( 'Center', 'hmdia-login-registration' ), 'right' => __( 'Right', 'hmdia-login-registration' ), 'full' => __( 'Full width', 'hmdia-login-registration' ) ) ); ?></div><?php self::radii( $id, 'button_radius', 'Border radius', $values ); self::box( $id, 'button_padding', 'Padding', $values ); self::box( $id, 'button_margin', 'Margin', $values ); ?></div></details>
+                <?php if ( 'forms' === $type ) : ?>
+                    <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>" data-sav-design-signin-icons>
+                        <summary><h3><?php esc_html_e( 'Sign-in method buttons', 'hmdia-login-registration' ); ?></h3></summary>
+                        <div class="sav-design-template-accordion-body">
+                            <div class="sav-grid two compact sav-control-grid">
+                                <?php
+                                self::input( $id, 'method_icon_size', __( 'Method icon size (px)', 'hmdia-login-registration' ), $values['method_icon_size'], 'number', array( 'min' => 12, 'max' => 40 ) );
+                                self::input( $id, 'method_icon_color', __( 'Method icon color', 'hmdia-login-registration' ), $values['method_icon_color'], 'color' );
+                                self::input( $id, 'method_font_size', __( 'Font size (px)', 'hmdia-login-registration' ), $values['method_font_size'] ?: '', 'number', array( 'min' => 8, 'max' => 32, 'placeholder' => __( 'Automatic', 'hmdia-login-registration' ) ) );
+                                self::input( $id, 'method_hover_color', __( 'Hover color', 'hmdia-login-registration' ), $values['method_hover_color'], 'color', array( 'fallback_key' => 'accent', 'inherit_color' => $values['accent'], 'placeholder' => __( 'Use accent color', 'hmdia-login-registration' ) ) );
+                                ?>
+                            </div>
+                        </div>
+                    </details>
+                <?php endif; ?>
                 <?php if ( 'account' !== $type ) : ?>
                 <?php self::render_multi_step_group( $id, $values, $type ); ?>
                 <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>" data-sav-design-links-group>

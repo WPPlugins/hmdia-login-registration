@@ -245,6 +245,58 @@ trait HMDIA_Registration_Settings_Pages {
         return ! in_array( false, array_column( self::admin_auth_page_status( $settings ), 'ready' ), true );
     }
 
+    /** The redirect control refers to all four assigned HMDIA pages. */
+    private static function admin_auth_redirect_pages_ready( $pages ) {
+        foreach ( $pages as $page ) {
+            if ( empty( $page['published'] ) || ! empty( $page['password_protected'] ) || empty( $page['has_shortcode'] ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function admin_auth_page_view_url( $page_id ) {
+        $page = $page_id ? get_post( $page_id ) : null;
+        if ( ! ( $page instanceof WP_Post ) || 'page' !== $page->post_type || 'trash' === $page->post_status ) {
+            return '';
+        }
+        if ( is_post_publicly_viewable( $page ) || ( 'private' === $page->post_status && current_user_can( 'read_post', $page_id ) ) ) {
+            return esc_url_raw( get_permalink( $page ) ?: '' );
+        }
+        return current_user_can( 'edit_post', $page_id ) ? esc_url_raw( get_preview_post_link( $page ) ?: '' ) : '';
+    }
+
+    /** Call before applying any unsaved Page Setup suggestions. */
+    private static function admin_native_auth_redirect_status() {
+        $urls = HMDIA_Registration_Plugin::instance()->admin_native_auth_redirect_urls();
+        $login_destination = ! empty( $urls['login'] ) ? self::wordpress_login_redirect_destination_status() : array();
+        $labels = array(
+            'login'          => __( 'WordPress login', 'hmdia-login-registration' ),
+            'registration'   => __( 'WordPress registration', 'hmdia-login-registration' ),
+            'password_reset' => __( 'WordPress forgot password', 'hmdia-login-registration' ),
+            'account'        => __( 'WordPress redirect', 'hmdia-login-registration' ),
+        );
+        $status = array();
+
+        foreach ( $labels as $type => $label ) {
+            $url   = $urls[ $type ] ?? '';
+            $title = '';
+            if ( $url ) {
+                $title = 'login' === $type
+                    ? $login_destination['title']
+                    : get_the_title( absint( self::get( $type . '_page_id' ) ) );
+            }
+            $status[ $type ] = array(
+                'label'   => $label,
+                'message' => $url ? __( 'Redirects to', 'hmdia-login-registration' ) : __( 'Uses WordPress', 'hmdia-login-registration' ),
+                'title'   => $title ?: $url,
+                'url'     => $url,
+            );
+        }
+        $status['account']['message'] = __( 'Not applicable', 'hmdia-login-registration' );
+
+        return $status;
+    }
 
     /** Enable form navigation only after a bulk page action has valid destinations. */
     private function enable_created_auth_page_prompts() {
@@ -264,9 +316,13 @@ trait HMDIA_Registration_Settings_Pages {
         }
 
         $settings['reg_show_login_prompt']      = 1;
-        $settings['reg_login_url']              = $login_url;
         $settings['login_show_register_prompt'] = 1;
-        $settings['login_register_url']         = $registration_url;
+        if ( empty( $settings['reg_login_url'] ) ) {
+            $settings['reg_login_url'] = $login_url;
+        }
+        if ( empty( $settings['login_register_url'] ) ) {
+            $settings['login_register_url'] = $registration_url;
+        }
         update_option( 'hmdia_registration_settings', $settings );
         self::clear_cache();
     }
