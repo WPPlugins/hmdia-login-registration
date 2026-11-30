@@ -264,9 +264,20 @@ final class HMDIA_Registration_Compatibility {
     }
 
     public static function migrate_options() {
+        // Site creation can switch blogs before tables or initial options are ready.
+        if ( is_multisite() && ( wp_installing() || doing_action( 'wp_insert_site' ) || doing_action( 'wp_initialize_site' ) ) ) {
+            return;
+        }
+
         // Versioned so newly discovered historical keys can be imported by a
         // later release without reintroducing legacy writes.
         if ( (int) get_option( 'hmdia_registration_prefix_options_migration_version', 0 ) >= 2 ) { return; }
+
+        // WordPress switches to a new site before creating its tables.
+        if ( is_multisite() && ! wp_is_site_initialized( get_current_blog_id() ) ) {
+            return;
+        }
+
         $missing = new stdClass();
         $ok = true;
         self::$syncing = true;

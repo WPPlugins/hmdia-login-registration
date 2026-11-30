@@ -29,6 +29,7 @@ trait HMDIA_Registration_Settings_Pages {
             ),
             'account' => array(
                 'title'       => __( 'My Account', 'hmdia-login-registration' ),
+                'slug'        => 'account',
                 'content'     => '[hmdia_registration_account]',
                 'setting_key' => 'account_page_id',
             ),
@@ -166,6 +167,7 @@ trait HMDIA_Registration_Settings_Pages {
                         'post_type'    => 'page',
                         'post_status'  => $post_status,
                         'post_title'   => $page['title'],
+                        'post_name'    => $page['slug'] ?? '',
                         'post_content' => $page['content'],
                     ),
                     true

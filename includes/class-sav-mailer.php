@@ -14,6 +14,21 @@ class HMDIA_Registration_Mailer {
         }
         self::$booted = true;
         add_filter( 'wp_password_change_notification_email', array( __CLASS__, 'format_password_changed_admin_email' ), 10, 3 );
+        add_action( 'after_password_reset', array( __CLASS__, 'maybe_disable_password_changed_admin_email' ), 9, 0 );
+    }
+
+    /** Skip only the native administrator notification for this reset. */
+    public static function maybe_disable_password_changed_admin_email() {
+        if ( self::template_is_active( 'password_changed_admin' ) || ! remove_action( 'after_password_reset', 'wp_password_change_notification' ) ) {
+            return;
+        }
+
+        // Restore WordPress's callback for a subsequent reset in the same request.
+        $restore = static function () use ( &$restore ) {
+            remove_action( 'after_password_reset', $restore, 11 );
+            add_action( 'after_password_reset', 'wp_password_change_notification' );
+        };
+        add_action( 'after_password_reset', $restore, 11, 0 );
     }
 
     /**
@@ -91,6 +106,7 @@ class HMDIA_Registration_Mailer {
             'email_change_requested' => 'email_change_requested_active',
             'email_change_completed' => 'email_change_completed_active',
             'password_changed'       => 'email_password_changed_active',
+            'password_changed_admin' => 'email_password_changed_admin_active',
             'account_deleted_user'   => 'email_account_deleted_user_active',
             'admin_registration' => 'email_admin_registration_active',
             'account_deleted_admin'  => 'email_account_deleted_admin_active',

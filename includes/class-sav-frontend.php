@@ -14,6 +14,7 @@ class HMDIA_Registration_Frontend {
     private $request_fields = array();
     private $verified_provider_registrations = array();
     private $registration_notification_methods = array();
+    private $woo_customer_registrations = array();
     private static $registration_activity_context = array();
     private static $registration_activity_methods = array();
 
@@ -339,6 +340,7 @@ class HMDIA_Registration_Frontend {
         wp_enqueue_style( 'hmdia-registration-front', HMDIA_REGISTRATION_URL . 'assets/css/frontend.css', array(), $frontend_css_version );
         $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
+        hmdia_registration_enqueue_password_feedback();
         $fields_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-registration-fields', HMDIA_REGISTRATION_URL . 'assets/css/registration-fields.css', array( 'hmdia-registration-front' ), $fields_css_version );
         wp_enqueue_style( 'hmdia-registration-contact-form', HMDIA_REGISTRATION_URL . 'assets/css/contact-form.css', array( 'hmdia-registration-registration-fields' ), HMDIA_Registration_Contact_Form::style_version() );
@@ -1413,6 +1415,16 @@ class HMDIA_Registration_Frontend {
         return class_exists( 'HMDIA_Registration_WooCommerce' ) ? HMDIA_Registration_WooCommerce::native_captcha_scope( $context, $form_type ) : '';
     }
 
+    private function custom_auth_captcha_scope( $scope, $auth_context ) {
+        if ( HMDIA_Registration_WooCommerce::CONTEXT_MYACCOUNT === $auth_context && in_array( $scope, array( 'login', 'registration' ), true ) ) {
+            $account_scope = 'woo_myaccount_' . $scope;
+            if ( $account_scope === apply_filters( 'hmdia_registration_woo_account_captcha_scope', $scope ) ) {
+                return $account_scope;
+            }
+        }
+        return $scope;
+    }
+
     private function verification_enabled( $form_type, $method ) {
         $form_type = 'registration' === $form_type ? 'registration' : 'login';
         $key = $form_type . ( 'magic' === $method ? '_verification_link' : '_verification' );
@@ -1674,7 +1686,7 @@ class HMDIA_Registration_Frontend {
                         ?>
                         <?php echo wp_kses( $this->registration_terms_field(), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                         <?php if ( $passwordless_copy['note'] ) : ?><div class="ui-passwordless-note" role="note"><?php echo esc_html( $passwordless_copy['note'] ); ?></div><?php endif; ?>
-                        <?php echo wp_kses( $this->captcha_widget( $popup ? 'popup_registration' : 'registration' ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
+                        <?php echo wp_kses( $this->captcha_widget( $this->custom_auth_captcha_scope( $popup ? 'popup_registration' : 'registration', $auth_context ) ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                         <div class="ui-status" role="status" aria-live="polite"></div>
                         <div class="ui-submit-spacing"><button class="ui-submit" type="submit" disabled data-hmdia-await-handler><span><?php echo esc_html( $submit_text ); ?></span><i class="ui-spinner"></i></button></div>
                     </form>
@@ -1821,7 +1833,7 @@ class HMDIA_Registration_Frontend {
                             data-ui-note-passkey="<?php echo esc_attr( $passkey_note ); ?>"
                             <?php echo '' === $default_method_note ? 'hidden' : ''; ?>
                         ><?php echo esc_html( $default_method_note ); ?></div>
-                        <?php echo wp_kses( $this->captcha_widget( $popup ? 'popup_login' : 'login' ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
+                        <?php echo wp_kses( $this->captcha_widget( $this->custom_auth_captcha_scope( $popup ? 'popup_login' : 'login', $auth_context ) ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                         <div class="ui-status" role="status" aria-live="polite"></div>
                         <div class="ui-submit-spacing">
                             <button
@@ -1869,7 +1881,15 @@ class HMDIA_Registration_Frontend {
                     <?php endif; ?>
 
                     <?php echo wp_kses( $this->account_prompt( 'login', $auth_mode ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
-                    <?php $lost_password_link = $this->lost_password_link( $include_reset, $show_password ); if ( $lost_password_link ) : ?><div class="ui-lost-password-under"><?php echo wp_kses( $lost_password_link, HMDIA_Registration_Security::allowed_ui_html() ); ?></div><?php endif; ?>
+                    <?php
+                    $lost_password_link = $this->lost_password_link( $include_reset, $show_password );
+                    if ( HMDIA_Registration_WooCommerce::CONTEXT_MYACCOUNT === $auth_context && $lost_password_link ) {
+                        $lost_password_link = apply_filters( 'hmdia_registration_woo_lost_password_link', $lost_password_link );
+                    }
+                    if ( $lost_password_link ) :
+                        ?><div class="ui-lost-password-under"><?php echo wp_kses( $lost_password_link, HMDIA_Registration_Security::allowed_ui_html() ); ?></div><?php
+                    endif;
+                    ?>
                 </div>
                 <?php echo wp_kses( $this->verification_view(), HMDIA_Registration_Security::allowed_ui_html() ); ?>
                 <?php echo wp_kses( $this->two_factor_view( $initial_2fa ), HMDIA_Registration_Security::allowed_ui_html() ); ?>
@@ -2346,6 +2366,14 @@ class HMDIA_Registration_Frontend {
         }
 
         $auth_context    = $this->auth_context_from_request();
+        $woo_customer    = apply_filters( 'hmdia_registration_woo_customer_signup_request', false, $auth_context );
+        if ( is_wp_error( $woo_customer ) ) {
+            wp_send_json_error( array( 'message' => $woo_customer->get_error_message() ) );
+        }
+        $woo_customer = HMDIA_Registration_WooCommerce::CONTEXT_MYACCOUNT === $auth_context && true === $woo_customer;
+        if ( ! $woo_customer && isset( $_POST['hmdia_wc_customer_signup'] ) ) {
+            wp_send_json_error( array( 'message' => __( 'Customer registration is unavailable. Refresh My Account and try again.', 'hmdia-login-registration' ) ) );
+        }
         $native_woo_method = $this->requested_native_woo_method( 'registration', $auth_context );
         $native_woo        = '' !== $native_woo_method;
         $show_username   = $native_woo ? ( 'no' === get_option( 'woocommerce_registration_generate_username' ) ) : (bool) HMDIA_Registration_Settings::get( 'reg_show_username' );
@@ -2382,7 +2410,7 @@ class HMDIA_Registration_Frontend {
 
         $this->track_security_attempt( 'registration' );
         $this->rate_limit( 'register', $email ?: ( $username ?: $phone ) );
-        $captcha_scope = $native_woo ? $this->native_woo_captcha_scope( $auth_context, 'registration' ) : ( $this->popup_surface_from_request( 'registration' ) ? 'popup_registration' : 'registration' );
+        $captcha_scope = $native_woo ? $this->native_woo_captcha_scope( $auth_context, 'registration' ) : $this->custom_auth_captcha_scope( $this->popup_surface_from_request( 'registration' ) ? 'popup_registration' : 'registration', $auth_context );
         $captcha = $this->verify_captcha( $captcha_scope );
         if ( is_wp_error( $captcha ) ) {
             wp_send_json_error( array( 'message' => $captcha->get_error_message() ) );
@@ -2458,6 +2486,12 @@ class HMDIA_Registration_Frontend {
         }
 
         $registration_username = $show_username ? $username : ( $email ? $this->username_from_email( $email ) : $this->username_from_phone( $phone ) );
+        if ( $woo_customer ) {
+            $customer_errors = apply_filters( 'woocommerce_process_registration_errors', new WP_Error(), $registration_username, $password, $email );
+            if ( ! $customer_errors instanceof WP_Error || $customer_errors->has_errors() ) {
+                wp_send_json_error( array( 'message' => $customer_errors instanceof WP_Error ? $customer_errors->get_error_message() : __( 'Customer registration could not be validated.', 'hmdia-login-registration' ) ) );
+            }
+        }
         if ( ! $native_woo ) {
             // Run native registration restrictions once while the validated form
             // request is available, before uploads or verification mail are sent.
@@ -2515,6 +2549,9 @@ class HMDIA_Registration_Frontend {
             'terms_accepted_at' => ( ! $native_woo && HMDIA_Registration_Settings::get( 'reg_terms_enabled' ) ) ? current_time( 'mysql', true ) : '',
             'terms_url'         => ( ! $native_woo && HMDIA_Registration_Settings::get( 'reg_terms_enabled' ) ) ? esc_url_raw( (string) HMDIA_Registration_Settings::get( 'reg_terms_url' ) ) : '',
         );
+        if ( $woo_customer ) {
+            $pending['woo_customer'] = true;
+        }
 
         $registration_link = $native_woo ? ( 'magic' === $native_woo_method ) : $this->verification_enabled( 'registration', 'magic' );
         $registration_otp  = $native_woo ? ( 'otp' === $native_woo_method ) : $this->verification_enabled( 'registration', 'otp' );
@@ -2646,14 +2683,36 @@ class HMDIA_Registration_Frontend {
         }
         $temporary_password = wp_generate_password( 32, true, true );
         $is_native_woo = ! empty( $pending['woo_native'] ) && $auth_context && function_exists( 'wc_create_new_customer' );
-        if ( $is_native_woo && ! isset( $registration_roles['customer'] ) ) {
+        $woo_customer = ! empty( $pending['woo_customer'] );
+        if ( $woo_customer && ( ! $auth_context || ! function_exists( 'wc_create_new_customer' ) || ! is_email( $email ) || true !== apply_filters( 'hmdia_registration_woo_customer_signup_open', false ) ) ) {
+            return new WP_Error( 'hmdia_woo_customer_signup_closed', __( 'Customer registration is unavailable. Refresh My Account and try again.', 'hmdia-login-registration' ) );
+        }
+        if ( ( $is_native_woo || $woo_customer ) && ! isset( $registration_roles['customer'] ) ) {
             return new WP_Error( 'registration_role_unavailable', __( 'The customer role cannot safely be used for public registration.', 'hmdia-login-registration' ) );
         }
         $activity_method = self::pending_registration_activity_method( $pending );
         $previous_activity_context = self::$registration_activity_context;
         self::$registration_activity_context = array( 'method' => $activity_method, 'login' => $username, 'email' => strtolower( $email ) );
         try {
-            if ( $is_native_woo ) {
+            if ( $woo_customer ) {
+                $user_id = apply_filters(
+                    'hmdia_registration_create_woo_customer',
+                    null,
+                    array(
+                        'email'              => $email,
+                        'username'           => $username,
+                        'temporary_password' => $temporary_password,
+                        'name'               => array(
+                            'first_name'   => $first_name,
+                            'last_name'    => $last_name,
+                            'display_name' => trim( $first_name . ' ' . $last_name ) ?: $username,
+                        ),
+                    )
+                );
+                if ( ! is_wp_error( $user_id ) && ( ! is_int( $user_id ) || $user_id < 1 ) ) {
+                    return new WP_Error( 'hmdia_woo_customer_signup_closed', __( 'Customer registration is unavailable. Refresh My Account and try again.', 'hmdia-login-registration' ) );
+                }
+            } elseif ( $is_native_woo ) {
                 $user_id = wc_create_new_customer(
                     $email,
                     $username,
@@ -2775,6 +2834,9 @@ class HMDIA_Registration_Frontend {
 
         $user = get_user_by( 'id', $user_id );
         if ( $user instanceof WP_User ) {
+            if ( $woo_customer ) {
+                $this->woo_customer_registrations[ $user->ID ] = true;
+            }
             $this->registration_notification_methods[ $user->ID ] = isset( $pending['notification_method'] ) && is_string( $pending['notification_method'] ) ? $pending['notification_method'] : '';
             self::$registration_activity_methods[ $user->ID ] = $activity_method;
         }
@@ -2904,7 +2966,7 @@ class HMDIA_Registration_Frontend {
         $this->track_security_attempt( 'login' );
         $this->rate_limit( 'login', $login );
 
-        $captcha_scope = $native_woo ? $this->native_woo_captcha_scope( $auth_context, 'login' ) : ( $this->popup_surface_from_request( 'login' ) ? 'popup_login' : 'login' );
+        $captcha_scope = $native_woo ? $this->native_woo_captcha_scope( $auth_context, 'login' ) : $this->custom_auth_captcha_scope( $this->popup_surface_from_request( 'login' ) ? 'popup_login' : 'login', $auth_context );
         $security = HMDIA_Registration_Login_Security::check( HMDIA_Registration_Login_Security::context( $login, $auth_method, $captcha_scope ), true );
         if ( is_wp_error( $security ) ) { HMDIA_Registration_Login_Security::send_error( $security ); }
         $captcha       = $this->verify_captcha( $captcha_scope );
@@ -3814,6 +3876,9 @@ class HMDIA_Registration_Frontend {
         }
         HMDIA_Registration_Mailer::send_user_registration( $user );
         HMDIA_Registration_Mailer::notify_admin_registration( $user, $this->registration_notification_methods[ $user->ID ] ?? '' );
+        if ( isset( $this->woo_customer_registrations[ $user->ID ] ) && ! apply_filters( 'woocommerce_registration_auth_new_customer', true, $user->ID ) ) {
+            return new WP_Error( 'hmdia_registration_login_rejected', __( 'Please sign in to your new account.', 'hmdia-login-registration' ) );
+        }
         if ( null !== $registration_password ) {
             // Keep the server-selected registration scope so a security challenge
             // can reuse this request's verified CAPTCHA. All policy rules and

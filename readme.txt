@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.2.9
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,9 +64,11 @@ Separate add-ons extend traffic security, frontend content submission, and WooCo
 
 All Pro plans include the following add-ons:
 
-* HMDIA Traffic & IP Security: visitor analytics, sign-in activity and IP rules.
-* HMDIA Post Submission: frontend content-submission forms.
-* HMDIA WooCommerce Verification: customize checkout fields and verify customers using Email OTP, SMS OTP, or both.
+* HMDIA Traffic & IP Security: visitor analytics, sign-in activity, and IP rules.
+* HMDIA Post Submission: frontend forms for submitting and editing content.
+* HMDIA WooCommerce Verification: customize checkout fields and verify customers using email or SMS one-time codes, or both.
+* WooCommerce Registration, Login & My Account Customizer: customize WooCommerce registration, sign-in, and My Account navigation.
+* FluentCart Login & Customer Portal Customizer: customize FluentCart sign-in and customer portal navigation.
 
 Add-ons are installed as separate plugins. The free plugin works independently without them. [Explore Pro and add-ons](https://hmdia.com/wp-login-registration/?utm_source=hmdia_login_registration&utm_medium=plugin&utm_campaign=login_registration&utm_content=product_page).
 
@@ -175,8 +177,14 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 
 == Changelog ==
 
+= 2.3.0 =
+* Added an optional password strength bar to the Registration, Password Reset, and Change Password forms.
+* Redesigned the Account Navigation editor with compact rows, inline editing, drag-and-drop ordering, and active toggles. Separators are now available in the free version.
+* Improved WooCommerce and FluentCart integration.
+* Improved centering of the compact Cloudflare Turnstile widget on narrow login, registration, and contact forms.
+
 = 2.2.9 =
-* Fixed mobile overflow on login, registration, and contact forms.
+* Fixed mobile overflow on login, registration, and contact forms. Cloudflare Turnstile now uses its compact layout when the available width is under 300 px.
 
 = 2.2.8 =
 * Refined the dashboard layout and styling.

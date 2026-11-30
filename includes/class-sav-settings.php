@@ -20,6 +20,7 @@ class HMDIA_Registration_Settings {
     /** Display-only webhook panels in the Registration and Contact form designers. */
     const FORM_WEBHOOKS_API_VERSION = 1;
     const BUILDER_STEP_INSERT_API_VERSION = 1;
+    private const ACCOUNT_NAVIGATION_SEPARATOR_LIMIT = 12;
     const CACHE_NOTICE_DISMISSED_META = 'hmdia_registration_cache_notice_dismissed';
     private const FORM_DESTINATION_FIELDS = array( 'reg_login_url', 'reg_terms_url', 'login_register_url', 'login_lost_password_url' );
     use HMDIA_Registration_Settings_Migrations;
@@ -88,7 +89,7 @@ class HMDIA_Registration_Settings {
                 continue;
             }
             $section['after'] = isset( $section['after'] ) && in_array( $section['after'], $native, true ) ? $section['after'] : 'authentication';
-            $section['placement'] = isset( $section['placement'] ) && 'signin_methods' === $section['placement'] ? 'signin_methods' : 'panel';
+            $section['placement'] = isset( $section['placement'] ) && in_array( $section['placement'], array( 'signin_methods', 'account' ), true ) ? $section['placement'] : 'panel';
             $section['icon'] = isset( $section['icon'] ) && is_string( $section['icon'] ) && preg_match( '/\Adashicons-[a-z0-9-]+\z/D', $section['icon'] ) ? $section['icon'] : 'dashicons-admin-generic';
             $this->general_addon_sections[ $id ] = $section;
         }
@@ -181,6 +182,41 @@ class HMDIA_Registration_Settings {
                 <div class="sav-general-block">
                     <?php $this->general_addon_fields( $id, $section, false, ! isset( $providers[ $id ] ) ); ?>
                 </div>
+            </section>
+            <?php
+        }
+    }
+
+    /** Render Account settings contributions through the existing settings registry. */
+    private function account_addon_sections() {
+        return array_filter(
+            $this->general_addon_sections(),
+            static function ( $section, $id ) {
+                return 'account' === $section['placement'] && ! in_array( $id, array( 'general', 'navigation' ), true );
+            },
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    private function requested_account_addon() {
+        $id = HMDIA_Registration_Security::get_scalar( 'account_section', 64 );
+        return is_string( $id ) && isset( $this->account_addon_sections()[ $id ] ) ? $id : '';
+    }
+
+    private function account_addon_nav() {
+        foreach ( $this->account_addon_sections() as $id => $section ) {
+            ?>
+            <button type="button" data-account-settings-tab="<?php echo esc_attr( $id ); ?>" aria-selected="false"><span class="dashicons <?php echo esc_attr( $section['icon'] ); ?>" aria-hidden="true"></span><span><?php echo esc_html( $section['title'] ); ?></span></button>
+            <?php
+        }
+    }
+
+    private function account_addon_panels() {
+        foreach ( $this->account_addon_sections() as $id => $section ) {
+            ?>
+            <section class="sav-account-settings-panel sav-account-addon-panel" data-account-settings-panel="<?php echo esc_attr( $id ); ?>" hidden>
+                <h2><?php echo esc_html( $section['title'] ); ?></h2>
+                <?php $this->general_addon_fields( $id, $section ); ?>
             </section>
             <?php
         }
@@ -296,7 +332,7 @@ class HMDIA_Registration_Settings {
         if ( ! is_array( $input ) || ! HMDIA_Registration_Security::validate_data_tree( $input ) ) {
             HMDIA_Registration_Security::reject_input();
         }
-        $scalar_keys = array( 'signin_email_code_enabled_present', 'redirect_wordpress_auth_to_hmdia_present' );
+        $scalar_keys = array( 'signin_email_code_enabled_present', 'redirect_wordpress_auth_to_hmdia_present', 'email_password_changed_admin_active_present', 'reg_show_password_strength_present', 'account_allow_email_change_present', 'account_require_current_password_present' );
         $array_keys = array();
         foreach ( self::defaults() as $key => $default ) {
             if ( is_array( $default ) ) { $array_keys[] = $key; }
@@ -1333,6 +1369,7 @@ class HMDIA_Registration_Settings {
             'email_change_requested_active'    => 1,
             'email_change_completed_active'    => 1,
             'email_password_changed_active'    => 1,
+            'email_password_changed_admin_active' => 1,
             'email_account_deleted_user_active'=> 0,
             'email_account_deleted_admin_active'=> 1,
 
@@ -1443,6 +1480,7 @@ class HMDIA_Registration_Settings {
             'reg_shadow'                    => 1,
             'reg_show_labels'               => 1,
             'reg_show_placeholders'         => 1,
+            'reg_show_password_strength'    => 1,
             'reg_placeholder_username'      => 'Username',
             'reg_placeholder_first_name'    => 'First name',
             'reg_placeholder_last_name'     => 'Last name',
@@ -1619,6 +1657,7 @@ class HMDIA_Registration_Settings {
             'account_title_font_size'            => 27,
             'account_title_color'                => '#111827',
             'account_show_headings'              => 1,
+            'account_allow_email_change'         => 1,
             'account_require_current_password'   => 1,
             'account_heading_font_size'          => 21,
             'account_profile_label'              => 'Profile',
@@ -2630,6 +2669,15 @@ class HMDIA_Registration_Settings {
                 'pageStatusPasswordProtected' => __( 'Password protected', 'hmdia-login-registration' ),
                 'formPreviewNonce' => wp_create_nonce( 'sav_form_preview' ),
                 'accountPreviewNonce' => wp_create_nonce( 'sav_account_preview' ),
+                'accountRowText' => array(
+                    /* translators: %s: Account navigation item label. */
+                    'edit' => __( 'Edit %s', 'hmdia-login-registration' ),
+                    /* translators: %s: Account navigation item label. */
+                    'done' => __( 'Done editing %s', 'hmdia-login-registration' ),
+                    /* translators: %s: Account navigation item label. */
+                    'active' => __( 'Active: %s', 'hmdia-login-registration' ),
+                    'untitled' => __( 'Untitled', 'hmdia-login-registration' ),
+                ),
                 'testEmailNonce' => wp_create_nonce( 'sav_send_test_email' ),
                 'testEmailSending' => __( 'Sending…', 'hmdia-login-registration' ),
                 'colorPickerOpacity'  => __( 'Opacity', 'hmdia-login-registration' ),
@@ -3852,6 +3900,12 @@ class HMDIA_Registration_Settings {
 
         $order = self::get( 'account_navigation_order' );
         $order = is_array( $order ) ? array_values( $order ) : array();
+        $separators_enabled = self::account_navigation_separators_enabled();
+        if ( $separators_enabled ) {
+            foreach ( self::account_navigation_separator_tokens( $order ) as $token ) {
+                $rows[ $token ] = array( 'kind' => 'separator' );
+            }
+        }
         $normalized_order = array();
         foreach ( $order as $token ) {
             $token = sanitize_text_field( (string) $token );
@@ -3867,9 +3921,10 @@ class HMDIA_Registration_Settings {
                 $normalized_order[] = $key;
             }
         }
+        $trailing_order = array_values( array_intersect( self::account_navigation_trailing_tokens(), array_keys( $rows ) ) );
         foreach ( array_keys( $rows ) as $token ) {
             if ( ! in_array( $token, $normalized_order, true ) ) {
-                if ( isset( $rows[ $token ]['kind'] ) && 'addon' === $rows[ $token ]['kind'] ) {
+                if ( ! $trailing_order && isset( $rows[ $token ]['kind'] ) && 'addon' === $rows[ $token ]['kind'] ) {
                     $logout_index = array_search( 'logout', $normalized_order, true );
                     if ( false !== $logout_index ) {
                         array_splice( $normalized_order, $logout_index, 0, array( $token ) );
@@ -3879,15 +3934,33 @@ class HMDIA_Registration_Settings {
                 $normalized_order[] = $token;
             }
         }
+        $normalized_order = self::account_navigation_display_order( $normalized_order );
+        if ( $separators_enabled ) {
+            foreach ( self::account_navigation_separator_tokens( $normalized_order ) as $token ) {
+                $rows[ $token ] = array( 'kind' => 'separator' );
+            }
+        }
+        $normalized_order = array_values( array_intersect( $normalized_order, array_keys( $rows ) ) );
+        $normalized_order = array_merge( array_diff( $normalized_order, $trailing_order ), $trailing_order );
+        $first_trailing_token = $trailing_order[0] ?? null;
         ?>
         <div class="sav-account-navigation-builder" data-sav-account-navigation-builder>
             <div class="sav-account-navigation-rows" data-sav-account-navigation-rows>
                 <?php foreach ( $normalized_order as $token ) : $row = $rows[ $token ]; ?>
+                    <?php if ( $token === $first_trailing_token ) : ?>
+            </div>
+            <div class="sav-account-navigation-rows">
+                    <?php endif; ?>
+                    <?php $fixed_position = in_array( $token, $trailing_order, true ); ?>
                     <?php if ( 'builtin' === $row['kind'] ) : $key = $row['key']; $item = $row['item']; ?>
                         <div class="sav-account-navigation-row sav-account-builtin-nav-row <?php echo 'password' === $key && self::get( 'passwordless_enabled' ) ? 'sav-password-option-disabled' : ''; ?>" draggable="false" data-sav-account-builder-row data-sav-account-kind="builtin" data-sav-account-order-token="<?php echo esc_attr( $key ); ?>" data-sav-account-builtin-nav-row data-sav-account-builtin-key="<?php echo esc_attr( $key ); ?>" <?php echo 'password' === $key ? 'data-sav-password-option' : ''; ?>>
                             <input type="hidden" name="sav[account_navigation_order][]" value="<?php echo esc_attr( $key ); ?>" data-sav-account-order-input>
                             <input type="hidden" name="sav[account_builtin_nav_order][]" value="<?php echo esc_attr( $key ); ?>">
-                            <span class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: 1: item label. */ __( 'Drag to reorder %s navigation', 'hmdia-login-registration' ), $item['label'] ) ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                            <?php if ( $fixed_position ) : ?>
+                                <?php $this->render_fixed_account_navigation_position(); ?>
+                            <?php else : ?>
+                                <span class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: 1: item label. */ __( 'Drag to reorder %s navigation', 'hmdia-login-registration' ), $item['label'] ) ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                            <?php endif; ?>
                             <?php $this->account_icon_picker_field( 'sav[' . $item['icon'] . ']', self::get( $item['icon'] ), $item['default_icon'] ); ?>
                             <label class="sav-field"><span><?php echo esc_html( $item['label'] . ' label' ); ?></span><input type="text" maxlength="60" name="sav[<?php echo esc_attr( $item['name'] ); ?>]" value="<?php echo esc_attr( self::get( $item['name'] ) ); ?>"></label>
                             <label class="sav-field sav-account-fixed-shortcode"><span><?php esc_html_e( 'Shortcode', 'hmdia-login-registration' ); ?></span><input type="text" value="<?php echo esc_attr( $item['shortcode'] ); ?>" readonly aria-readonly="true" spellcheck="false"></label>
@@ -3899,19 +3972,35 @@ class HMDIA_Registration_Settings {
                         $addon_shortcode = isset( $row['shortcode'] ) ? (string) $row['shortcode'] : '';
                         $addon_active = ! empty( $row['active'] );
                         $addon_icon = isset( $row['icon'] ) ? $row['icon'] : 'briefcase';
+                        $addon_name_label = $addon_label
+                            ? sprintf(
+                                /* translators: %s: current navigation name. */
+                                __( 'Navigation name for %s', 'hmdia-login-registration' ),
+                                $addon_label
+                            )
+                            : __( 'Navigation name', 'hmdia-login-registration' );
                     ?>
                         <div class="sav-account-navigation-row sav-account-addon-nav-row" draggable="false" data-sav-account-builder-row data-sav-account-kind="addon" data-sav-account-order-token="<?php echo esc_attr( $token ); ?>">
                             <input type="hidden" name="sav[account_navigation_order][]" value="<?php echo esc_attr( $token ); ?>" data-sav-account-order-input>
                             <span class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: 1: addon label. */ __( 'Drag to reorder %s navigation', 'hmdia-login-registration' ), $addon_label ) ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
                             <?php $this->account_icon_picker_field( 'sav[account_addon_nav][' . $addon_key . '][icon]', $addon_icon, 'briefcase' ); ?>
-                            <label class="sav-field"><span><?php esc_html_e( 'Label', 'hmdia-login-registration' ); ?></span><input type="text" maxlength="60" name="sav[account_addon_nav][<?php echo esc_attr( $addon_key ); ?>][label]" value="<?php echo esc_attr( $addon_label ); ?>"></label>
-                            <label class="sav-field sav-account-fixed-shortcode"><span><?php esc_html_e( 'Shortcode', 'hmdia-login-registration' ); ?></span><input type="text" value="<?php echo esc_attr( $addon_shortcode ); ?>" readonly aria-readonly="true" spellcheck="false"></label>
+                            <label class="sav-field">
+                                <span><?php esc_html_e( 'Label', 'hmdia-login-registration' ); ?></span>
+                                <input type="text" maxlength="60" name="sav[account_addon_nav][<?php echo esc_attr( $addon_key ); ?>][label]" value="<?php echo esc_attr( $addon_label ); ?>" aria-label="<?php echo esc_attr( $addon_name_label ); ?>">
+                            </label>
+                            <label class="sav-field sav-account-fixed-shortcode"><span><?php echo esc_html( $row['destination_label'] ?? __( 'Shortcode', 'hmdia-login-registration' ) ); ?></span><input type="text" value="<?php echo esc_attr( $addon_shortcode ); ?>" readonly aria-readonly="true" spellcheck="false"></label>
                             <label class="sav-account-builder-active"><span><?php esc_html_e( 'Active', 'hmdia-login-registration' ); ?></span><span class="sav-switch"><input type="checkbox" name="sav[account_addon_nav][<?php echo esc_attr( $addon_key ); ?>][active]" value="1" <?php checked( $addon_active ); ?>><i></i></span></label>
                         </div>
+                    <?php elseif ( 'separator' === $row['kind'] && $separators_enabled ) : ?>
+                        <?php $this->render_account_navigation_separator( $token ); ?>
                     <?php elseif ( 'logout' === $row['kind'] ) : ?>
                         <div class="sav-account-navigation-row sav-account-logout-row" draggable="false" data-sav-account-builder-row data-sav-account-kind="logout" data-sav-account-order-token="logout">
                             <input type="hidden" name="sav[account_navigation_order][]" value="logout" data-sav-account-order-input>
-                            <span class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Drag to reorder Log out button', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                            <?php if ( $fixed_position ) : ?>
+                                <?php $this->render_fixed_account_navigation_position(); ?>
+                            <?php else : ?>
+                                <span class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle role="button" tabindex="0" title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Drag to reorder Log out button', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></span>
+                            <?php endif; ?>
                             <?php $this->account_icon_picker_field( 'sav[account_logout_icon]', self::get( 'account_logout_icon' ), 'log-out' ); ?>
                             <label class="sav-field"><span><?php esc_html_e( 'Log out label', 'hmdia-login-registration' ); ?></span><input type="text" maxlength="60" name="sav[account_logout_label]" value="<?php echo esc_attr( self::get( 'account_logout_label' ) ); ?>"></label>
                             <label class="sav-field sav-account-fixed-shortcode"><span><?php esc_html_e( 'Action', 'hmdia-login-registration' ); ?></span><span class="sav-account-logout-preview"><?php echo wp_kses( class_exists( 'HMDIA_Registration_Account_Icons' ) ? HMDIA_Registration_Account_Icons::svg( self::get( 'account_logout_icon' ), 'sav-account-lucide' ) : '', HMDIA_Registration_Security::allowed_ui_html() ); ?><?php esc_html_e( 'Secure log out', 'hmdia-login-registration' ); ?></span></label>
@@ -3920,27 +4009,180 @@ class HMDIA_Registration_Settings {
                     <?php else : do_action( 'hmdia_registration_account_builder_row', $row, function ( $name, $value, $fallback ) { $this->account_icon_picker_field( $name, $value, $fallback ); } ); endif; ?>
                 <?php endforeach; ?>
             </div>
-            <?php do_action( 'hmdia_registration_account_builder_additions', function ( $name, $value, $fallback ) { $this->account_icon_picker_field( $name, $value, $fallback ); } ); ?>
+            <div class="sav-account-navigation-add-actions">
+                <?php do_action( 'hmdia_registration_account_builder_additions', function ( $name, $value, $fallback ) { $this->account_icon_picker_field( $name, $value, $fallback ); } ); ?>
+                <?php if ( ! HMDIA_Registration_Features::available( 'advanced-account-builder' ) ) : ?>
+                    <div class="sav-account-builder-add-row" data-sav-pro-preview="account-builder">
+                        <span class="sav-account-builder-pro-action">
+                            <button type="button" class="sav-account-builder-add" disabled aria-disabled="true"><?php esc_html_e( '+ Add navigation', 'hmdia-login-registration' ); ?></button>
+                            <span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Add Account navigation', 'hmdia-login-registration' ); ?>">PRO</span>
+                            <?php self::render_info_help( 'account_add_navigation_pro', __( 'Add navigation', 'hmdia-login-registration' ), array( __( 'Add a custom Account navigation item that displays a shortcode. Available with HMDIA Pro.', 'hmdia-login-registration' ) ) ); ?>
+                        </span>
+                        <span class="sav-account-builder-pro-action">
+                            <button type="button" class="sav-account-builder-add" disabled aria-disabled="true"><?php esc_html_e( '+ Add button', 'hmdia-login-registration' ); ?></button>
+                            <span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Add Account button', 'hmdia-login-registration' ); ?>">PRO</span>
+                            <?php self::render_info_help( 'account_add_button_pro', __( 'Add button', 'hmdia-login-registration' ), array( __( 'Add a custom link button to Account navigation. Available with HMDIA Pro.', 'hmdia-login-registration' ) ) ); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+                <?php if ( $separators_enabled ) : ?>
+                    <button type="button" class="sav-account-builder-add" data-sav-account-add-separator="<?php echo esc_attr( self::ACCOUNT_NAVIGATION_SEPARATOR_LIMIT ); ?>"><?php esc_html_e( '+ Add separator', 'hmdia-login-registration' ); ?></button>
+                    <template data-sav-account-separator-template><?php $this->render_account_navigation_separator( '' ); ?></template>
+                <?php endif; ?>
+            </div>
             <?php if ( has_action( 'hmdia_account_builder_additions' ) && ! has_action( 'hmdia_registration_account_builder_additions' ) ) : ?>
                 <p class="description"><?php esc_html_e( 'Update HMDIA Pro to edit and display saved custom Account navigation and buttons. Your saved configuration is retained.', 'hmdia-login-registration' ); ?></p>
-            <?php endif; ?>
-            <?php if ( ! HMDIA_Registration_Features::available( 'advanced-account-builder' ) ) : ?>
-                <div class="sav-account-builder-add-row" data-sav-pro-preview="account-builder">
-                    <span class="sav-account-builder-pro-action">
-                        <button type="button" class="sav-account-builder-add" disabled aria-disabled="true"><?php esc_html_e( '+ Add navigation', 'hmdia-login-registration' ); ?></button>
-                        <span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Add Account navigation', 'hmdia-login-registration' ); ?>">PRO</span>
-                        <?php self::render_info_help( 'account_add_navigation_pro', __( 'Add navigation', 'hmdia-login-registration' ), array( __( 'Add a custom Account navigation item that displays a shortcode. Available with HMDIA Pro.', 'hmdia-login-registration' ) ) ); ?>
-                    </span>
-                    <span class="sav-account-builder-pro-action">
-                        <button type="button" class="sav-account-builder-add" disabled aria-disabled="true"><?php esc_html_e( '+ Add button', 'hmdia-login-registration' ); ?></button>
-                        <span class="sav-pro-badge" data-sav-pro-feature="<?php esc_attr_e( 'Add Account button', 'hmdia-login-registration' ); ?>">PRO</span>
-                        <?php self::render_info_help( 'account_add_button_pro', __( 'Add button', 'hmdia-login-registration' ), array( __( 'Add a custom link button to Account navigation. Available with HMDIA Pro.', 'hmdia-login-registration' ) ) ); ?>
-                    </span>
-                </div>
             <?php endif; ?>
             <?php $this->account_icon_picker_popover(); ?>
         </div>
         <?php
+    }
+
+    /** Let providers supply an initial order while keeping live preview edits authoritative. */
+    public static function account_navigation_display_order( $order ) {
+        return (array) apply_filters( 'hmdia_account_navigation_builder_order', $order, self::account_navigation_has_preview_order() );
+    }
+
+    public static function account_navigation_has_preview_order() {
+        return isset( self::$preview_overrides[ get_current_blog_id() ]['account_navigation_order'] );
+    }
+
+    /** Existing stores can also have a saved order from before the portal defaults. */
+    public static function account_portal_has_saved_order( $settings, $store_prefix ) {
+        $order = array_values( array_filter( (array) ( $settings['account_navigation_order'] ?? array() ), 'is_string' ) );
+        foreach ( $order as $token ) {
+            if ( 0 === strpos( $token, $store_prefix ) || preg_match( '/^(?:nav|button|separator):/', $token ) ) {
+                return true;
+            }
+        }
+        $security = array_search( 'security', $order, true );
+        $google = array_search( 'addon:google', $order, true );
+        if ( false !== $security && false !== $google && $google !== $security + 1 ) {
+            return true;
+        }
+        $builtin = self::defaults()['account_navigation_order'];
+        return array_values( array_intersect( $order, $builtin ) ) !== array_values( array_intersect( $builtin, $order ) );
+    }
+
+    /** Build the starting order for either storefront from its available tabs. */
+    public static function account_portal_default_order( $order, $store_tokens ) {
+        $profile = array_intersect( array( 'profile' ), $order );
+        $store = array_intersect( $store_tokens, $order );
+        $tail = array_intersect( array( 'password', 'security', 'addon:google', 'sessions', 'logout' ), $order );
+        $other = array_diff( $order, $profile, $store, $tail, array( 'separator:hmdia_store_start', 'separator:hmdia_store_end' ) );
+        $separators = $store && self::account_navigation_separators_enabled();
+        return array_merge(
+            $profile,
+            $separators && $profile ? array( 'separator:hmdia_store_start' ) : array(),
+            $other,
+            $store,
+            $separators && $tail ? array( 'separator:hmdia_store_end' ) : array(),
+            $tail
+        );
+    }
+
+    /** Assemble the same order for storefront requests and the live preview. */
+    public static function account_portal_items( $items, $store_items, $settings, $use_default ) {
+        $by_token = array();
+        foreach ( $items as $item ) {
+            $token = 'logout' === $item['type'] ? 'logout' : ( $item['hmdia_builder_token'] ?? $item['order_token'] ?? $item['key'] ?? '' );
+            $by_token[ $token ][] = $item;
+        }
+        foreach ( $store_items as $token => $item ) {
+            $item['hmdia_builder_token'] = $token;
+            $by_token[ $token ][] = $item;
+        }
+        $saved = array_filter( (array) ( $settings['account_navigation_order'] ?? array() ), 'is_string' );
+        $visible_tokens = array_merge( array_keys( $by_token ), self::account_navigation_separator_tokens( $saved ) );
+        $order = array_values( array_intersect( $saved, $visible_tokens ) );
+        foreach ( array_diff( array_keys( $by_token ), $order ) as $token ) {
+            $logout = array_search( 'logout', $order, true );
+            if ( false !== $logout && 0 === strpos( $token, 'addon:' ) ) {
+                array_splice( $order, $logout, 0, array( $token ) );
+            } else {
+                $order[] = $token;
+            }
+        }
+        if ( $use_default ) {
+            $order = self::account_portal_default_order( $order, array_keys( $store_items ) );
+        }
+        if ( self::account_navigation_separators_enabled() ) {
+            foreach ( self::account_navigation_separator_tokens( $order ) as $token ) {
+                $by_token[ $token ] = array( array( 'type' => 'separator', 'hmdia_builder_token' => $token ) );
+            }
+        }
+        $ordered = array();
+        foreach ( array_unique( $order ) as $token ) {
+            array_push( $ordered, ...( $by_token[ $token ] ?? array() ) );
+        }
+        return $ordered;
+    }
+
+    private function render_fixed_account_navigation_position() {
+        ?>
+        <span class="sav-account-nav-drag-handle sav-account-nav-fixed" title="<?php esc_attr_e( 'Fixed position in this account layout', 'hmdia-login-registration' ); ?>">
+            <span class="dashicons dashicons-lock" aria-hidden="true"></span>
+            <span class="screen-reader-text"><?php esc_html_e( 'Fixed position in this account layout', 'hmdia-login-registration' ); ?></span>
+        </span>
+        <?php
+    }
+
+    private function render_account_navigation_separator( $token ) {
+        ?>
+        <div class="sav-account-navigation-row sav-account-separator-row" data-sav-account-builder-row data-sav-account-kind="separator" data-sav-account-order-token="<?php echo esc_attr( $token ); ?>">
+            <input type="hidden" name="sav[account_navigation_order][]" value="<?php echo esc_attr( $token ); ?>" data-sav-account-order-input>
+            <button type="button" class="sav-account-nav-drag-handle" draggable="true" data-sav-account-nav-drag-handle title="<?php esc_attr_e( 'Drag to reorder', 'hmdia-login-registration' ); ?>" aria-label="<?php esc_attr_e( 'Reorder separator', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-menu" aria-hidden="true"></span></button>
+            <span class="sav-account-separator-label"><?php esc_html_e( 'Separator', 'hmdia-login-registration' ); ?></span>
+            <button type="button" class="button sav-account-builder-remove sav-danger-action" data-sav-account-row-remove aria-label="<?php esc_attr_e( 'Remove separator', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+        </div>
+        <?php
+    }
+
+    public static function account_navigation_separators_enabled() {
+        return (bool) apply_filters( 'hmdia_account_navigation_separators_enabled', true );
+    }
+
+    /** Distinct divider IDs are stored in the shared navigation order. */
+    public static function account_navigation_separator_tokens( $order ) {
+        $tokens = array();
+        foreach ( (array) $order as $token ) {
+            if ( ! is_string( $token ) || ! preg_match( '/\Aseparator:[a-z0-9_-]{1,64}\z/', $token ) ) {
+                continue;
+            }
+            $tokens[ $token ] = $token;
+            if ( count( $tokens ) >= self::ACCOUNT_NAVIGATION_SEPARATOR_LIMIT ) {
+                break;
+            }
+        }
+        return array_values( $tokens );
+    }
+
+    private static function account_navigation_trailing_tokens() {
+        $tokens = (array) apply_filters( 'hmdia_account_navigation_trailing_tokens', array() );
+        return array_values( array_unique( array_intersect( $tokens, self::defaults()['account_navigation_order'] ) ) );
+    }
+
+    /** Keep the stored positions of tabs whose editor positions are set by an add-on. */
+    private static function preserve_account_navigation_positions( $order, $previous_order ) {
+        $trailing_tokens = self::account_navigation_trailing_tokens();
+        if ( ! $trailing_tokens ) {
+            return $order;
+        }
+
+        $next_token = null;
+        foreach ( array_reverse( $previous_order ) as $token ) {
+            $position = array_search( $token, $order, true );
+            if ( false === $position ) {
+                continue;
+            }
+            if ( in_array( $token, $trailing_tokens, true ) ) {
+                array_splice( $order, $position, 1 );
+                $next_position = null === $next_token ? count( $order ) : array_search( $next_token, $order, true );
+                array_splice( $order, $next_position, 0, array( $token ) );
+            }
+            $next_token = $token;
+        }
+        return $order;
     }
 
     private function duration_field( $name, $label, $help = '' ) {
@@ -5223,6 +5465,7 @@ class HMDIA_Registration_Settings {
                         <input type="hidden" name="action" value="hmdia_registration_save_settings">
                         <input type="hidden" name="sav_active_tab" value="general" data-sav-active-tab>
                         <input type="hidden" name="hmdia_design_return" value="" data-hmdia-design-return>
+                        <input type="hidden" name="hmdia_account_return" value="" data-hmdia-account-return>
                         <input type="hidden" name="sav_reset_section" value="" data-sav-reset-section-input>
                         <?php wp_nonce_field( 'sav_save_settings' ); ?>
                         <input type="hidden" name="hmdia_settings_begin" value="1">
@@ -5979,6 +6222,10 @@ class HMDIA_Registration_Settings {
                                                             <div class="sav-form-settings-switches sav-compact-toggle-row">
                                                                 <?php $this->checkbox( $prefix . '_show_labels', 'Show labels' ); ?>
                                                                 <?php $this->checkbox( $prefix . '_show_placeholders', 'Show placeholders' ); ?>
+                                                                <?php if ( 'reg' === $prefix ) : ?>
+                                                                    <input type="hidden" name="sav[reg_show_password_strength_present]" value="1">
+                                                                    <?php $this->checkbox( 'reg_show_password_strength', __( 'Show password strength bar', 'hmdia-login-registration' ), __( 'Shows a colored strength bar as users create a password on Registration, Password Reset, and Change Password forms. This setting controls the indicator. Password requirements still apply.', 'hmdia-login-registration' ) ); ?>
+                                                                <?php endif; ?>
                                                             </div>
                                                             <?php if ( 'reg' !== $prefix ) : ?>
                                                                 <div class="sav-form-placeholder-settings" data-sav-link-dependent="<?php echo esc_attr( $prefix . '_show_placeholders' ); ?>" <?php echo self::get( $prefix . '_show_placeholders' ) ? '' : 'hidden'; ?>>
@@ -6076,11 +6323,12 @@ class HMDIA_Registration_Settings {
                                     <?php endforeach; ?>
 
                         <section class="sav-form-designer-panel sav-account-designer-panel" data-form-designer-panel="account" hidden>
-                            <div class="sav-account-designer-workspace" data-sav-account-designer>
+                            <div class="sav-account-designer-workspace" data-sav-account-designer data-account-settings-start="<?php echo esc_attr( $this->requested_account_addon() ); ?>">
                                 <div class="sav-settings-sidebar sav-account-settings-sidebar">
                                 <nav class="sav-account-settings-nav" aria-label="<?php esc_attr_e( 'Account designer sections', 'hmdia-login-registration' ); ?>">
                                     <button type="button" class="active" data-account-settings-tab="general" aria-selected="true"><span class="dashicons dashicons-admin-settings"></span><span><?php esc_html_e( 'General', 'hmdia-login-registration' ); ?></span></button>
                                     <button type="button" data-account-settings-tab="navigation" aria-selected="false"><span class="dashicons dashicons-welcome-widgets-menus"></span><span><?php esc_html_e( 'Navigation', 'hmdia-login-registration' ); ?></span></button>
+                                    <?php $this->account_addon_nav(); ?>
                                 </nav>
                                 </div>
 
@@ -6090,6 +6338,11 @@ class HMDIA_Registration_Settings {
                                         <header class="sav-form-preview-toolbar sav-account-preview-toolbar">
                                             <span class="sav-form-preview-toolbar-title"><?php esc_html_e( 'Preview', 'hmdia-login-registration' ); ?></span>
                                             <div class="sav-form-preview-meta">
+                                                <div class="sav-preview-zoom-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview zoom', 'hmdia-login-registration' ); ?>">
+                                                    <button type="button" data-sav-account-preview-zoom="50" aria-pressed="false">50%</button>
+                                                    <button type="button" class="active" data-sav-account-preview-zoom="75" aria-pressed="true">75%</button>
+                                                    <button type="button" data-sav-account-preview-zoom="100" aria-pressed="false">100%</button>
+                                                </div>
                                                 <div class="sav-preview-device-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview width', 'hmdia-login-registration' ); ?>">
                                                     <button type="button" class="active" data-sav-account-preview-device="desktop" aria-label="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Desktop', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-desktop" aria-hidden="true"></span></button>
                                                     <button type="button" data-sav-account-preview-device="mobile" aria-label="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Mobile', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span></button>
@@ -6128,9 +6381,10 @@ class HMDIA_Registration_Settings {
                                             $this->select_field( 'account_mobile_navigation', __( 'Mobile navigation', 'hmdia-login-registration' ), array( 'wrapped' => __( 'Wrapped tabs', 'hmdia-login-registration' ), 'scrollable' => __( 'Scrollable tabs', 'hmdia-login-registration' ), 'dropdown' => __( 'Dropdown menu', 'hmdia-login-registration' ), 'collapsible' => __( 'Icon menu', 'hmdia-login-registration' ) ) );
                                         ?></div>
                                         <?php $this->checkbox( 'account_show_headings', 'Show section headings', 'Show or hide headings such as Profile, Password, Security, Sessions, and add-on section headings.', '', false, false, false, false ); ?>
-                                        <h3><?php esc_html_e( 'Password settings', 'hmdia-login-registration' ); ?></h3>
+                                        <input type="hidden" name="sav[account_allow_email_change_present]" value="1">
+                                        <?php $this->checkbox( 'account_allow_email_change', __( 'Allow users to change their email address', 'hmdia-login-registration' ), __( 'When off, the Email field in Profile is read-only. Users can still edit their other profile details. Email changes require the confirmation email to be enabled.', 'hmdia-login-registration' ) ); ?>
                                         <input type="hidden" name="sav[account_require_current_password_present]" value="1">
-                                        <?php $this->checkbox( 'account_require_current_password', __( 'Require current password', 'hmdia-login-registration' ), __( 'When enabled, users confirm their current password before changing it. When disabled, signed-in users can set a new password without entering their current password or an email code.', 'hmdia-login-registration' ) ); ?>
+                                        <?php $this->checkbox( 'account_require_current_password', __( 'Require current password to change password', 'hmdia-login-registration' ), __( 'When enabled, users confirm their current password before changing it. When disabled, signed-in users can set a new password without entering their current password or an email code.', 'hmdia-login-registration' ) ); ?>
                                     </section>
 
                                     <section class="sav-account-settings-panel" data-account-settings-panel="navigation" hidden>
@@ -6138,6 +6392,7 @@ class HMDIA_Registration_Settings {
                                         <?php $this->account_navigation_builder_field(); ?>
                                     </section>
 
+                                    <?php $this->account_addon_panels(); ?>
 
                                 </div>
                             </div>
@@ -6275,6 +6530,7 @@ class HMDIA_Registration_Settings {
                                 'email_change_requested' => 'email_change_requested_active',
                                 'email_change_completed' => 'email_change_completed_active',
                                 'password_changed'       => 'email_password_changed_active',
+                                'password_changed_admin' => 'email_password_changed_admin_active',
                                 'account_deleted_user'   => 'email_account_deleted_user_active',
                                 'admin_registration' => 'email_admin_registration_active',
                                 'account_deleted_admin'  => 'email_account_deleted_admin_active',
@@ -6282,7 +6538,7 @@ class HMDIA_Registration_Settings {
                                 'security_alert'     => 'security_alert_enabled',
                             );
                             $email_pro_active_templates = array( 'login', 'admin_login' );
-                            $email_always_active_templates = array( 'temporary_access', 'password_changed_admin' );
+                            $email_always_active_templates = array( 'temporary_access' );
                             $email_visible_pro_templates = array( 'login_link', 'login', 'admin_login', 'temporary_access' );
                             $email_verification_controls = array(
                                 'registration_otp'  => array( 'setting' => 'registration_verification', 'label' => 'Registration Email OTP' ),
@@ -6648,6 +6904,9 @@ class HMDIA_Registration_Settings {
                                                             <?php elseif ( in_array( $key, $email_always_active_templates, true ) ) : ?>
                                                                 <span class="sav-email-managed-status sav-email-nav-status is-active"><?php esc_html_e( 'Always active', 'hmdia-login-registration' ); ?></span>
                                                             <?php elseif ( $active_setting ) : ?>
+                                                                <?php if ( 'password_changed_admin' === $key ) : ?>
+                                                                    <input type="hidden" name="sav[email_password_changed_admin_active_present]" value="1">
+                                                                <?php endif; ?>
                                                                 <?php $this->checkbox( $active_setting, 'Active', '', 'sav-email-active-toggle', $active_is_pro ); ?>
                                                             <?php endif; ?>
                                                         </div>
@@ -7785,7 +8044,7 @@ class HMDIA_Registration_Settings {
             'signin_password_enabled', 'signin_email_code_enabled', 'signin_magic_link_enabled', 'signin_sms_enabled',
             'passwordless_enabled', 'registration_verification', 'registration_verification_link',
             'login_verification', 'login_verification_link', 'registration_verification_sms', 'passkey_passwordless_enabled', 'two_factor_enabled', 'two_factor_sms_enabled', 'two_factor_email_enabled',
-            'captcha_registration', 'captcha_login'
+            'captcha_registration', 'captcha_login', 'reg_show_password_strength'
         ) as $flag ) {
             if ( array_key_exists( $flag, $out ) ) {
                 $out[ $flag ] = ! empty( $out[ $flag ] ) && '0' !== (string) $out[ $flag ] ? 1 : 0;
@@ -7936,6 +8195,7 @@ class HMDIA_Registration_Settings {
             } else {
                 $scripts = array(
                     'admin-preview' => HMDIA_REGISTRATION_URL . 'assets/js/admin-preview.js',
+                    'password-feedback' => HMDIA_REGISTRATION_URL . 'assets/js/password-feedback.js',
                     'shortcode-preview-document' => HMDIA_REGISTRATION_URL . 'assets/js/shortcode-preview-document.js',
                     'account-mobile-navigation' => HMDIA_REGISTRATION_URL . 'assets/js/account-mobile-navigation.js',
                     'auth-tabs' => HMDIA_REGISTRATION_URL . 'assets/js/auth-tabs.js',
@@ -8071,6 +8331,7 @@ class HMDIA_Registration_Settings {
         }
         $front_css = is_readable( HMDIA_REGISTRATION_DIR . 'assets/css/frontend.css' ) ? file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/frontend.css' ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         $fields_css = is_readable( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ) ? file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/registration-fields.css' ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $strength_preview = 'reg' === $prefix && self::get( 'reg_show_password_strength' );
         self::clear_preview_overrides();
 
         $title = 'reg' === $prefix ? __( 'Registration form preview', 'hmdia-login-registration' ) : ( 'reset' === $prefix ? __( 'Password reset preview', 'hmdia-login-registration' ) : __( 'Login form preview', 'hmdia-login-registration' ) );
@@ -8086,6 +8347,9 @@ class HMDIA_Registration_Settings {
             $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/contact-form.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         }
         $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/date-picker.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        if ( $strength_preview ) {
+            $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/password-feedback.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled preview stylesheet.
+        }
         if ( ( $popup || $combined ) && is_readable( HMDIA_REGISTRATION_DIR . 'assets/css/auth-tabs.css' ) ) {
             $preview_css .= file_get_contents( HMDIA_REGISTRATION_DIR . 'assets/css/auth-tabs.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled presentation-only preview stylesheet.
         }
@@ -8101,7 +8365,7 @@ class HMDIA_Registration_Settings {
         }
         $html .= self::preview_asset_markup( 'style', $preview_css );
         $html .= self::form_flow_preview_assets( 'style' );
-        $html .= '</head><body data-hmdia-preview-prefix="' . esc_attr( $popup ? 'popup' : $prefix ) . '"' . ( $step_design_preview ? ' data-hmdia-design-step-preview' : '' ) . '>';
+        $html .= '</head><body data-hmdia-preview-prefix="' . esc_attr( $popup ? 'popup' : $prefix ) . '"' . ( $step_design_preview ? ' data-hmdia-design-step-preview' : '' ) . ( $strength_preview ? ' data-hmdia-strength-preview' : '' ) . '>';
         $allowed_html = HMDIA_Registration_Security::allowed_ui_html();
         $preview_markup = wp_kses( $markup, $allowed_html );
         $required_marker = 'login' === $prefix ? 'name="auth_method"' : ( 'reg' === $prefix ? 'data-hmdia-pro-form-flow="registration"' : '' );
@@ -8124,6 +8388,9 @@ class HMDIA_Registration_Settings {
         }
         $html .= self::preview_asset_markup( 'script', 'date-picker' );
         $html .= self::preview_asset_markup( 'script', 'admin-preview' );
+        if ( $strength_preview ) {
+            $html .= self::preview_asset_markup( 'script', 'password-feedback' );
+        }
         if ( $combined || ( $popup && 'tabs' === $popup_mode ) ) { $html .= self::preview_asset_markup( 'script', 'auth-tabs' ); }
         $html .= self::form_flow_preview_assets( 'script' );
         $html .= '</body></html>';
@@ -8218,6 +8485,10 @@ class HMDIA_Registration_Settings {
             if ( 'account_custom_css' === $key ) {
                 continue;
             }
+            if ( 'account_allow_email_change' === $key ) {
+                $out[ $key ] = in_array( $value, array( 1, '1', true ), true ) ? 1 : 0;
+                continue;
+            }
             if ( 'passwordless_enabled' === $key || 'account_require_current_password' === $key ) {
                 $out[ $key ] = ! empty( $value ) && '0' !== (string) $value ? 1 : 0;
                 continue;
@@ -8231,12 +8502,15 @@ class HMDIA_Registration_Settings {
             }
             if ( 'account_navigation_order' === $key ) {
                 $out[ $key ] = array();
-                foreach ( array_slice( (array) $value, 0, 40 ) as $token ) {
+                $limit = 40 + ( self::account_navigation_separators_enabled() ? self::ACCOUNT_NAVIGATION_SEPARATOR_LIMIT : 0 );
+                $ordered_items = array_slice( (array) $value, 0, $limit );
+                $separator_tokens = self::account_navigation_separators_enabled() ? self::account_navigation_separator_tokens( $ordered_items ) : array();
+                foreach ( $ordered_items as $token ) {
                     if ( ! is_scalar( $token ) ) {
                         continue;
                     }
                     $token = sanitize_text_field( (string) $token );
-                    if ( preg_match( '/^(?:profile|password|security|sessions|logout)$/', $token ) || preg_match( '/^(?:nav|button):[a-z0-9_-]+$/', $token ) || preg_match( '/^addon:[a-z0-9_-]+$/', $token ) ) {
+                    if ( preg_match( '/^(?:profile|password|security|sessions|logout)$/', $token ) || preg_match( '/^(?:nav|button):[a-z0-9_-]+$/', $token ) || preg_match( '/^addon:[a-z0-9_-]+$/', $token ) || in_array( $token, $separator_tokens, true ) ) {
                         if ( ! in_array( $token, $out[ $key ], true ) ) {
                             $out[ $key ][] = $token;
                         }
@@ -8283,7 +8557,7 @@ class HMDIA_Registration_Settings {
                             $id = 'button_' . substr( md5( $label . '|' . $url . '|' . count( $out[ $key ] ) ), 0, 10 );
                         }
                         $icon = class_exists( 'HMDIA_Registration_Account_Icons' ) ? HMDIA_Registration_Account_Icons::sanitize( isset( $item['icon'] ) ? $item['icon'] : 'external-link', 'external-link' ) : sanitize_key( isset( $item['icon'] ) ? $item['icon'] : 'external-link' );
-                        $out[ $key ][] = array( 'id' => $id, 'label' => $label, 'url' => $url, 'icon' => $icon );
+                        $out[ $key ][] = array( 'id' => $id, 'label' => $label, 'url' => $url, 'icon' => $icon, 'active' => ! array_key_exists( 'active', $item ) || ! empty( $item['active'] ) ? 1 : 0 );
                     }
                 }
                 continue;
@@ -8930,13 +9204,17 @@ class HMDIA_Registration_Settings {
             wp_send_json_success( $response );
         }
 
+        $account_return = 'forms' === $tab ? HMDIA_Registration_Security::post_scalar( 'hmdia_account_return', 64 ) : '';
+        if ( ! is_string( $account_return ) || ( ! in_array( $account_return, array( 'general', 'navigation' ), true ) && ! isset( $this->account_addon_sections()[ $account_return ] ) ) ) {
+            $account_return = '';
+        }
         $query = array( 'page' => 'hmdia-registration-settings', $arg => $value ? $value : '1' );
         if ( 'emails' === $tab && class_exists( 'HMDIA_Registration_Contact_Emails' ) ) {
             $email_form_id = HMDIA_Registration_Contact_Emails::selected_form_id( true );
             if ( null !== $email_form_id && null !== HMDIA_Registration_Security::post_scalar( HMDIA_Registration_Contact_Emails::FORM_PARAM, 20 ) ) {
                 $query[ HMDIA_Registration_Contact_Emails::FORM_PARAM ] = $email_form_id;
             }
-        } elseif ( 'forms' === $tab ) {
+        } elseif ( 'forms' === $tab && '' === $account_return ) {
             $edit_id = HMDIA_Registration_Security::post_scalar( 'hmdia_contact_edit_id', 20 );
             if ( $edit_id && isset( HMDIA_Registration_Contact_Form::form_choices()[ $edit_id ] ) ) {
                 $query['hmdia_contact_form'] = $edit_id;
@@ -8944,7 +9222,9 @@ class HMDIA_Registration_Settings {
         }
         $url = add_query_arg( $query, admin_url( 'admin.php' ) );
         $fragment = $tab;
-        if ( 'forms' === $tab && 'updated' === $arg ) {
+        if ( '' !== $account_return ) {
+            $fragment = 'account/' . $account_return;
+        } elseif ( 'forms' === $tab && 'updated' === $arg ) {
             $design_return = HMDIA_Registration_Security::post_scalar( 'hmdia_design_return', 64 );
             if ( is_string( $design_return ) && preg_match( '/\A[a-z0-9][a-z0-9_-]{0,63}\z/D', $design_return ) ) {
                 $fragment = 'forms-design/' . $design_return;
@@ -8996,7 +9276,7 @@ class HMDIA_Registration_Settings {
             HMDIA_Registration_Two_Factor_Policy::clear_last_error();
         }
 
-        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_contact_edit_id', 'hmdia_contact_form_revision', 'hmdia_contact_email_form', 'hmdia_design_return', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'hmdia_contact_email', 'hmdia_form_destination_original', 'hmdia_general_addons', 'hmdia_pro_form_flows', 'sav', 'sav_default_pages' ) );
+        HMDIA_Registration_Security::require_post_shape( array( '_wpnonce', 'hmdia_account_return', 'hmdia_contact_edit_id', 'hmdia_contact_form_revision', 'hmdia_contact_email_form', 'hmdia_design_return', 'hmdia_form_design_payload', 'nonce', 'sav_active_tab', 'sav_create_default_pages', 'sav_import_settings', 'sav_reset_section' ), array( 'hmdia_contact', 'hmdia_contact_email', 'hmdia_form_destination_original', 'hmdia_general_addons', 'hmdia_pro_form_flows', 'sav', 'sav_default_pages' ) );
 
         // Reject malformed design JSON before any settings or proxy option is changed.
         HMDIA_Registration_Security::post_json( 'hmdia_form_design_payload', 524288, 32 );
@@ -9153,12 +9433,35 @@ class HMDIA_Registration_Settings {
             // imports carry explicit scalar 0/1 values. Preserve both contracts.
             $out[ $key ] = $importing ? ( ! empty( $in[ $key ] ) ? 1 : 0 ) : ( isset( $in[ $key ] ) ? 1 : 0 );
         }
-        // Preserve this security setting in older imports and forms that omit it.
+        $out['reg_show_password_strength'] = ! empty( $current['reg_show_password_strength'] ) ? 1 : 0;
+        if ( $importing && array_key_exists( 'reg_show_password_strength', $in ) ) {
+            $out['reg_show_password_strength'] = ! empty( $in['reg_show_password_strength'] ) ? 1 : 0;
+        } elseif ( ! $importing && ! empty( $in['reg_show_password_strength_present'] ) ) {
+            $out['reg_show_password_strength'] = isset( $in['reg_show_password_strength'] ) ? 1 : 0;
+        }
+
+        $out['account_allow_email_change'] = ! empty( $current['account_allow_email_change'] ) ? 1 : 0;
+        $email_change_preference_submitted = $importing
+            ? array_key_exists( 'account_allow_email_change', $in )
+            : '1' === ( $in['account_allow_email_change_present'] ?? '' );
+        if ( $email_change_preference_submitted ) {
+            $out['account_allow_email_change'] = in_array( $in['account_allow_email_change'] ?? 0, array( 1, '1', true ), true ) ? 1 : 0;
+        }
+
+        // Preserve the password change requirement in existing settings and imports.
         $out['account_require_current_password'] = ! empty( $current['account_require_current_password'] ) ? 1 : 0;
         if ( $importing && array_key_exists( 'account_require_current_password', $in ) ) {
             $out['account_require_current_password'] = ! empty( $in['account_require_current_password'] ) ? 1 : 0;
         } elseif ( ! $importing && ! empty( $in['account_require_current_password_present'] ) ) {
             $out['account_require_current_password'] = isset( $in['account_require_current_password'] ) ? 1 : 0;
+        }
+
+        // Keep the administrator notice preference when an older form or import omits the switch.
+        $out['email_password_changed_admin_active'] = ! empty( $current['email_password_changed_admin_active'] ) ? 1 : 0;
+        if ( $importing && array_key_exists( 'email_password_changed_admin_active', $in ) ) {
+            $out['email_password_changed_admin_active'] = ! empty( $in['email_password_changed_admin_active'] ) ? 1 : 0;
+        } elseif ( ! $importing && ! empty( $in['email_password_changed_admin_active_present'] ) ) {
+            $out['email_password_changed_admin_active'] = isset( $in['email_password_changed_admin_active'] ) ? 1 : 0;
         }
 
         // Logo and Footer live late in the source-aware Email designer. A
@@ -9742,10 +10045,15 @@ class HMDIA_Registration_Settings {
         }
 
         // Preserve legacy extension storage when its provider is unavailable or omitted.
-        foreach ( array( 'account_custom_nav_items', 'account_custom_buttons' ) as $extension_key ) {
+        foreach ( array( 'account_custom_nav_items', 'account_custom_buttons', 'account_addon_nav' ) as $extension_key ) {
             $out[ $extension_key ] = isset( $current[ $extension_key ] ) && is_array( $current[ $extension_key ] ) ? $current[ $extension_key ] : array();
         }
         $out = apply_filters( 'hmdia_registration_account_settings', $out, $in, $current, $importing );
+        $out['account_custom_nav_items'] = HMDIA_Registration_Account_Routes::save_custom_slugs(
+            $out['account_custom_nav_items'],
+            $current['account_custom_nav_items'] ?? array(),
+            $importing ? ( $in['account_custom_nav_items'] ?? array() ) : array()
+        );
 
         if ( ! $importing && ! isset( $in['account_navigation_order'] ) ) {
             // Only a submitted shared order can change the arrangement of Account rows.
@@ -9779,6 +10087,8 @@ class HMDIA_Registration_Settings {
                 }
             }
             $submitted_account_order = isset( $in['account_navigation_order'] ) && is_array( $in['account_navigation_order'] ) ? $in['account_navigation_order'] : array();
+            $separator_order = self::account_navigation_separators_enabled() ? $submitted_account_order : $current_account_order;
+            $valid_account_order_tokens = array_merge( $valid_account_order_tokens, self::account_navigation_separator_tokens( $separator_order ) );
             $out['account_navigation_order'] = array();
             foreach ( $submitted_account_order as $token ) {
                 if ( ! is_scalar( $token ) ) {
@@ -9793,7 +10103,7 @@ class HMDIA_Registration_Settings {
                 if ( in_array( $token, $out['account_navigation_order'], true ) ) {
                     continue;
                 }
-                if ( preg_match( '/^(?:addon|nav|button):/', $token ) ) {
+                if ( preg_match( '/^(?:addon|nav|button|separator):/', $token ) ) {
                     $insert_at = false;
                     $old_index = array_search( $token, $current_account_order, true );
                     if ( false !== $old_index ) {
@@ -9814,6 +10124,9 @@ class HMDIA_Registration_Settings {
                 } else {
                     $out['account_navigation_order'][] = $token;
                 }
+            }
+            if ( ! $importing ) {
+                $out['account_navigation_order'] = self::preserve_account_navigation_positions( $out['account_navigation_order'], $current_account_order );
             }
             $out['account_builtin_nav_order'] = array_values( array_filter( $out['account_navigation_order'], function ( $token ) use ( $valid_account_nav ) {
                 return in_array( $token, $valid_account_nav, true );

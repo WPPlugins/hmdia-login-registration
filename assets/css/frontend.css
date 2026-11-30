@@ -430,9 +430,18 @@ html.ui-woo-popup-open{overflow:hidden}
     min-height:66px;
   }
 }
-@container hmdia-alternative-methods (min-width:320px){
-  .ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu{
-    --ui-method-columns:3;
+/* An explicit three-column choice also applies inside narrow forms. */
+.ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu{
+  --ui-method-columns:3;
+}
+.ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu > .ui-auth-method-button{
+  flex-direction:column;
+  gap:5px;
+  min-height:66px;
+}
+@container hmdia-alternative-methods (width < 320px){
+  .ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu > .ui-auth-method-button{
+    padding-inline:4px;
   }
 }
 .ui-wrap .ui-auth-method-button:hover:not(:disabled),
@@ -673,4 +682,16 @@ html.ui-woo-popup-open{overflow:hidden}
 .ui-wrap .hmdia-form-noscript-notice[hidden]{display:none!important}
 @media (scripting: enabled) {
   .ui-wrap .hmdia-form-noscript-notice {display:none!important}
+}
+
+
+.ui-form:is([data-ui-form="login"], [data-ui-form="register"], [data-ui-form="contact"]) .ui-captcha-turnstile {
+  container: hmdia-turnstile-slot / inline-size;
+}
+@container hmdia-turnstile-slot (width < 300px) {
+  .ui-form .ui-captcha-turnstile > [data-ui-captcha="turnstile"] {
+    width: 150px;
+    max-width: 100%;
+    margin-inline: auto;
+  }
 }

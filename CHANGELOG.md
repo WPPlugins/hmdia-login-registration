@@ -1,3 +1,9 @@
+# 2.3.0
+
+- Manage WooCommerce Customer Accounts navigation in the Account designer and see it in Preview.
+- Show four feature highlights per add-on in the Add-ons catalog.
+- Center the compact Turnstile widget on narrow login, registration, and contact forms.
+
 # 2.2.9
 
 - Fixed mobile overflow on login, registration, and contact forms. Cloudflare Turnstile now uses its compact layout when the available width is under 300 px.

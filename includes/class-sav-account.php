@@ -68,7 +68,7 @@ class HMDIA_Registration_Account {
     }
 
     public function redirect_logged_out_account() {
-        if ( is_user_logged_in() || ! $this->is_account_request() || wp_doing_ajax() ) {
+        if ( is_user_logged_in() || ! $this->is_account_request() || wp_doing_ajax() || ! apply_filters( 'hmdia_registration_account_guest_redirect', true ) ) {
             return;
         }
         $return_url = get_permalink( get_queried_object_id() );
@@ -164,6 +164,7 @@ class HMDIA_Registration_Account {
         wp_enqueue_style( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/css/account.css', array(), $account_css_version );
         $design_css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/css/form-design-priority.css' ), 0, 12 );
         wp_enqueue_style( 'hmdia-registration-form-design', HMDIA_REGISTRATION_URL . 'assets/css/form-design-priority.css', array(), $design_css_version );
+        hmdia_registration_enqueue_password_feedback();
         $account_js_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/account.js' ), 0, 12 );
         wp_enqueue_script( 'hmdia-registration-account', HMDIA_REGISTRATION_URL . 'assets/js/account.js', array( 'hmdia-registration-browser-compat' ), $account_js_version, true );
         $mobile_navigation_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/account-mobile-navigation.js' ), 0, 12 );
@@ -464,8 +465,10 @@ class HMDIA_Registration_Account {
             $order[] = 'logout';
         }
 
-        $valid_tokens = array_keys( $builtin );
-        $valid_tokens[] = 'logout';
+        $separator_tokens = ! $mandatory_enrollment && HMDIA_Registration_Settings::account_navigation_separators_enabled()
+            ? HMDIA_Registration_Settings::account_navigation_separator_tokens( $order )
+            : array();
+        $valid_tokens = array_merge( array_keys( $builtin ), array( 'logout' ), $separator_tokens );
         $normalized = array();
         foreach ( $order as $token ) {
             $token = sanitize_text_field( (string) $token );
@@ -494,6 +497,10 @@ class HMDIA_Registration_Account {
         $sections = array();
         $custom_sections = array();
         foreach ( $normalized as $token ) {
+            if ( in_array( $token, $separator_tokens, true ) ) {
+                $items[] = array( 'type' => 'separator', 'hmdia_builder_token' => $token );
+                continue;
+            }
             if ( isset( $builtin[ $token ] ) ) {
                 $definition = $builtin[ $token ];
                 if ( empty( $settings[ $definition['show'] ] ) && ! ( $mandatory_enrollment && 'security' === $token ) ) {
@@ -520,9 +527,10 @@ class HMDIA_Registration_Account {
         }
 
         $structure = array(
-            'items'           => $items,
-            'sections'        => $sections,
-            'custom_sections' => $custom_sections,
+            'items'                      => $items,
+            'sections'                   => $sections,
+            'custom_sections'            => $custom_sections,
+            'use_saved_navigation_order' => ! empty( $separator_tokens ),
         );
         $structure = (array) apply_filters( 'hmdia_account_structure', $structure, $settings, $mandatory_enrollment );
         // Enrollment restrictions remain authoritative after extension callbacks.
@@ -609,7 +617,7 @@ class HMDIA_Registration_Account {
             $preview_two_factor_methods[ $method ] = is_callable( array( $two_factor_provider, $getter ) ) && call_user_func( array( $two_factor_provider, $getter ) );
         }
         $preview_email_only = ! empty( $preview_two_factor_methods['email'] ) && 1 === count( array_filter( $preview_two_factor_methods ) );
-        $model = $this->navigation_model( $settings, false );
+        $model = apply_filters( 'hmdia_account_admin_preview_structure', $this->navigation_model( $settings, false ), $settings );
         $sections = $model['sections'];
         $nav_items = $model['items'];
         if ( ! $sections ) {
@@ -628,7 +636,7 @@ class HMDIA_Registration_Account {
             </div>
             <div class="ui-account-workspace">
                 <?php $mobile_navigation_id = wp_unique_id( 'hmdia-account-navigation-' ); $this->render_mobile_navigation_control( $mobile_navigation_id ); ?>
-                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
+                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav<?php if ( HMDIA_Registration_Settings::account_navigation_separators_enabled() ) : ?> ui-account-nav-ordered<?php endif; ?>" aria-label="<?php esc_attr_e( 'Account preview sections', 'hmdia-login-registration' ); ?>">
                     <?php $section_keys = array_keys( $sections ); $first_section_key = reset( $section_keys ); ?>
                     <?php foreach ( $nav_items as $nav_item ) : ?>
                         <?php if ( 'section' === $nav_item['type'] ) : $active = $nav_item['key'] === $first_section_key; ?>
@@ -637,6 +645,8 @@ class HMDIA_Registration_Account {
                             </button>
                         <?php elseif ( 'logout' === $nav_item['type'] ) : ?>
                             <span class="ui-account-button danger ui-account-nav-action ui-account-logout-action"><?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span></span>
+                        <?php elseif ( 'separator' === $nav_item['type'] ) : ?>
+                            <span class="ui-account-nav-separator" aria-hidden="true"></span>
                         <?php else : ?>
                             <span class="ui-account-nav-link ui-account-nav-action"><?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span></span>
                         <?php endif; ?>
@@ -655,7 +665,7 @@ class HMDIA_Registration_Account {
                                 <div class="ui-account-form">
                                     <div class="ui-account-grid two"><label><span><?php esc_html_e( 'First name', 'hmdia-login-registration' ); ?></span><input type="text" value="Alex" readonly></label><label><span><?php esc_html_e( 'Last name', 'hmdia-login-registration' ); ?></span><input type="text" value="Morgan" readonly></label></div>
                                     <label><span><?php esc_html_e( 'Display name', 'hmdia-login-registration' ); ?></span><input type="text" value="Alex Morgan" readonly></label>
-                                    <label><span><?php esc_html_e( 'Email', 'hmdia-login-registration' ); ?></span><input type="email" value="alex@example.com" readonly></label>
+                                    <?php $this->render_profile_email_fields( 'alex@example.com', $settings, empty( $settings['passwordless_enabled'] ), true ); ?>
                                     <label><span><?php esc_html_e( 'Username', 'hmdia-login-registration' ); ?></span><input type="text" value="alex" disabled></label>
                                     <div class="ui-account-form-actions"><button type="button" class="ui-account-button primary"><?php echo esc_html( $settings['account_update_profile_label'] ); ?></button></div>
                                 </div>
@@ -677,6 +687,8 @@ class HMDIA_Registration_Account {
                                 </div>
                             <?php elseif ( 'sessions' === $section['type'] ) : ?>
                                 <div class="ui-account-sessions"><article class="ui-session-item is-current"><span class="dashicons dashicons-desktop"></span><div class="ui-session-main"><strong>Chrome · Windows</strong><span>IP 203.0.113.42</span><small><?php esc_html_e( 'Active now', 'hmdia-login-registration' ); ?></small></div><span class="ui-session-current"><?php esc_html_e( 'This device', 'hmdia-login-registration' ); ?></span></article><article class="ui-session-item"><span class="dashicons dashicons-smartphone"></span><div class="ui-session-main"><strong>Safari · iPhone</strong><span>IP 203.0.113.18</span><small><?php esc_html_e( 'Signed in earlier', 'hmdia-login-registration' ); ?></small></div></article></div>
+                            <?php elseif ( 'addon_preview' === $section['type'] ) : ?>
+                                <div class="ui-account-custom-content"><p class="ui-account-link-row"><?php echo esc_html( $section['preview_text'] ); ?></p></div>
                             <?php else : ?>
                                 <div class="ui-account-custom-content ui-account-preview-shortcode-content"><code><?php echo esc_html( $section['shortcode'] ); ?></code></div>
                             <?php endif; ?>
@@ -706,12 +718,17 @@ class HMDIA_Registration_Account {
             return '';
         }
 
+        $page = get_queried_object();
+        $section_urls = $mandatory_enrollment ? array() : HMDIA_Registration_Account_Routes::section_urls( $page, $model, $settings );
+        $requested_section = HMDIA_Registration_Account_Routes::requested_section( get_queried_object_id() );
+        $active_section = isset( $section_urls[ $requested_section ] ) ? $requested_section : (string) array_key_first( $sections );
+        $keep_initial_section = '' !== $requested_section || ! empty( $model['use_requested_section'] );
         $layout = 'horizontal' === $settings['account_navigation_layout'] ? 'horizontal' : 'vertical';
         $display_name = $user->display_name ? $user->display_name : $user->user_login;
         $subtitle = $this->account_subtitle( $settings, $display_name );
         ob_start();
         ?>
-        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design data-ui-account-mobile-navigation="<?php echo esc_attr( $this->mobile_navigation_mode( $settings ) ); ?>">
+        <div class="ui-account-shell ui-account-layout-<?php echo esc_attr( $layout . self::security_visibility_classes( $settings ) ); ?>" style="<?php echo esc_attr( $this->account_style() ); ?>" data-ui-account data-hmdia-form-design data-ui-account-mobile-navigation="<?php echo esc_attr( $this->mobile_navigation_mode( $settings ) ); ?>" <?php if ( $keep_initial_section ) { echo 'data-ui-account-requested-section'; } ?> <?php if ( ! empty( $model['external_tab_router'] ) ) { echo 'data-ui-account-external-router'; } ?>>
             <div class="ui-account-header">
                 <h2><?php echo esc_html( $settings['account_title'] ); ?></h2>
                 <?php $this->render_account_identity( $display_name, $subtitle, $this->profile_image_url( $user->ID ) ); ?>
@@ -719,23 +736,32 @@ class HMDIA_Registration_Account {
             <?php if ( $mandatory_enrollment ) : ?><div class="ui-account-enrollment-notice" role="alert"><strong><?php esc_html_e( 'Two-factor setup is required.', 'hmdia-login-registration' ); ?></strong> <?php esc_html_e( 'Your grace period has ended. Set up an authenticator app or passkey to restore normal account access.', 'hmdia-login-registration' ); ?></div><?php endif; ?>
             <div class="ui-account-workspace">
                 <?php $mobile_navigation_id = wp_unique_id( 'hmdia-account-navigation-' ); $this->render_mobile_navigation_control( $mobile_navigation_id ); ?>
-                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav" aria-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>">
-                    <?php $first_section_key = (string) array_key_first( $sections ); ?>
+                <nav id="<?php echo esc_attr( $mobile_navigation_id ); ?>" class="ui-account-nav<?php echo ! empty( $model['use_saved_navigation_order'] ) ? ' ui-account-nav-ordered' : ''; ?>" aria-label="<?php esc_attr_e( 'Account sections', 'hmdia-login-registration' ); ?>">
                     <?php foreach ( $nav_items as $nav_item ) : ?>
                         <?php if ( 'section' === $nav_item['type'] ) : ?>
-                            <button type="button" class="<?php echo $first_section_key === $nav_item['key'] ? 'active' : ''; ?>" data-ui-account-tab="<?php echo esc_attr( $nav_item['key'] ); ?>" aria-selected="<?php echo $first_section_key === $nav_item['key'] ? 'true' : 'false'; ?>">
-                                <?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span>
-                            </button>
+                            <?php $selected = $active_section === $nav_item['key']; ?>
+                            <?php if ( ! empty( $section_urls[ $nav_item['key'] ] ) ) : ?>
+                                <a class="ui-account-nav-tab<?php echo $selected ? ' active' : ''; ?>" href="<?php echo esc_url( $section_urls[ $nav_item['key'] ] ); ?>" data-ui-account-tab="<?php echo esc_attr( $nav_item['key'] ); ?>" <?php if ( $selected ) { echo 'aria-current="page"'; } ?>>
+                                    <?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span>
+                                </a>
+                            <?php else : ?>
+                                <button type="button" class="<?php echo $selected ? 'active' : ''; ?>" data-ui-account-tab="<?php echo esc_attr( $nav_item['key'] ); ?>" aria-selected="<?php echo $selected ? 'true' : 'false'; ?>">
+                                    <?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span>
+                                </button>
+                            <?php endif; ?>
                         <?php elseif ( 'logout' === $nav_item['type'] ) : ?>
                             <a class="ui-account-button danger ui-account-nav-action ui-account-logout-action ui-danger-action" href="<?php echo esc_url( $nav_item['url'] ); ?>"><?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span></a>
+                        <?php elseif ( 'separator' === $nav_item['type'] ) : ?>
+                            <span class="ui-account-nav-separator" aria-hidden="true"></span>
                         <?php else : ?>
                             <a class="ui-account-nav-link ui-account-nav-action" href="<?php echo esc_url( $nav_item['url'] ); ?>"><?php echo wp_kses( $this->navigation_icon_markup( $nav_item['icon'] ), HMDIA_Registration_Security::allowed_ui_html() ); ?><span><?php echo esc_html( $nav_item['label'] ); ?></span></a>
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </nav>
                 <div class="ui-account-content">
-                    <?php $first = true; foreach ( array_keys( $sections ) as $key ) : ?>
-                        <section class="ui-account-panel <?php echo $first ? 'active' : ''; ?>" data-ui-account-panel="<?php echo esc_attr( $key ); ?>" <?php echo $first ? '' : 'hidden'; ?>>
+                    <?php foreach ( array_keys( $sections ) as $key ) : ?>
+                        <?php $visible = $active_section === $key; ?>
+                        <section class="ui-account-panel <?php echo $visible ? 'active' : ''; ?>" data-ui-account-panel="<?php echo esc_attr( $key ); ?>" <?php echo $visible ? '' : 'hidden'; ?>>
                             <?php
                             if ( 'profile' === $key ) {
                                 $this->render_profile( $user, $settings );
@@ -750,7 +776,7 @@ class HMDIA_Registration_Account {
                             }
                             ?>
                         </section>
-                    <?php $first = false; endforeach; ?>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>
@@ -803,6 +829,25 @@ class HMDIA_Registration_Account {
         <?php
     }
 
+    private static function profile_email_change_available( $settings ) {
+        return ! empty( $settings['account_allow_email_change'] ) && ! empty( $settings['email_change_confirm_active'] );
+    }
+
+    private function render_profile_email_fields( $email, $settings, $requires_password, $preview = false ) {
+        $can_change_email = self::profile_email_change_available( $settings );
+        ?>
+        <label>
+            <span><?php esc_html_e( 'Email', 'hmdia-login-registration' ); ?></span>
+            <input type="email" name="user_email" value="<?php echo esc_attr( $email ); ?>" autocomplete="email" <?php echo $can_change_email ? 'required' : 'readonly'; ?><?php echo $preview ? ' tabindex="-1"' : ''; ?>>
+        </label>
+        <?php if ( $can_change_email && $requires_password ) : ?>
+            <label data-ui-password-option>
+                <span><?php esc_html_e( 'Current password (required only to change email)', 'hmdia-login-registration' ); ?></span>
+                <?php $this->render_password_field( $preview ? '' : 'current_password', 'current-password', '', false, 0, false, $preview ); ?>
+            </label>
+        <?php endif;
+    }
+
     private function render_profile( WP_User $user, $settings ) {
         $requires_password = empty( $settings['passwordless_enabled'] ) && ! get_user_meta( $user->ID, 'hmdia_registration_passwordless_account', true );
         $image_input_id = wp_unique_id( 'hmdia-profile-image-' );
@@ -830,8 +875,7 @@ class HMDIA_Registration_Account {
                 <label><span><?php esc_html_e( 'Last name', 'hmdia-login-registration' ); ?></span><input type="text" name="last_name" value="<?php echo esc_attr( $user->last_name ); ?>" autocomplete="family-name"></label>
             </div>
             <label><span><?php esc_html_e( 'Display name', 'hmdia-login-registration' ); ?></span><input type="text" name="display_name" value="<?php echo esc_attr( $user->display_name ); ?>" required></label>
-            <label><span><?php esc_html_e( 'Email', 'hmdia-login-registration' ); ?></span><input type="email" name="user_email" value="<?php echo esc_attr( $user->user_email ); ?>" autocomplete="email" required></label>
-            <?php if ( $requires_password ) : ?><label data-ui-password-option><span><?php esc_html_e( 'Current password (required only to change email)', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password' ); ?></label><?php endif; ?>
+            <?php $this->render_profile_email_fields( $user->user_email, $settings, $requires_password ); ?>
             <label><span><?php esc_html_e( 'Username', 'hmdia-login-registration' ); ?></span><input type="text" value="<?php echo esc_attr( $user->user_login ); ?>" disabled></label>
             <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary" disabled data-hmdia-await-handler><?php echo esc_html( $settings['account_update_profile_label'] ); ?></button></div>
             <p class="ui-account-message" data-ui-account-profile-message hidden></p>
@@ -852,7 +896,6 @@ class HMDIA_Registration_Account {
                 <label><span><?php esc_html_e( 'Current password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'current_password', 'current-password', '', true ); ?></label>
             <?php endif; ?>
             <label><span><?php echo esc_html( $setting_initial_password ? __( 'Create password', 'hmdia-login-registration' ) : __( 'New password', 'hmdia-login-registration' ) ); ?></span><?php $this->render_password_field( 'new_password', 'new-password', '', true, $password_min_length, true ); ?></label>
-            <div class="ui-password-strength" data-ui-password-strength><span></span></div>
             <label><span><?php esc_html_e( 'Confirm password', 'hmdia-login-registration' ); ?></span><?php $this->render_password_field( 'confirm_password', 'new-password', '', true, $password_min_length ); ?></label>
             <div class="ui-account-form-actions"><button type="submit" class="ui-account-button primary" disabled data-hmdia-await-handler><?php echo esc_html( $setting_initial_password ? __( 'Set password', 'hmdia-login-registration' ) : $settings['account_change_password_label'] ); ?></button></div>
             <p class="ui-account-message" data-ui-account-password-message hidden></p>
@@ -1081,6 +1124,9 @@ class HMDIA_Registration_Account {
 
         nocache_headers();
         header( 'Referrer-Policy: no-referrer' );
+        if ( ! HMDIA_Registration_Settings::get_saved( 'account_allow_email_change' ) ) {
+            wp_die( esc_html__( 'Email address changes are currently disabled by the site administrator.', 'hmdia-login-registration' ), esc_html__( 'Email change failed', 'hmdia-login-registration' ), array( 'response' => 403 ) );
+        }
         $key = $this->email_change_flow_key( $token );
         $valid_flow = static function ( $value ) {
             return is_array( $value ) && isset( $value['user_id'], $value['new_email'], $value['old_email'] );
@@ -1167,22 +1213,22 @@ class HMDIA_Registration_Account {
         if ( class_exists( HMDIA_Registration_Features::pro_class( 'strong-auth' ) ) && HMDIA_Registration_Features::pro_class( 'strong-auth' )::user_must_enroll( $user ) ) {
             wp_send_json_error( array( 'message' => __( 'Set up two-factor authentication before changing profile details.', 'hmdia-login-registration' ) ), 403 );
         }
-        $email = isset( $_POST['user_email'] ) ? sanitize_email( wp_unslash( $_POST['user_email'] ) ) : '';
-        if ( ! is_email( $email ) ) {
-            wp_send_json_error( array( 'message' => __( 'Enter a valid email address.', 'hmdia-login-registration' ) ) );
-        }
-        $owner = email_exists( $email );
-        if ( $owner && absint( $owner ) !== $user_id ) {
-            wp_send_json_error( array( 'message' => __( 'That email address is already in use.', 'hmdia-login-registration' ) ) );
+        $email = (string) $user->user_email;
+        if ( self::profile_email_change_available( HMDIA_Registration_Settings::get_saved() ) ) {
+            $email = isset( $_POST['user_email'] ) ? sanitize_email( wp_unslash( $_POST['user_email'] ) ) : '';
+            if ( ! is_email( $email ) ) {
+                wp_send_json_error( array( 'message' => __( 'Enter a valid email address.', 'hmdia-login-registration' ) ) );
+            }
+            $owner = email_exists( $email );
+            if ( $owner && absint( $owner ) !== $user_id ) {
+                wp_send_json_error( array( 'message' => __( 'That email address is already in use.', 'hmdia-login-registration' ) ) );
+            }
         }
         $display = isset( $_POST['display_name'] ) ? sanitize_text_field( wp_unslash( $_POST['display_name'] ) ) : '';
         if ( '' === $display ) {
             wp_send_json_error( array( 'message' => __( 'Display name cannot be empty.', 'hmdia-login-registration' ) ) );
         }
         $email_changed = ! hash_equals( strtolower( (string) $user->user_email ), strtolower( $email ) );
-        if ( $email_changed && ! HMDIA_Registration_Settings::get( 'email_change_confirm_active' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Email address changes are currently disabled by the site administrator.', 'hmdia-login-registration' ) ), 403 );
-        }
         $passwordless_account = HMDIA_Registration_Settings::get( 'passwordless_enabled' ) || get_user_meta( $user_id, 'hmdia_registration_passwordless_account', true );
         if ( $email_changed && ! $passwordless_account ) {
             $current_password = HMDIA_Registration_Security::post_password( 'current_password' );

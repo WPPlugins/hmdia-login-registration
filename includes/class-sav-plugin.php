@@ -31,6 +31,7 @@ final class HMDIA_Registration_Plugin {
                 'reg_required_icon_last_name'       => 1,
                 'signin_email_code_enabled'         => 1,
                 'signin_email_code_free_configured' => 1,
+                'email_account_deleted_user_active' => 1,
                 'reg_field_order'                   => array(
                     'layout2:start:registration-names',
                     'first_name',
@@ -98,6 +99,7 @@ final class HMDIA_Registration_Plugin {
         new HMDIA_Registration_Diagnostics();
         new HMDIA_Registration_Access_Control();
         new HMDIA_Registration_Account();
+        HMDIA_Registration_Account_Routes::register();
         $frontend = new HMDIA_Registration_Frontend();
         $contact_form = new HMDIA_Registration_Contact_Form( $frontend );
         $GLOBALS['hmdia_registration_contact_form_instance'] = $contact_form;

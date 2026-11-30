@@ -44,9 +44,9 @@ body .hmdia-account-image-help-popover>strong{display:block!important;margin:0 0
 body .hmdia-account-image-help-popover>span{display:block!important;margin:0!important;padding:0!important;border:0!important;color:#475569!important;font:400 13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:normal!important;text-transform:none!important}
 .ui-account-workspace{display:grid;grid-template-columns:var(--ui-account-nav-width,220px) minmax(0,1fr);gap:var(--ui-account-gap,20px);align-items:start}
 .ui-account-nav{display:flex;flex-direction:column;gap:5px;padding:8px;background:var(--ui-account-nav-background,#fff);border:1px solid var(--ui-account-border,#dbe4ff);border-radius:calc(var(--ui-account-radius,16px) - 4px)}
-.ui-account-shell .ui-account-nav button{appearance:none!important;border:0!important;background:transparent!important;color:var(--ui-account-nav-text,#374151)!important;display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:var(--ui-account-nav-font-size,14px);font-weight:var(--ui-account-nav-font-weight,600);line-height:1.2;box-shadow:none!important;text-decoration:none!important}
-.ui-account-shell .ui-account-nav button:not(.active):hover,.ui-account-shell .ui-account-nav button:not(.active):focus-visible{background:color-mix(in srgb,var(--ui-account-nav-active-background,#4f46e5) 9%,transparent)!important;color:var(--ui-account-nav-text,#374151)!important}
-.ui-account-shell .ui-account-nav button.active,.ui-account-shell .ui-account-nav button.active:hover,.ui-account-shell .ui-account-nav button.active:focus,.ui-account-shell .ui-account-nav button.active:focus-visible{background:var(--ui-account-nav-active-background,#4f46e5)!important;color:var(--ui-account-nav-active-text,#fff)!important}
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)){appearance:none!important;border:0!important;background:transparent!important;color:var(--ui-account-nav-text,#374151)!important;display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:var(--ui-account-nav-font-size,14px);font-weight:var(--ui-account-nav-font-weight,600);line-height:1.2;box-shadow:none!important;text-decoration:none!important}
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):not(.active):hover,.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):not(.active):focus-visible{background:color-mix(in srgb,var(--ui-account-nav-active-background,#4f46e5) 9%,transparent)!important;color:var(--ui-account-nav-text,#374151)!important}
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active,.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:hover,.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:focus,.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:focus-visible{background:var(--ui-account-nav-active-background,#4f46e5)!important;color:var(--ui-account-nav-active-text,#fff)!important}
 .ui-account-nav .dashicons{width:18px;height:18px;font-size:18px;color:inherit!important}
 .ui-account-content{min-width:0;background:var(--ui-account-card,#fff);border:1px solid var(--ui-account-border,#dbe4ff);border-radius:calc(var(--ui-account-radius,16px) - 4px);padding:22px}
 .ui-account-panel[hidden]{display:none!important}
@@ -57,7 +57,8 @@ body .hmdia-account-image-help-popover>span{display:block!important;margin:0!imp
 .ui-account-form label>span{color:var(--ui-account-field-label-color,#111827);font-size:var(--ui-account-field-label-font-size,13px);font-weight:var(--ui-account-field-label-font-weight,600);margin:var(--ui-account-field-label-margin-top,0) var(--ui-account-field-label-margin-right,0) var(--ui-account-field-label-margin-bottom,0) var(--ui-account-field-label-margin-left,0)}
 .ui-account-form input[type=text],.ui-account-form input[type=email],.ui-account-form input[type=password]{width:100%;min-height:43px;margin:0;padding:var(--ui-account-field-padding-top,9px) var(--ui-account-field-padding-right,12px) var(--ui-account-field-padding-bottom,9px) var(--ui-account-field-padding-left,12px);background:var(--ui-account-field-background,#fff);color:var(--ui-account-field-text,#111827);border-style:var(--ui-account-field-border-style,solid);border-color:var(--ui-account-field-border,#d1d5db);border-width:var(--ui-account-field-border-width-top,var(--ui-account-field-border-width,1px)) var(--ui-account-field-border-width-right,var(--ui-account-field-border-width,1px)) var(--ui-account-field-border-width-bottom,var(--ui-account-field-border-width,1px)) var(--ui-account-field-border-width-left,var(--ui-account-field-border-width,1px));border-radius:var(--ui-account-field-radius-top-left,var(--ui-account-field-radius,9px)) var(--ui-account-field-radius-top-right,var(--ui-account-field-radius,9px)) var(--ui-account-field-radius-bottom-right,var(--ui-account-field-radius,9px)) var(--ui-account-field-radius-bottom-left,var(--ui-account-field-radius,9px));font:inherit;font-size:var(--ui-account-field-font-size,13px);font-weight:var(--ui-account-field-font-weight,400);box-shadow:none;outline:none}
 .ui-account-form input:focus{border-color:var(--ui-account-primary,#4f46e5);box-shadow:0 0 0 2px color-mix(in srgb,var(--ui-account-primary,#4f46e5) 16%,transparent)}
-.ui-account-form input:disabled{background:#f3f4f6;color:var(--ui-account-muted,#64748b);cursor:not-allowed}
+.ui-account-form input:disabled,.ui-account-form input[name="user_email"][readonly]{background:#f3f4f6;color:var(--ui-account-muted,#64748b)}
+.ui-account-form input:disabled{cursor:not-allowed}
 .ui-account-password-field{position:relative;width:100%;min-width:0}
 .ui-account-form .ui-account-password-field input[type=password],.ui-account-form .ui-account-password-field input[type=text]{padding-right:max(46px,var(--ui-account-field-padding-right,12px))}
 .ui-account-shell .ui-account-password-toggle{appearance:none!important;position:absolute;top:50%;right:8px;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0!important;padding:0!important;transform:translateY(-50%);border:0!important;border-radius:7px!important;background:transparent!important;color:var(--ui-account-muted,#64748b)!important;box-shadow:none!important;cursor:pointer;line-height:1}
@@ -91,8 +92,8 @@ body .hmdia-account-image-help-popover>span{display:block!important;margin:0!imp
 .ui-session-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 14px;border:1px solid var(--ui-account-border,#dbe4ff);border-radius:10px}
 .ui-session-item>.dashicons{color:var(--ui-account-muted,#64748b);width:22px;height:22px;font-size:22px}.ui-session-item.is-current{border-color:color-mix(in srgb,var(--ui-account-primary,#4f46e5) 40%,var(--ui-account-border,#dbe4ff))}
 .ui-session-main{display:flex;flex-direction:column;gap:2px;min-width:0}.ui-session-main strong{font-size:15px;color:var(--ui-account-text,#111827)}.ui-session-main span,.ui-session-main small{font-size:13px;color:var(--ui-account-muted,#64748b);overflow-wrap:anywhere}.ui-session-current{padding:4px 8px;border-radius:99px;background:color-mix(in srgb,var(--ui-account-primary,#4f46e5) 10%,transparent);color:var(--ui-account-primary,#4f46e5);font-size:12px;font-weight:700;white-space:nowrap}
-.ui-account-layout-horizontal .ui-account-workspace{grid-template-columns:1fr}.ui-account-layout-horizontal .ui-account-nav{flex-direction:row;overflow:auto}.ui-account-layout-horizontal .ui-account-nav button{width:auto;white-space:nowrap}.ui-account-layout-horizontal .ui-account-nav .dashicons{display:none}
-@media(max-width:760px){.ui-account-shell{margin:16px auto;padding:16px}.ui-account-workspace{grid-template-columns:1fr}.ui-account-nav{flex-direction:row;overflow:auto}.ui-account-nav button{width:auto!important;white-space:nowrap}.ui-account-nav .dashicons{display:none}.ui-account-content{padding:17px}.ui-account-grid.two{grid-template-columns:1fr}.ui-session-item{grid-template-columns:auto minmax(0,1fr)}.ui-session-current{grid-column:2}.ui-account-header h2{font-size:var(--ui-account-title-font-size,27px)}}
+.ui-account-layout-horizontal .ui-account-workspace{grid-template-columns:1fr}.ui-account-layout-horizontal .ui-account-nav{flex-direction:row;overflow:auto}.ui-account-layout-horizontal .ui-account-nav :is(button, :where(.ui-account-nav-tab)){width:auto;white-space:nowrap}.ui-account-layout-horizontal .ui-account-nav .dashicons{display:none}
+@media(max-width:760px){.ui-account-shell{margin:16px auto;padding:16px}.ui-account-workspace{grid-template-columns:1fr}.ui-account-nav{flex-direction:row;overflow:auto}.ui-account-nav :is(button, :where(.ui-account-nav-tab)){width:auto!important;white-space:nowrap}.ui-account-nav .dashicons{display:none}.ui-account-content{padding:17px}.ui-account-grid.two{grid-template-columns:1fr}.ui-session-item{grid-template-columns:auto minmax(0,1fr)}.ui-session-current{grid-column:2}.ui-account-header h2{font-size:var(--ui-account-title-font-size,27px)}}
 
 /* v1.9.96 — administrator-defined Account navigation action buttons. */
 .ui-account-nav-actions{display:flex;flex-direction:column;gap:7px;margin-top:5px;padding-top:10px;border-top:1px solid var(--ui-account-border,#dbe4ff)}
@@ -329,7 +330,7 @@ body .hmdia-account-image-help-popover>span{display:block!important;margin:0!imp
     -webkit-overflow-scrolling:touch;
   }
   .ui-account-nav::-webkit-scrollbar{display:none}
-  .ui-account-shell .ui-account-nav button{
+  .ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)){
     flex:0 0 auto;
     width:auto!important;
     min-height:40px;
@@ -378,7 +379,7 @@ body .hmdia-account-image-help-popover>span{display:block!important;margin:0!imp
   .ui-account-header h2{font-size:var(--ui-account-title-font-size,27px);line-height:1.2}
   .ui-account-header p{font-size:var(--ui-account-field-font-size,13px)}
   .ui-account-nav{border-radius:10px}
-  .ui-account-shell .ui-account-nav button{min-height:38px;padding:9px 10px;font-size:14px}
+  .ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)){min-height:38px;padding:9px 10px;font-size:14px}
   .ui-account-content{padding:14px;border-radius:10px}
   .ui-account-section-heading{margin-bottom:14px;padding-bottom:10px}
   .ui-account-section-heading h3{font-size:var(--ui-account-heading-font-size,21px)}
@@ -779,6 +780,22 @@ body .hmdia-account-image-help-popover>span{display:block!important;margin:0!imp
 .ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small[data-ui-account-mobile-navigation=collapsible] :is(.ui-account-mobile-navigation-value,.ui-account-mobile-navigation-prefix,.ui-account-mobile-navigation-chevron){display:none}
 .ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small[data-ui-account-mobile-navigation=collapsible].ui-account-mobile-navigation-open .ui-account-nav{position:absolute;inset-inline-start:0;inset-inline-end:auto;top:calc(var(--ui-account-mobile-toggle-height,44px) + 8px);z-index:30;width:min(320px,100%);max-width:100%;max-height:var(--ui-account-mobile-menu-height,min(480px,calc(100vh - 140px)));padding:19px 20px;gap:6px;border:1px solid #4f46e5;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(15,23,42,.14)}
 .ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small[data-ui-account-mobile-navigation=collapsible] .ui-account-nav .ui-account-logout-action{order:2147483647;margin-top:18px!important;justify-content:center!important}
+.ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small[data-ui-account-mobile-navigation=collapsible] .ui-account-nav.ui-account-nav-ordered .ui-account-logout-action{order:0;margin-block-start:0!important}
+.ui-account-shell .ui-account-nav>.ui-account-nav-separator{
+  flex:none;align-self:stretch;margin-block:4px;margin-inline:8px;
+  border-block-start:1px solid var(--ui-account-border,#dbe4ff)
+}
+.ui-account-shell.ui-account-layout-horizontal .ui-account-nav>.ui-account-nav-separator{
+  margin-block:6px;margin-inline:4px;border-block-start:0;border-inline-start:1px solid var(--ui-account-border,#dbe4ff)
+}
+@media(max-width:760px){
+  .ui-account-shell .ui-account-nav>.ui-account-nav-separator{
+    margin-block:6px;margin-inline:4px;border-block-start:0;border-inline-start:1px solid var(--ui-account-border,#dbe4ff)
+  }
+}
+.ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small:is([data-ui-account-mobile-navigation=dropdown],[data-ui-account-mobile-navigation=collapsible]) .ui-account-nav>.ui-account-nav-separator{
+  width:auto!important;margin-block:4px;margin-inline:8px;border-inline-start:0;border-block-start:1px solid var(--ui-account-border,#dbe4ff)
+}
 @media(forced-colors:active){.ui-account-shell .ui-account-mobile-navigation-toggle{border-color:ButtonText}.ui-account-shell .ui-account-mobile-navigation-toggle:focus-visible{outline-color:Highlight}}
 
 .ui-account-shell[data-ui-account-mobile-ready].ui-account-mobile-navigation-small.ui-account-mobile-navigation-upwards.ui-account-mobile-navigation-open:is([data-ui-account-mobile-navigation=dropdown],[data-ui-account-mobile-navigation=collapsible]) .ui-account-nav{top:auto;bottom:calc(100% - var(--ui-account-mobile-toggle-height,44px) + 8px)}

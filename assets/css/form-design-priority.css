@@ -674,10 +674,10 @@
 }
 .ui-wrap .ui-auth-method-button:hover:not(:disabled):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
 .ui-wrap .ui-auth-method-button:focus-visible:not(:disabled):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  color: var(--ui-method-hover-color,var(--ui-primary,#4f46e5)) !important;
   border-color: currentColor !important;
   background: #fff !important;
   background: color-mix(in srgb,currentColor 7%,white) !important;
-  color: var(--ui-method-hover-color,var(--ui-primary,#4f46e5)) !important;
   outline: 2px solid currentColor !important;
 }
 .ui-wrap .ui-auth-method-button:active:not(:disabled):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
@@ -873,6 +873,14 @@
 }
 .ui-wrap .hmdia-form-script-notice[hidden]:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   display: none !important;
+}
+.ui-wrap .hmdia-form-noscript-notice[hidden]:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  display: none !important;
+}
+@media (scripting: enabled) {
+.ui-wrap .hmdia-form-noscript-notice:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  display: none !important;
+}
 }
 /* registration-fields.css */
 .ui-phone-country:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
@@ -2855,7 +2863,7 @@ body .hmdia-account-image-help-popover>span:where([data-hmdia-form-design],[data
   letter-spacing: normal !important;
   text-transform: none !important;
 }
-.ui-account-shell .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   appearance: none !important;
   border: 0 !important;
   background: transparent !important;
@@ -2863,15 +2871,15 @@ body .hmdia-account-image-help-popover>span:where([data-hmdia-form-design],[data
   box-shadow: none !important;
   text-decoration: none !important;
 }
-.ui-account-shell .ui-account-nav button:not(.active):hover:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
-.ui-account-shell .ui-account-nav button:not(.active):focus-visible:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):not(.active):hover:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):not(.active):focus-visible:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   background: color-mix(in srgb,var(--ui-account-nav-active-background,#4f46e5) 9%,transparent) !important;
   color: var(--ui-account-nav-text,#374151) !important;
 }
-.ui-account-shell .ui-account-nav button.active:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
-.ui-account-shell .ui-account-nav button.active:hover:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
-.ui-account-shell .ui-account-nav button.active:focus:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
-.ui-account-shell .ui-account-nav button.active:focus-visible:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:hover:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:focus:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)),
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)).active:focus-visible:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   background: var(--ui-account-nav-active-background,#4f46e5) !important;
   color: var(--ui-account-nav-active-text,#fff) !important;
 }
@@ -2953,7 +2961,7 @@ body .hmdia-account-image-help-popover>span:where([data-hmdia-form-design],[data
   text-decoration: none !important;
 }
 @media(max-width:760px) {
-.ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   width: auto !important;
 }
 }
@@ -3029,7 +3037,7 @@ body .hmdia-account-image-help-popover>span:where([data-hmdia-form-design],[data
   grid-column: 1 !important;
   grid-row: 2 !important;
 }
-.ui-account-shell .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   width: auto !important;
 }
 .ui-account-shell .ui-account-nav .ui-account-nav-action:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
@@ -4393,6 +4401,10 @@ body .hmdia-account-image-help-popover>span:where([data-hmdia-form-design],[data
 .ui-submit-spacing:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   width: 100% !important;
 }
+.ui-wrap .ui-form:is([data-ui-form="login"],[data-ui-form="register"],[data-ui-form="contact"]):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  grid-template-columns: minmax(0,1fr) !important;
+  min-width: 0 !important;
+}
 .ui-captcha-turnstile:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   width: 100% !important;
   overflow: visible !important;
@@ -4756,6 +4768,16 @@ html.ui-woo-popup-open:where([data-hmdia-form-design],[data-hmdia-form-design] *
   fill: currentColor !important;
   pointer-events: none !important;
 }
+.ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu > .ui-auth-method-button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  flex-direction: column !important;
+  gap: 5px !important;
+  min-height: 66px !important;
+}
+@container hmdia-alternative-methods (width < 320px) {
+.ui-signin-method-switcher[data-ui-alternate-methods-per-row="3"] .ui-auth-method-menu > .ui-auth-method-button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  padding-inline: 4px !important;
+}
+}
 @container hmdia-alternative-methods (min-width:250px) {
 .ui-signin-method-switcher:is([data-ui-alternate-methods-per-row="2"],[data-ui-alternate-methods-per-row="3"]) .ui-auth-method-menu > .ui-auth-method-button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   flex-direction: column !important;
@@ -4782,6 +4804,16 @@ html.ui-woo-popup-open:where([data-hmdia-form-design],[data-hmdia-form-design] *
   display: grid !important;
   gap: 8px !important;
   margin-top: 8px !important;
+}
+.ui-form:is([data-ui-form="login"], [data-ui-form="register"], [data-ui-form="contact"]) .ui-captcha-turnstile:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  container: hmdia-turnstile-slot / inline-size !important;
+}
+@container hmdia-turnstile-slot (width < 300px) {
+.ui-form .ui-captcha-turnstile > [data-ui-captcha="turnstile"]:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+  width: 150px !important;
+  max-width: 100% !important;
+  margin-inline: auto !important;
+}
 }
 /* registration-fields.css */
 .ui-phone-field:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
@@ -6149,7 +6181,7 @@ body .hmdia-account-image-help-popover:where([data-hmdia-form-design],[data-hmdi
   border: 1px solid var(--ui-account-border,#dbe4ff) !important;
   border-radius: calc(var(--ui-account-radius,16px) - 4px) !important;
 }
-.ui-account-shell .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   display: flex !important;
   align-items: center !important;
   gap: 9px !important;
@@ -6441,7 +6473,7 @@ body .hmdia-account-image-help-popover:where([data-hmdia-form-design],[data-hmdi
   flex-direction: row !important;
   overflow: auto !important;
 }
-.ui-account-layout-horizontal .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-layout-horizontal .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   width: auto !important;
   white-space: nowrap !important;
 }
@@ -6460,7 +6492,7 @@ body .hmdia-account-image-help-popover:where([data-hmdia-form-design],[data-hmdi
   flex-direction: row !important;
   overflow: auto !important;
 }
-.ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   white-space: nowrap !important;
 }
 .ui-account-nav .dashicons:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
@@ -6776,7 +6808,7 @@ body .hmdia-account-image-help-popover:where([data-hmdia-form-design],[data-hmdi
 .ui-account-nav:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *))::-webkit-scrollbar {
   display: none !important;
 }
-.ui-account-shell .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   flex: 0 0 auto !important;
   min-height: 40px !important;
   padding: 10px 12px !important;
@@ -6866,7 +6898,7 @@ body .hmdia-account-image-help-popover:where([data-hmdia-form-design],[data-hmdi
 .ui-account-nav:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   border-radius: 10px !important;
 }
-.ui-account-shell .ui-account-nav button:where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
+.ui-account-shell .ui-account-nav :is(button, :where(.ui-account-nav-tab)):where([data-hmdia-form-design],[data-hmdia-form-design] *):not(:where(.ui-account-custom-content :not([data-hmdia-form-design],.ui-account-custom-content [data-hmdia-form-design] *),.ui-captcha *)) {
   min-height: 38px !important;
   padding: 9px 10px !important;
   font-size: 14px !important;

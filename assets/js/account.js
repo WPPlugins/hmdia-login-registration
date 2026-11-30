@@ -310,11 +310,18 @@
             });
             var tabs = root.querySelectorAll('[data-ui-account-tab]');
             var panels = root.querySelectorAll('[data-ui-account-panel]');
+            var routedTabs = Array.from(root.querySelectorAll('a[data-ui-account-tab][href]'));
+            var externalRouter = root.hasAttribute('data-ui-account-external-router');
             function activate(name) {
                 tabs.forEach(function (btn) {
                     var active = btn.getAttribute('data-ui-account-tab') === name;
                     btn.classList.toggle('active', active);
-                    btn.setAttribute('aria-selected', active ? 'true': 'false');
+                    if (btn.hasAttribute('href')) {
+                        if (active) btn.setAttribute('aria-current', 'page');
+                        else btn.removeAttribute('aria-current');
+                    } else {
+                        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                    }
                 });
                 panels.forEach(function (panel) {
                     var active = panel.getAttribute('data-ui-account-panel') === name;
@@ -329,8 +336,33 @@
                 }
             }
             tabs.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    activate(btn.getAttribute('data-ui-account-tab'));
+                btn.addEventListener('click', function (event) {
+                    var section = btn.getAttribute('data-ui-account-tab');
+                    if (!btn.hasAttribute('href')) {
+                        activate(section);
+                        return;
+                    }
+                    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if (btn.href === window.location.href) {
+                        event.preventDefault();
+                        activate(section);
+                        return;
+                    }
+                    if (externalRouter) {
+                        var handled = !root.dispatchEvent(new CustomEvent('hmdia-account-route-request', {
+                            cancelable: true,
+                            detail: { link: btn }
+                        }));
+                        if (handled) event.preventDefault();
+                        return;
+                    }
+                    try {
+                        window.history.pushState(window.history.state, '', btn.href);
+                    } catch (error) {
+                        return;
+                    }
+                    event.preventDefault();
+                    activate(section);
                 });
             });
             root.addEventListener('click', function (e) {
@@ -345,12 +377,38 @@
             var requestedSection = query.get('sav_account_section') || '';
             var forcedSection = !forcedSecurity && /^[A-Za-z0-9_-]+$/.test(requestedSection) && root.querySelector('[data-ui-account-tab="' + requestedSection + '"]');
             if (forcedSection) activate(requestedSection);
-            if (!forcedSecurity && !forcedSection && rootIndex === 0 && tabs.length) {
+            if (!forcedSecurity && !forcedSection && !root.hasAttribute('data-ui-account-requested-section') && rootIndex === 0 && tabs.length) {
                 try {
                     var saved = window.sessionStorage.getItem('savAccountSection');
                     if (saved && root.querySelector('[data-ui-account-tab="' + saved + '"]')) activate(saved);
                 } catch (e) {
                 }
+            }
+            if (routedTabs.length) {
+                var initialUrl = window.location.href;
+                var initialPanel = root.querySelector('[data-ui-account-panel]:not([hidden])');
+                function applyAccountLocation() {
+                    var location = new URL(window.location.href);
+                    var target = routedTabs.find(function (tab) {
+                        var url = new URL(tab.href);
+                        return url.pathname.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '')
+                            && (!url.search || url.search === location.search);
+                    });
+                    if (target) {
+                        var legacy = location.searchParams.get('sav_account_section') || '';
+                        if (location.searchParams.get('sav_enroll_2fa') === '1' && root.querySelector('[data-ui-account-tab="security"]')) {
+                            activate('security');
+                        } else if (/^[A-Za-z0-9_-]+$/.test(legacy) && root.querySelector('[data-ui-account-tab="' + legacy + '"]')) {
+                            activate(legacy);
+                        } else {
+                            activate(target.getAttribute('data-ui-account-tab'));
+                        }
+                    } else if (!externalRouter && initialPanel && initialUrl === location.href) {
+                        activate(initialPanel.getAttribute('data-ui-account-panel'));
+                    }
+                }
+                if (externalRouter) root.addEventListener('hmdia-account-route-change', applyAccountLocation);
+                else window.addEventListener('popstate', applyAccountLocation);
             }
             root.querySelectorAll('[data-ui-account-avatar-form]').forEach(function (avatarForm) {
                 if (typeof window.FormData !== 'function' || typeof window.fetch !== 'function') return;
@@ -485,27 +543,18 @@
                 HMDIA_Registration_Compat.formReady(profileForm);
             });
             var passwordForms = root.querySelectorAll('[data-ui-account-password-form]');
-            var passwordNoticeKey = 'hmdiaPasswordChanged:' + window.location.pathname + ':' + rootIndex;
+            function passwordNoticeKey() {
+                return 'hmdiaPasswordChanged:' + window.location.pathname + ':' + rootIndex;
+            }
             try {
-                if (window.sessionStorage.getItem(passwordNoticeKey)) {
-                    window.sessionStorage.removeItem(passwordNoticeKey);
+                if (window.sessionStorage.getItem(passwordNoticeKey())) {
+                    window.sessionStorage.removeItem(passwordNoticeKey());
                     if (!forcedSecurity && root.querySelector('[data-ui-account-tab="password"]')) activate('password');
                     message(root.querySelector('[data-ui-account-password-message]'), HMDIA_Login_Account.strings.passwordChanged, true);
                 }
             } catch (e) {
             }
             passwordForms.forEach(function (passwordForm) {
-                var newPass = passwordForm.querySelector('[data-ui-new-password]');
-                var strength = passwordForm.querySelector('[data-ui-password-strength]') || root.querySelector('[data-ui-password-strength]');
-                if (newPass && strength) newPass.addEventListener('input', function () {
-                    var v = newPass.value;
-                    var score = 0;
-                    if (v.length >= 8) score ++;
-                    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score ++;
-                    if (/\d/.test(v)) score ++;
-                    if (/[^A-Za-z0-9]/.test(v)) score ++;
-                    strength.className = 'ui-password-strength ' +(score <= 1 ? 'is-weak': score === 2 ? 'is-fair': score === 3 ? 'is-good': 'is-strong');
-                });
                 passwordForm.addEventListener('submit', function (e) {
                     e.preventDefault();
                     var msg = passwordForm.parentNode.querySelector('[data-ui-account-password-message]') || root.querySelector('[data-ui-account-password-message]');
@@ -524,10 +573,9 @@
                         if (res.success) {
                             passwordForm.reset();
                             hidePasswordFields(passwordForm);
-                            if (strength) strength.className = 'ui-password-strength';
                             if (res.data && res.data.signed_in) {
                                 try {
-                                    window.sessionStorage.setItem(passwordNoticeKey, '1');
+                            window.sessionStorage.setItem(passwordNoticeKey(), '1');
                                 } catch (e) {
                                 }
                                 // The replacement session needs fresh nonces for every account form.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.2.9
+ * Version: 2.3.0
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,8 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.2.9' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.3.0' );
+define( 'HMDIA_REGISTRATION_WOO_ACCOUNT_NAV_API_VERSION', 1 );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HMDIA_REGISTRATION_URL', plugin_dir_url( __FILE__ ) );
@@ -75,6 +76,34 @@ function hmdia_registration_enqueue_browser_compat() {
     wp_enqueue_script( 'hmdia-registration-form-notice', HMDIA_REGISTRATION_URL . 'assets/js/form-notice.js', array(), $notice_version, true );
     $version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . 'assets/js/compat.js' ), 0, 12 );
     wp_enqueue_script( 'hmdia-registration-browser-compat', HMDIA_REGISTRATION_URL . 'assets/js/compat.js', array( 'wp-polyfill' ), $version, true );
+}
+
+/** Share password feedback between the frontend authentication and Account forms. */
+function hmdia_registration_enqueue_password_feedback() {
+    $handle = 'hmdia-registration-password-feedback';
+    if ( wp_script_is( $handle, 'enqueued' ) ) {
+        return;
+    }
+    $css = 'assets/css/password-feedback.css';
+    $js  = 'assets/js/password-feedback.js';
+    $css_version = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . $css ), 0, 12 );
+    $js_version  = HMDIA_REGISTRATION_VERSION . '.' . substr( (string) md5_file( HMDIA_REGISTRATION_DIR . $js ), 0, 12 );
+    wp_enqueue_style( $handle, HMDIA_REGISTRATION_URL . $css, array( 'hmdia-registration-form-design' ), $css_version );
+    wp_enqueue_script( $handle, HMDIA_REGISTRATION_URL . $js, array(), $js_version, true );
+    wp_localize_script(
+        $handle,
+        'HMDIA_Registration_Password_Feedback',
+        array(
+            'weak'     => __( 'Very weak', 'hmdia-login-registration' ),
+            'moderate' => __( 'Medium', 'hmdia-login-registration' ),
+            'strong'   => __( 'Strong', 'hmdia-login-registration' ),
+            /* translators: %s: password strength label. */
+            'status'   => __( 'Password strength: %s', 'hmdia-login-registration' ),
+            'title'    => __( 'Password too short', 'hmdia-login-registration' ),
+            'dismiss'  => __( 'OK', 'hmdia-login-registration' ),
+            'meterEnabled' => (bool) HMDIA_Registration_Settings::get( 'reg_show_password_strength' ),
+        )
+    );
 }
 
 /** Shared calendar labels for public forms and isolated builder previews. */
@@ -170,6 +199,7 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-access.ph
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-password-policy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-diagnostics.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-account-routes.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-login-security.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-two-factor-policy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-email-two-factor.php';

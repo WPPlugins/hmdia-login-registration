@@ -189,8 +189,8 @@
             queueHeight();
         }
         window.addEventListener('message', function (event) {
-            if (event.source === window.parent && event.data && event.data.type === 'savAccountPreviewTab' && event.data.tab === 'password') {
-                activateAccountTab('password');
+            if (event.source === window.parent && event.data && event.data.type === 'savAccountPreviewTab' && typeof event.data.tab === 'string') {
+                activateAccountTab(event.data.tab);
             }
         });
         root.addEventListener('click', function (event) {
@@ -218,6 +218,7 @@
             event.preventDefault();
             var key = tab.getAttribute('data-ui-account-preview-tab');
             activateAccountTab(key);
+            window.parent.postMessage({ type: 'savAccountPreviewTabSelected', tab: key }, '*');
         });
     }
     window.addEventListener('load', queueHeight);

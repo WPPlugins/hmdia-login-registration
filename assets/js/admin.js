@@ -671,6 +671,7 @@
     // moved into the dedicated License & Addons tab.
     var requested = window.location.hash.replace('#', '');
     var requestedDesign = /^forms-design(?:\/([a-z0-9][a-z0-9_-]{0,63}))?$/.exec(requested);
+    var requestedAccount = /^account(?:\/([a-z0-9][a-z0-9_-]{0,63}))?$/.exec(requested);
     var requestedContactWebhooks = requested === 'forms-contact-webhooks';
     var legacyToolsSections = { shortcodes: 'shortcodes', css: 'shortcodes', 'tools-diagnostics': 'diagnostics' };
     if (requestedDesign) {
@@ -678,7 +679,7 @@
       requested = 'forms';
     } else if (requested === 'license') {
       requested = 'addons';
-    } else if (requested === 'account') {
+    } else if (requestedAccount) {
       initialFormDesignerSource = 'account';
       requested = 'forms';
     } else if (requestedContactWebhooks || (requested === 'forms' && transferParams.has('hmdia_contact_form'))) {
@@ -688,7 +689,7 @@
       activateToolsSection(legacyToolsSections[requested]);
       requested = 'tools';
     }
-    activate(requested || 'general', !!requested && !requestedDesign && !requestedContactWebhooks);
+    activate(requested || 'general', !!requested && !requestedDesign && !requestedAccount && !requestedContactWebhooks);
 
     var importSettingsForm = document.getElementById('sav-import-settings-form');
     if (importSettingsForm) {
@@ -3491,6 +3492,9 @@
       if (name !== 'contact' && window.location.hash === '#forms-contact-webhooks' && window.history.replaceState) {
         window.history.replaceState(null, '', '#forms');
       }
+      if (name !== 'account' && /^#account(?:\/|$)/.test(window.location.hash) && window.history.replaceState) {
+        window.history.replaceState(null, '', '#forms');
+      }
     }
     formDesignerTabs.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -5886,6 +5890,10 @@
           var designTab = activeInput && activeInput.value === 'forms' && settingsForm.querySelector('[data-sav-forms-workbench][data-active-form="design-templates"] [data-sav-design-template-tab][aria-current="page"]');
           designReturn.value = designTab ? designTab.getAttribute('data-sav-design-template-tab') : '';
         }
+        var accountReturn = settingsForm.querySelector('[data-hmdia-account-return]');
+        var accountTab = activeInput && activeInput.value === 'forms' && settingsForm.querySelector('[data-sav-forms-workbench][data-active-form="account"] [data-account-settings-tab][aria-selected="true"]');
+        var accountSection = accountTab ? accountTab.getAttribute('data-account-settings-tab') : '';
+        if (accountReturn) accountReturn.value = accountSection;
 
         if (!mainSaveButton) return;
         var resetInput = settingsForm.querySelector('[data-sav-reset-section-input]');
@@ -5983,6 +5991,8 @@
             document.dispatchEvent(new CustomEvent('sav:settings-saved', { detail: { design_state: result.data && result.data.design_state } }));
             if (designReturn && designReturn.value && window.history.replaceState) {
               window.history.replaceState(null, '', '#forms-design/' + encodeURIComponent(designReturn.value));
+            } else if (accountSection && window.history.replaceState) {
+              window.history.replaceState(null, '', '#account/' + encodeURIComponent(accountSection));
             }
             if (mainSaveFeedbackKey) {
               try { window.sessionStorage.setItem(mainSaveFeedbackKey, String(Date.now() + 30000)); } catch (error) {}
@@ -6521,8 +6531,9 @@
       var previewFrame = accountDesigner.querySelector('[data-sav-account-preview-frame]');
       var previewLoading = accountDesigner.querySelector('[data-sav-account-preview-loading]');
       var previewDeviceButtons = accountDesigner.querySelectorAll('[data-sav-account-preview-device]');
+      var previewZoomButtons = accountDesigner.querySelectorAll('[data-sav-account-preview-zoom]');
       var previewNaturalHeight = 760;
-      var previewZoomMode = 'fit';
+      var previewZoomPercent = 75;
       var previewExpandButton = accountDesigner.querySelector('[data-sav-account-preview-expand]');
       var previewModal = accountDesigner.querySelector('[data-sav-account-preview-modal]');
       var previewModalDialog = accountDesigner.querySelector('[data-sav-account-preview-modal-dialog]');
@@ -6534,13 +6545,23 @@
       var previewRequestController = null;
 
       var navigationBuilder = accountDesigner.querySelector('[data-sav-account-navigation-builder]');
-      var previewPasswordTabRequested = false;
+      var previewActiveTab = '';
 
-      function showPasswordPreview(frame) {
-        if (previewPasswordTabRequested && frame && frame.contentWindow) {
-          frame.contentWindow.postMessage({ type: 'savAccountPreviewTab', tab: 'password' }, '*');
+      function restoreAccountPreviewTab(frame) {
+        if (previewActiveTab && frame && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'savAccountPreviewTab', tab: previewActiveTab }, '*');
         }
       }
+
+      window.addEventListener('message', function (event) {
+        if (!event.data || event.data.type !== 'savAccountPreviewTabSelected' || typeof event.data.tab !== 'string') return;
+        var accountFrames = [previewFrame, previewModalFrame];
+        if (savExpandedPreview.sourceFrame === previewFrame) accountFrames.push(savExpandedPreview.frame);
+        if (accountFrames.some(function (frame) { return frame && frame.contentWindow === event.source; })) {
+          previewActiveTab = event.data.tab;
+        }
+      });
+
       var navigationRows = navigationBuilder ? navigationBuilder.querySelector('[data-sav-account-navigation-rows]') : null;
       var customIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-nav-row]').length : 0;
       var customButtonIndex = navigationRows ? navigationRows.querySelectorAll('[data-sav-account-custom-button-row]').length : 0;
@@ -6561,12 +6582,14 @@
       }
       accountTabs.forEach(function (button) {
         button.addEventListener('click', function () {
-          activateAccountDesignerSection(button.getAttribute('data-account-settings-tab'));
+          var section = button.getAttribute('data-account-settings-tab');
+          activateAccountDesignerSection(section);
+          if (window.history.replaceState) window.history.replaceState(null, '', '#account/' + encodeURIComponent(section));
         });
       });
       var storedSection = 'general';
       try { storedSection = savReadViewState('savAccountDesignerSection') || 'general'; } catch (e) {}
-      activateAccountDesignerSection(storedSection);
+      activateAccountDesignerSection((requestedAccount && requestedAccount[1]) || accountDesigner.getAttribute('data-account-settings-start') || storedSection);
 
       function previewSettingAllowed(name) {
         return !!name && (name.indexOf('sav[account_') === 0 || name === 'sav[passwordless_enabled]');
@@ -6717,6 +6740,10 @@
           }
           if (current && optionSvg) current.innerHTML = optionSvg.innerHTML;
           var iconRow = activeAccountIconTrigger.closest('[data-sav-account-builder-row]');
+          var summaryIcon = iconRow && iconRow.querySelector('.sav-account-row-summary-icon');
+          if (summaryIcon && current && current.firstElementChild) {
+            summaryIcon.replaceChildren(current.firstElementChild.cloneNode(true));
+          }
           if (iconRow && iconRow.getAttribute('data-sav-account-kind') === 'logout' && optionSvg) {
             var logoutPreviewIcon = iconRow.querySelector('.sav-account-logout-preview svg');
             if (logoutPreviewIcon) logoutPreviewIcon.outerHTML = optionSvg.innerHTML;
@@ -6754,22 +6781,28 @@
         // (1.44x the original fit baseline) while retaining the compact fitted canvas.
         var previewScaleBoost = previewDeviceMode === 'mobile' ? 1 : 1.44;
         var baseWidth = Math.max(previewDeviceMode === 'mobile' ? 390 : 760, accountPreviewBaseWidth() / previewScaleBoost);
-        var stageWidth = Math.max(280, previewStage.clientWidth || previewStage.getBoundingClientRect().width || baseWidth);
+        var stageWidth = previewStage.clientWidth || baseWidth;
         var inset = 24;
-        var availableWidth = Math.max(240, stageWidth - inset);
-        var scale = Math.min(1, availableWidth / baseWidth);
-        previewFrame.style.width = baseWidth + 'px';
-        previewFrame.style.maxWidth = 'none';
+        var availableWidth = Math.max(1, stageWidth - inset);
+        // Keep the device layout width stable and use the fitted view as 100%.
+        var scale = Math.min(1, availableWidth / baseWidth) * (previewZoomPercent / 100);
+        previewFrame.style.setProperty('width', baseWidth + 'px', 'important');
+        previewFrame.style.setProperty('max-width', 'none', 'important');
         previewFrame.style.height = naturalHeight + 'px';
         previewFrame.style.transformOrigin = 'top center';
         previewFrame.style.transform = 'translateX(-50%) scale(' + scale.toFixed(4) + ')';
         previewStage.style.height = Math.ceil((naturalHeight * scale) + inset) + 'px';
-        previewStage.setAttribute('data-preview-zoom', previewZoomMode);
+        previewStage.setAttribute('data-preview-zoom', String(previewZoomPercent));
         previewStage.style.setProperty('--sav-account-preview-fit-scale', scale.toFixed(4));
       }
 
-      function activatePreviewZoom() {
-        previewZoomMode = 'fit';
+      function activatePreviewZoom(percent) {
+        previewZoomPercent = percent;
+        previewZoomButtons.forEach(function (button) {
+          var active = Number(button.getAttribute('data-sav-account-preview-zoom')) === percent;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
         window.requestAnimationFrame(applyPreviewZoom);
       }
 
@@ -6823,7 +6856,7 @@
 
       if (previewFrame) {
         previewFrame.addEventListener('load', function () {
-          showPasswordPreview(previewFrame);
+          restoreAccountPreviewTab(previewFrame);
           if (previewLoading) previewLoading.hidden = true;
           window.requestAnimationFrame(applyPreviewZoom);
         });
@@ -6837,17 +6870,22 @@
       }
 
       if (previewModalFrame) {
-        previewModalFrame.addEventListener('load', function () { showPasswordPreview(previewModalFrame); });
+        previewModalFrame.addEventListener('load', function () { restoreAccountPreviewTab(previewModalFrame); });
       }
       document.addEventListener('load', function (event) {
         if (savExpandedPreview.sourceFrame === previewFrame && event.target === savExpandedPreview.frame) {
-          showPasswordPreview(savExpandedPreview.frame);
+          restoreAccountPreviewTab(savExpandedPreview.frame);
         }
       }, true);
 
       previewDeviceButtons.forEach(function (button) {
         button.addEventListener('click', function () {
           activatePreviewDevice(button.getAttribute('data-sav-account-preview-device'));
+        });
+      });
+      previewZoomButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          activatePreviewZoom(Number(button.getAttribute('data-sav-account-preview-zoom')));
         });
       });
       if (previewExpandButton && !previewExpandButton.hasAttribute('data-sav-preview-expand')) previewExpandButton.addEventListener('click', openAccountPreviewModal);
@@ -6865,7 +6903,6 @@
       if (mobileAccountAdmin) storedDevice = 'mobile';
       activatePreviewDevice(storedDevice);
 
-      activatePreviewZoom();
       window.addEventListener('resize', function () {
         applyPreviewZoom();
         if (previewModalOpen) sizeAccountPreviewModal();
@@ -6930,13 +6967,110 @@
       }
 
       function finishAccountNavigationChange(focusHandle) {
+        compactAccountRows(true);
         reindexAccountNavigation();
         scheduleRealAccountPreview();
         if (focusHandle && typeof focusHandle.focus === 'function') focusHandle.focus();
       }
 
+      function compactAccountRows(openNew) {
+        if (!navigationBuilder || !window.HMDIA_Registration_Admin || !HMDIA_Registration_Admin.accountRowText) return;
+        var labels = HMDIA_Registration_Admin.accountRowText;
+        navigationBuilder.querySelectorAll('[data-sav-account-builder-row]:not(.sav-account-compact-row, .sav-account-compact-separator)').forEach(function (row) {
+          var kind = row.getAttribute('data-sav-account-kind');
+          var handle = row.querySelector('.sav-account-nav-drag-handle');
+          if (!handle) return;
+          if (kind === 'separator') {
+            row.classList.add('sav-account-compact-separator');
+            return;
+          }
+          var iconField = row.querySelector('[data-sav-account-icon-field]');
+          var label = row.querySelector('input[type="text"]:not([readonly])');
+          if (!iconField || !label) return;
+          var active = row.querySelector('.sav-account-builder-active');
+          var remove = row.querySelector('[data-sav-account-row-remove]');
+          var header = document.createElement('div');
+          var icon = document.createElement('span');
+          var title = document.createElement('strong');
+          var actions = document.createElement('span');
+          var edit = document.createElement('button');
+          var editIcon = document.createElement('span');
+          var panel = document.createElement('div');
+          var sourceIcon = iconField.querySelector('[data-sav-account-icon-current] svg');
+          var activeInput = active && active.querySelector('input[type="checkbox"]');
+          header.className = 'sav-account-row-header';
+          icon.className = 'sav-account-row-summary-icon';
+          icon.setAttribute('aria-hidden', 'true');
+          if (sourceIcon) icon.append(sourceIcon.cloneNode(true));
+          title.className = 'sav-account-row-title';
+          actions.className = 'sav-account-row-actions';
+          panel.className = 'sav-account-row-editor';
+          panel.id = newAccountItemId('account_editor');
+          edit.type = 'button';
+          edit.className = 'sav-account-row-edit';
+          edit.setAttribute('aria-controls', panel.id);
+          editIcon.setAttribute('aria-hidden', 'true');
+          edit.append(editIcon);
+          header.append(handle, icon, title, actions);
+          if (active) {
+            active.firstElementChild.classList.add('screen-reader-text');
+            actions.append(active);
+          }
+          if (remove) actions.append(remove);
+          actions.append(edit);
+          Array.from(row.children).forEach(function (child) {
+            if (child.matches('.sav-field, [data-sav-account-icon-field]')) panel.append(child);
+          });
+          row.classList.add('sav-account-compact-row');
+          row.append(header, panel);
+
+          function updateSummary() {
+            var name = label.value.trim() || labels.untitled;
+            var action = (panel.hidden ? labels.edit : labels.done).replace('%s', name);
+            title.textContent = name;
+            edit.setAttribute('aria-label', action);
+            edit.title = action;
+            if (activeInput) activeInput.setAttribute('aria-label', labels.active.replace('%s', name));
+          }
+
+          function showEditor(open) {
+            panel.hidden = !open;
+            row.classList.toggle('sav-account-row-open', open);
+            edit.setAttribute('aria-expanded', String(open));
+            editIcon.className = 'dashicons dashicons-' + (open ? 'yes-alt' : 'edit');
+            updateSummary();
+          }
+
+          label.addEventListener('input', updateSummary);
+          edit.addEventListener('click', function () { showEditor(panel.hidden); });
+          showEditor(openNew && (kind === 'nav' || kind === 'button'));
+        });
+      }
+
       if (navigationRows) {
         var draggedAccountRow = null;
+        var separatorAdd = navigationBuilder.querySelector('[data-sav-account-add-separator]');
+        var separatorTemplate = navigationBuilder.querySelector('[data-sav-account-separator-template]');
+        var separatorLimit = separatorAdd ? Number(separatorAdd.getAttribute('data-sav-account-add-separator')) : 0;
+
+        function updateSeparatorButton() {
+          if (separatorAdd) {
+            separatorAdd.disabled = navigationRows.querySelectorAll('[data-sav-account-kind="separator"]').length >= separatorLimit;
+          }
+        }
+
+        if (separatorAdd && separatorTemplate) {
+          updateSeparatorButton();
+          separatorAdd.addEventListener('click', function () {
+            var row = separatorTemplate.content.firstElementChild.cloneNode(true);
+            var token = 'separator:' + newAccountItemId('divider');
+            row.setAttribute('data-sav-account-order-token', token);
+            row.querySelector('[data-sav-account-order-input]').value = token;
+            navigationRows.appendChild(row);
+            finishAccountNavigationChange(row.querySelector('[data-sav-account-nav-drag-handle]'));
+            updateSeparatorButton();
+          });
+        }
 
         navigationRows.addEventListener('dragstart', function (event) {
           var handle = event.target.closest('[data-sav-account-nav-drag-handle]');
@@ -6987,11 +7121,14 @@
           var remove = event.target.closest('[data-sav-account-row-remove]');
           if (!remove) return;
           var row = remove.closest('[data-sav-account-builder-row]');
-          if (!row || (row.getAttribute('data-sav-account-kind') !== 'nav' && row.getAttribute('data-sav-account-kind') !== 'button')) return;
+          var kind = row && row.getAttribute('data-sav-account-kind');
+          if (['nav', 'button', 'separator'].indexOf(kind) === -1) return;
           row.remove();
-          finishAccountNavigationChange();
+          if (kind === 'separator') updateSeparatorButton();
+          finishAccountNavigationChange(kind === 'separator' ? separatorAdd : null);
         });
 
+        compactAccountRows(false);
         reindexAccountNavigation();
       }
 
@@ -7028,10 +7165,10 @@
         var target = event.target;
         var name = target && target.getAttribute ? target.getAttribute('name') : '';
         if (!previewSettingAllowed(name)) return;
-        if (name === 'sav[account_require_current_password]') {
-          previewPasswordTabRequested = true;
-          showPasswordPreview(previewFrame);
-          if (previewModalOpen) showPasswordPreview(previewModalFrame);
+        if (name === 'sav[account_allow_email_change]') {
+          previewActiveTab = 'profile';
+        } else if (name === 'sav[account_require_current_password]') {
+          previewActiveTab = 'password';
         }
         if (name === 'sav[account_max_width_unit]') {
           syncAccountWidthConstraints(true);
