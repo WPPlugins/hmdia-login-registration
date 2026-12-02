@@ -1,3 +1,15 @@
+# 2.3.1
+
+- Make new Form Builder forms fill their available width by default and preserve saved template widths.
+- Improve column stacking on small screens and in narrow layouts for Registration and Form Builder, including their previews.
+- Add inline validation errors, country-aware phone checks, and stricter email, number, date, and website validation.
+- Show email and phone format errors when visitors leave those fields. Use digits only in phone inputs and choose the calling code separately.
+- Format phone numbers as users type and enforce the selected country's digit limit without an extra error message.
+- Set the initial height of each Form Builder textarea in rows.
+- Replace browser validation popups with inline field errors in Registration and Form Builder.
+- Add minimum, maximum, and step settings to Form Builder number fields.
+- Fit the horizontal Turnstile widget in narrow forms when space permits.
+
 # 2.3.0
 
 - Manage WooCommerce Customer Accounts navigation in the Account designer and see it in Preview.

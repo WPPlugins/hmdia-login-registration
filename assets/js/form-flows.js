@@ -48,9 +48,12 @@
       if (!Array.isArray(options) || options.length > 300) return null;
       var cleanOptions = [];
       for (var j = 0; j < options.length; j++) { var option = text(options[j], 500, 500); if (option === null) return null; if (cleanOptions.indexOf(option) === -1) cleanOptions.push(option); }
-      fields[field.key] = { key: field.key, type: field.type, options: cleanOptions, multiple: field.type === 'multiselect' || field.type === 'checkbox' && cleanOptions.length > 0, controller: !!field.controller && controllerTypes.indexOf(field.type) !== -1, conditional: !!field.conditional && ['password'].indexOf(field.type) === -1 };
+      fields[field.key] = { key: field.key, type: field.type, options: cleanOptions, multiple: field.type === 'multiselect' || field.type === 'checkbox' && cleanOptions.length > 0, controller: !!field.controller && controllerTypes.indexOf(field.type) !== -1, conditional: !!field.conditional && ['password'].indexOf(field.type) === -1, parentGroup: field.parent_group || '' };
     }
-    return fields;
+    return Object.keys(fields).every(function (key) {
+      var parent = fields[key].parentGroup;
+      return !parent || typeof parent === 'string' && own(fields, parent) && fields[parent].type === 'group';
+    }) ? fields : null;
   }
   function cleanConditions(conditions, fields) {
     var clean = Object.create(null), total = 0;
@@ -83,9 +86,12 @@
     var state = Object.create(null);
     function visit(key) {
       if (state[key] === 1) return false;
-      if (state[key] === 2 || !own(clean, key)) return true;
+      if (state[key] === 2) return true;
       state[key] = 1;
-      for (var n = 0; n < clean[key].rules.length; n++) if (!visit(clean[key].rules[n].field)) return false;
+      var parent = fields[key].parentGroup;
+      if (parent && !visit(parent)) return false;
+      var rules = own(clean, key) ? clean[key].rules : [];
+      for (var n = 0; n < rules.length; n++) if (!visit(rules[n].field)) return false;
       state[key] = 2; return true;
     }
     return Object.keys(clean).every(visit) ? clean : null;
@@ -100,6 +106,8 @@
     var values = Object.create(null), active = Object.create(null), invalid = false;
     function visible(key) {
       if (own(active, key)) return active[key];
+      var parent = fields[key].parentGroup;
+      if (parent && !visible(parent)) { active[key] = false; return false; }
       if (!own(clean, key)) { active[key] = true; return true; }
       var group = clean[key], results = group.rules.map(function (rule) {
         if (!visible(rule.field)) return false;
@@ -119,7 +127,7 @@
       return active[key];
     }
     var selected = allKeys.filter(visible);
-    return invalid ? allKeys : selected;
+    return invalid && !schema.some(function (field) { return field.type === 'group'; }) ? allKeys : selected;
   }
   function controlsFor(form, field, row) {
     var names = [field.name, field.name + '[]'];
@@ -154,10 +162,14 @@
     if (!stepped && !hasConditions) return;
     var form = marker.closest('form,[data-ui-contact-preview-form]');
     if (!form) return;
-    var rows = [], seen = [], id = 'hmdia-pro-form-flow-' + (++serial), current = 1, currentSteps = [], savedControls = new Map(), savedRows = new Map();
+    var rows = [], groups = [], seen = [], id = 'hmdia-pro-form-flow-' + (++serial), current = 1, currentSteps = [], savedControls = new Map(), savedRows = new Map();
     config.fields.forEach(function (field) {
       var row = rowFor(form, field), step = Number(config.assignments[field.key]);
       if (!row || seen.indexOf(row) !== -1) return;
+      if (field.type === 'group') {
+        groups.push({ key: field.key, row: row });
+        return;
+      }
       if (!Number.isInteger(step) || step < 1 || step > config.steps.length) step = 1;
       rows.push({ key: field.key, field: field, row: row, step: step, active: true }); seen.push(row);
     });
@@ -285,6 +297,7 @@
     }
     function updateConditions() {
       var selected = activeKeys(conditions, config.fields, values()), lostFocus = false;
+      groups.forEach(function (group) { setHidden(group.row, selected.indexOf(group.key) === -1); });
       rows.forEach(function (item) { var visible = selected.indexOf(item.key) !== -1; if (!visible && item.row.contains(document.activeElement)) lostFocus = true; conditionalVisibility(item, visible); });
       show(current, lostFocus);
     }
@@ -294,6 +307,7 @@
         if (!item.active || stepped && !all && item.step !== current) continue;
         var inputs = list(item.row, 'input,select,textarea');
         for (var j = 0; j < inputs.length; j++) {
+          if (window.HMDIA_Registration_Field_Validation) window.HMDIA_Registration_Field_Validation.prepare(inputs[j]);
           if (inputs[j].disabled || typeof inputs[j].checkValidity !== 'function' || inputs[j].checkValidity()) continue;
           show(item.step, false); inputs[j].reportValidity(); focusControl(inputs[j], item.row); return false;
         }
@@ -329,7 +343,9 @@
     var resetting = function () { window.setTimeout(function () { current = 1; updateConditions(); }, 0); };
     window.addEventListener('submit', submitting, true); window.addEventListener('click', continuing, true); form.addEventListener('invalid', invalid, true); form.addEventListener('reset', resetting); form.addEventListener('input', changed); form.addEventListener('change', changed);
     marker.hmdiaProFlow = { show: show, config: config, updateConditions: updateConditions, destroy: function () {
-      rows.forEach(function (item) { setHidden(item.row, false); conditionalVisibility(item, true); item.row.removeAttribute('data-hmdia-condition-hidden'); }); extras.concat(layouts).forEach(function (node) { setHidden(node, false); });
+      rows.forEach(function (item) { setHidden(item.row, false); conditionalVisibility(item, true); item.row.removeAttribute('data-hmdia-condition-hidden'); });
+      extras.concat(layouts).forEach(function (node) { setHidden(node, false); });
+      groups.forEach(function (group) { setHidden(group.row, false); });
       if (progress) progress.remove(); if (navigation) navigation.remove(); form.classList.remove('hmdia-pro-flow-form'); form.removeAttribute('data-hmdia-flow-current-step');
       window.removeEventListener('submit', submitting, true); window.removeEventListener('click', continuing, true); form.removeEventListener('invalid', invalid, true); form.removeEventListener('reset', resetting); form.removeEventListener('input', changed); form.removeEventListener('change', changed); marker.hmdiaProFlow = null;
     } };

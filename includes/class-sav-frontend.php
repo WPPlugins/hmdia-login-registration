@@ -134,15 +134,12 @@ class HMDIA_Registration_Frontend {
             return;
         }
 
-        $tags = array(
-            'hmdia_contact_form', 'hmdia_registration_login', 'hmdia_registration_register',
-            'hmdia_registration_auth', 'hmdia_registration_reset_password',
-            'hmdia_registration_account', 'hmdia_registration_account_profile',
-            'hmdia_registration_account_password', 'hmdia_registration_account_security',
-            'hmdia_registration_account_sessions', 'sav_login', 'sav_register', 'sav_auth',
-            'sav_reset_password', 'sav_account', 'sav_account_profile', 'sav_account_password',
-            'sav_account_security', 'sav_account_sessions',
-        );
+        $tags = array( 'hmdia_contact_form' );
+        foreach ( HMDIA_Registration_Compatibility::SHORTCODES as $tag ) {
+            if ( 'hmdia_registration_logout' !== $tag ) {
+                $tags = array_merge( $tags, HMDIA_Registration_Compatibility::shortcode_names( $tag ) );
+            }
+        }
         if ( ! preg_match_all( '/' . get_shortcode_regex( $tags ) . '/s', $content, $matches, PREG_SET_ORDER ) ) {
             return;
         }
@@ -374,6 +371,7 @@ class HMDIA_Registration_Frontend {
                 'captchaProvider'=> $external_captcha_provider,
                 'recaptchaV3SiteKey' => 'recaptcha_v3' === $external_captcha_provider ? (string) HMDIA_Registration_Settings::get( 'recaptcha_site_key' ) : '',
                 'turnstileSiteKey' => 'turnstile' === $external_captcha_provider ? (string) HMDIA_Registration_Settings::get( 'turnstile_site_key' ) : '',
+                'phoneLengthLimits' => HMDIA_Registration_Field_Validation::phone_length_limits(),
                 'captchaWooRegistration' => (bool) HMDIA_Registration_Settings::get( 'captcha_woo_registration' ),
                 'captchaWooLogin' => (bool) HMDIA_Registration_Settings::get( 'captcha_woo_login' ),
                 'captchaWooReset' => (bool) HMDIA_Registration_Settings::get( 'captcha_woo_reset' ),
@@ -384,6 +382,10 @@ class HMDIA_Registration_Frontend {
                     'working'       => __( 'Please wait…', 'hmdia-login-registration' ),
                     'genericError'  => __( 'Something went wrong. Please try again.', 'hmdia-login-registration' ),
                     'passwordMatch' => __( 'Passwords do not match.', 'hmdia-login-registration' ),
+                    'fieldEmail' => __( 'Enter a valid email address, such as name@example.com.', 'hmdia-login-registration' ),
+                    'fieldPhoneFormat' => __( 'Enter digits only. Choose the country code separately.', 'hmdia-login-registration' ),
+                    'fieldPhonePasteCountry' => __( 'Choose the country that matches the pasted calling code.', 'hmdia-login-registration' ),
+                    'fieldUrl' => __( 'Enter a complete website address starting with http:// or https://.', 'hmdia-login-registration' ),
                     'termsRequired' => __( 'Please accept the Terms & Conditions to continue.', 'hmdia-login-registration' ),
                     'showPassword'  => __( 'Show password', 'hmdia-login-registration' ),
                     'hidePassword'  => __( 'Hide password', 'hmdia-login-registration' ),
@@ -591,13 +593,13 @@ class HMDIA_Registration_Frontend {
         $posted_last = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
         $first_name = $show_first ? ( '' !== trim( $posted_first ) ? $posted_first : sanitize_text_field( $identity['given_name'] ?? '' ) ) : '';
         $last_name = $show_last ? ( '' !== trim( $posted_last ) ? $posted_last : sanitize_text_field( $identity['family_name'] ?? '' ) ) : '';
-        $phone = $show_phone && isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
-        if ( '' !== $phone ) {
-            $digits = preg_replace( '/\D+/', '', $phone );
-            $phone = $digits ? '+' . $digits : '';
-        }
         $phone_country = $show_phone && class_exists( 'HMDIA_Registration_Registration_Fields' )
             ? HMDIA_Registration_Registration_Fields::normalize_country( isset( $_POST['phone_country'] ) ? wp_unslash( $_POST['phone_country'] ) : HMDIA_Registration_Settings::get( 'reg_phone_default_country' ) ) : '';
+        $phone = $show_phone ? HMDIA_Registration_Registration_Fields::validate_phone_field( 'phone', $phone_country ) : '';
+        if ( is_wp_error( $phone ) ) {
+            $phone->add_data( array( 'required_fields' => array( 'phone' ) ) );
+            return $phone;
+        }
         $missing = array();
         if ( $show_username && ( strlen( $username ) < 3 || ! validate_username( $username ) ) ) {
             $missing[] = 'username';
@@ -624,13 +626,14 @@ class HMDIA_Registration_Frontend {
         if ( $definitions ) { $definitions = HMDIA_Registration_Registration_Fields::active_submission_definitions( $definitions, 'registration' ); }
         $custom = $definitions ? HMDIA_Registration_Registration_Fields::validate_posted_values( $definitions ) : array();
         if ( is_wp_error( $custom ) ) {
+            $field_error = $custom->get_error_data();
             $required_custom = array();
             foreach ( $definitions as $definition ) {
                 if ( ! empty( $definition['required'] ) ) {
                     $required_custom[] = HMDIA_Registration_Registration_Fields::field_name( $definition['key'] );
                 }
             }
-            $custom->add_data( array( 'required_fields' => $required_custom ?: array( 'custom_fields' ) ) );
+            $custom->add_data( array( 'required_fields' => isset( $field_error['field'] ) ? array( $field_error['field'] ) : ( $required_custom ?: array( 'custom_fields' ) ) ) );
             return $custom;
         }
         $username = $show_username ? $username : $this->username_from_email( $email );
@@ -1115,7 +1118,7 @@ class HMDIA_Registration_Frontend {
      */
     private function template_style_vars( $design, $surface ) {
         $design = HMDIA_Registration_Form_Design_Templates::sanitize_values( $design );
-        $shadow = ! empty( $design['main_shadow'] ) ? '0 18px 50px rgba(15,23,42,.10)' : 'none';
+        $shadow = HMDIA_Registration_Form_Design_Templates::shadow_css( $design );
         $values = array(
             '--ui-primary'             => $design['accent'],
             '--ui-bg'                  => $design['main_background'],
@@ -1669,7 +1672,7 @@ class HMDIA_Registration_Frontend {
                             <?php elseif ( 'last_name' === $field_token && $show_last_name ) : ?>
                                 <?php $this->input( 'last_name', __( 'Last name', 'hmdia-login-registration' ), 'text', 'family-name', $show_labels, 0, $last_required, $last_required, $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_last_name' ) : '' ); ?>
                             <?php elseif ( 'phone' === $field_token && $show_phone ) : ?>
-                                <?php if ( class_exists( 'HMDIA_Registration_Registration_Fields' ) ) { HMDIA_Registration_Registration_Fields::render_phone_field( $show_labels, $phone_required, 'phone', __( 'Phone number', 'hmdia-login-registration' ), $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_phone' ) : '' ); } else { $this->input( 'phone', __( 'Phone number', 'hmdia-login-registration' ), 'tel', 'tel', $show_labels, 0, $phone_required, $phone_required, $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_phone' ) : '' ); } ?>
+                                <?php if ( class_exists( 'HMDIA_Registration_Registration_Fields' ) ) { HMDIA_Registration_Registration_Fields::render_phone_field( $show_labels, $phone_required, 'phone', __( 'Phone number', 'hmdia-login-registration' ), $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_phone' ) : '', '', true ); } else { $this->input( 'phone', __( 'Phone number', 'hmdia-login-registration' ), 'tel', 'tel', $show_labels, 0, $phone_required, $phone_required, $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_phone' ) : '' ); } ?>
                             <?php elseif ( 'email' === $field_token && $show_email ) : ?>
                                 <?php $this->input( 'email', __( 'Email address', 'hmdia-login-registration' ), 'email', 'email', $show_labels, 0, true, true, $show_placeholders ? HMDIA_Registration_Settings::get( 'reg_placeholder_email' ) : '' ); ?>
                             <?php elseif ( 'password' === $field_token && $show_password ) : ?>
@@ -2390,7 +2393,8 @@ class HMDIA_Registration_Frontend {
         $show_confirm    = $native_woo ? false : ( $show_password && (bool) HMDIA_Registration_Settings::get( 'reg_show_password_confirm' ) );
         $requested_redirect = $this->requested_redirect_from_current_url( $auth_context );
 
-        $email      = $show_email && isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+        $email_raw  = $show_email ? ( HMDIA_Registration_Security::post_scalar( 'email' ) ?? '' ) : '';
+        $email      = sanitize_email( $email_raw );
         $username   = $show_username && isset( $_POST['username'] ) ? sanitize_user( wp_unslash( $_POST['username'] ), true ) : '';
         $first_name = $show_first_name && isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
         $last_name  = $show_last_name && isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
@@ -2432,12 +2436,17 @@ class HMDIA_Registration_Frontend {
             $custom_field_definitions = HMDIA_Registration_Registration_Fields::active_submission_definitions( $custom_field_definitions, 'registration' );
             $custom_fields = HMDIA_Registration_Registration_Fields::validate_posted_values( $custom_field_definitions );
             if ( is_wp_error( $custom_fields ) ) {
-                wp_send_json_error( array( 'message' => $custom_fields->get_error_message() ) );
+                $data = $custom_fields->get_error_data();
+                wp_send_json_error( array( 'message' => $custom_fields->get_error_message(), 'field' => $data['field'] ?? '' ) );
             }
         }
 
-        if ( $show_email && ! is_email( $email ) ) {
-            wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'hmdia-login-registration' ) ) );
+        if ( $show_email ) {
+            $email = HMDIA_Registration_Field_Validation::email( $email_raw );
+            if ( is_wp_error( $email ) || '' === $email ) {
+                $message = is_wp_error( $email ) ? $email->get_error_message() : __( 'Email address is required.', 'hmdia-login-registration' );
+                wp_send_json_error( array( 'message' => $message, 'field' => 'email' ) );
+            }
         }
         if ( $show_email && class_exists( 'HMDIA_Registration_Registration_Access' ) ) {
             $registration_access = HMDIA_Registration_Registration_Access::validate_registration( $email );
@@ -2454,8 +2463,12 @@ class HMDIA_Registration_Frontend {
         if ( $show_last_name && HMDIA_Registration_Settings::get( 'reg_required_icon_last_name' ) && '' === trim( $last_name ) ) {
             wp_send_json_error( array( 'message' => __( 'Last name is required.', 'hmdia-login-registration' ) ) );
         }
-        if ( $show_phone && HMDIA_Registration_Settings::get( 'reg_required_icon_phone' ) && '' === trim( $phone ) ) {
-            wp_send_json_error( array( 'message' => __( 'Phone number is required.', 'hmdia-login-registration' ) ) );
+        if ( $show_phone ) {
+            $phone = HMDIA_Registration_Registration_Fields::validate_phone_field( 'phone', $phone_country );
+            if ( is_wp_error( $phone ) || ( HMDIA_Registration_Settings::get( 'reg_required_icon_phone' ) && '' === $phone ) ) {
+                $message = is_wp_error( $phone ) ? $phone->get_error_message() : __( 'Phone number is required.', 'hmdia-login-registration' );
+                wp_send_json_error( array( 'message' => $message, 'field' => 'phone_local' ) );
+            }
         }
         if ( 'sms_code' === $registration_method ) {
             $phone = class_exists( 'HMDIA_Registration_SMS' ) ? HMDIA_Registration_SMS::normalize_phone( $phone ) : '';
@@ -2479,7 +2492,7 @@ class HMDIA_Registration_Frontend {
             wp_send_json_error( array( 'message' => __( 'Please accept the terms and conditions to continue.', 'hmdia-login-registration' ) ) );
         }
         if ( $show_email && email_exists( $email ) ) {
-            wp_send_json_error( array( 'message' => __( 'An account already exists with that email address.', 'hmdia-login-registration' ) ) );
+            wp_send_json_error( array( 'message' => __( 'An account already exists with that email address.', 'hmdia-login-registration' ), 'field' => 'email' ) );
         }
         if ( $show_username && username_exists( $username ) ) {
             wp_send_json_error( array( 'message' => __( 'That username is already in use.', 'hmdia-login-registration' ) ) );

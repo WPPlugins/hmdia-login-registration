@@ -448,16 +448,30 @@ final class HMDIA_Registration_Compatibility {
     }
 
     public static function canonical_shortcode( $tag ) {
-        return isset( self::SHORTCODES[ $tag ] ) ? self::SHORTCODES[ $tag ] : $tag;
+        if ( isset( self::SHORTCODES[ $tag ] ) ) {
+            return self::SHORTCODES[ $tag ];
+        }
+        if ( 0 === strpos( $tag, 'hmdia_' ) ) {
+            $long_tag = 'hmdia_registration_' . substr( $tag, strlen( 'hmdia_' ) );
+            if ( in_array( $long_tag, self::SHORTCODES, true ) ) {
+                return $long_tag;
+            }
+        }
+        return $tag;
     }
+
     public static function shortcode_names( $tag ) {
         $tag = self::canonical_shortcode( $tag );
-        $other = self::other_key( $tag, self::SHORTCODES );
-        return $other ? array( $tag, $other ) : array( $tag );
+        $legacy = self::other_key( $tag, self::SHORTCODES );
+        return $legacy ? array( $tag, 'hmdia_' . substr( $tag, strlen( 'hmdia_registration_' ) ), $legacy ) : array( $tag );
     }
 
     public static function add_shortcode( $tag, $callback ) {
-        add_shortcode( $tag, $callback );
+        $names = self::shortcode_names( $tag );
+        add_shortcode( $names[0], $callback );
+        if ( isset( $names[1] ) ) {
+            add_shortcode( $names[1], $callback );
+        }
     }
 
     public static function rewrite_legacy_shortcodes( $content ) {
@@ -470,8 +484,12 @@ final class HMDIA_Registration_Compatibility {
         return $content;
     }
     public static function has_shortcode( $content, $tag ) {
-        $other = self::other_key( $tag, self::SHORTCODES );
-        return has_shortcode( $content, $tag ) || ( $other && has_shortcode( $content, $other ) );
+        foreach ( self::shortcode_names( $tag ) as $name ) {
+            if ( has_shortcode( $content, $name ) ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function wp_next_scheduled( $hook, $args = array() ) {

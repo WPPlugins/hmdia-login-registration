@@ -116,12 +116,31 @@
     }
     var account = prefix === 'account';
     var root = account ? document.querySelector('[data-ui-account-preview]') : null;
+    var canvas = document.querySelector('body:not([data-hmdia-shortcode-preview]) > main[data-hmdia-preview-canvas]');
     var lastHeight = 0;
+    var lastNativeWidth = 0;
     var framePending = false;
+
+    function preferredWidth() {
+        var selector = account ? '[data-ui-account-preview]' : (prefix === 'contact' ? '[data-ui-contact-root]' : 'main .ui-wrap');
+        var property = account ? '--ui-account-max-width' : (prefix === 'contact' ? '--ui-contact-width' : '--ui-max');
+        var width = 0;
+        document.querySelectorAll(selector).forEach(function (element) {
+            var value = window.getComputedStyle(element).getPropertyValue(property).trim();
+            if (/^\d+(?:\.\d+)?px$/.test(value)) width = Math.max(width, parseFloat(value));
+        });
+        // Base the fit on the configured width. Reading the already fitted
+        // element would make the parent shrink the preview on every resize.
+        if (!width) return 0;
+        var viewport = prefix === 'popup' ? document.querySelector('main .ui-woo-popup') : document.body;
+        if (!viewport) return width;
+        var style = window.getComputedStyle(viewport);
+        return width + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    }
 
     function sendHeight() {
         framePending = false;
-        var content = account ? (root || document.querySelector('main')) : document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap');
+        var content = canvas || (account ? (root || document.querySelector('main')) : document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap'));
         var height = 0;
         if (content) {
             var bounds = content.getBoundingClientRect();
@@ -136,11 +155,13 @@
             height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
         }
         height = Math.min(100000, Math.max(1, Math.ceil(height)));
-        if (height === lastHeight) {
+        var nativeWidth = preferredWidth();
+        if (height === lastHeight && nativeWidth === lastNativeWidth) {
             return;
         }
         lastHeight = height;
-        var message = { type: account ? 'savAccountPreviewHeight' : 'savFormPreviewHeight', height: height };
+        lastNativeWidth = nativeWidth;
+        var message = { type: account ? 'savAccountPreviewHeight' : 'savFormPreviewHeight', height: height, nativeWidth: nativeWidth };
         if (!account) {
             message.prefix = prefix;
         }
@@ -154,6 +175,30 @@
             framePending = true;
             window.requestAnimationFrame(sendHeight);
         }
+    }
+
+    if (canvas) {
+        window.addEventListener('message', function (event) {
+            var data = event.data;
+            if (event.source !== window.parent || !data || data.type !== 'savPreviewCanvasInset' ||
+                !Number.isFinite(data.inset) || data.inset < 0 || data.inset > 100) {
+                return;
+            }
+            canvas.style.setProperty('--hmdia-preview-inset', data.inset + 'px');
+            queueHeight();
+        });
+    }
+
+    if (prefix === 'reg' || prefix === 'popup') {
+        window.addEventListener('message', function (event) {
+            var data = event.data;
+            if (event.source !== window.parent || !data || data.type !== 'savFormPreviewDevice' ||
+                (data.device !== 'desktop' && data.device !== 'mobile')) {
+                return;
+            }
+            document.body.setAttribute('data-hmdia-preview-device', data.device);
+            queueHeight();
+        });
     }
 
     // Match the public form's initial presentation without loading any sign-in
@@ -224,7 +269,7 @@
     window.addEventListener('load', queueHeight);
     window.addEventListener('resize', queueHeight);
     if (window.ResizeObserver) {
-        var observed = root || document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap') || document.querySelector('main') || document.documentElement;
+        var observed = canvas || root || document.querySelector(prefix === 'popup' ? 'main .ui-woo-popup' : 'main .ui-wrap') || document.querySelector('main') || document.documentElement;
         new ResizeObserver(queueHeight).observe(observed);
     }
     queueHeight();

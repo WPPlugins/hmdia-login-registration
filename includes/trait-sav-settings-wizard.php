@@ -119,19 +119,19 @@ trait HMDIA_Registration_Settings_Wizard {
         $definitions = array(
             'login' => array(
                 'label'     => __( 'Login', 'hmdia-login-registration' ),
-                'shortcode' => '[hmdia_registration_login]',
+                'shortcode' => '[hmdia_login]',
             ),
             'registration' => array(
                 'label'     => __( 'Registration', 'hmdia-login-registration' ),
-                'shortcode' => '[hmdia_registration_register]',
+                'shortcode' => '[hmdia_register]',
             ),
             'password_reset' => array(
                 'label'     => __( 'Password reset', 'hmdia-login-registration' ),
-                'shortcode' => '[hmdia_registration_reset_password]',
+                'shortcode' => '[hmdia_reset_password]',
             ),
             'account' => array(
                 'label'     => __( 'Account', 'hmdia-login-registration' ),
-                'shortcode' => '[hmdia_registration_account]',
+                'shortcode' => '[hmdia_account]',
             ),
         );
         $status = self::admin_auth_page_status( $settings );

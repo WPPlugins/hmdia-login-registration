@@ -379,17 +379,6 @@ class HMDIA_Registration_Registration_Fields {
         return function_exists( 'mb_substr' ) ? mb_substr( $value, 0, $length ) : substr( $value, 0, $length );
     }
 
-    private static function sanitize_number_setting( $value, $allow_any = false ) {
-        $value = trim( sanitize_text_field( (string) $value ) );
-        if ( $allow_any && 'any' === strtolower( $value ) ) {
-            return 'any';
-        }
-        if ( '' === $value ) {
-            return '';
-        }
-        return is_numeric( $value ) ? (string) ( 0 + $value ) : '';
-    }
-
     public static function allowed_upload_mimes() {
         return array(
             'jpg|jpeg|jpe' => 'image/jpeg',
@@ -464,17 +453,7 @@ class HMDIA_Registration_Registration_Fields {
                 }
             }
 
-            $min = 'number' === $type && isset( $field['min'] ) ? self::sanitize_number_setting( $field['min'] ) : '';
-            $max = 'number' === $type && isset( $field['max'] ) ? self::sanitize_number_setting( $field['max'] ) : '';
-            $step = 'number' === $type && isset( $field['step'] ) ? self::sanitize_number_setting( $field['step'], true ) : '';
-            if ( '' !== $step && 'any' !== $step && (float) $step <= 0 ) {
-                $step = '';
-            }
-            if ( '' !== $min && '' !== $max && (float) $min > (float) $max ) {
-                $tmp = $min;
-                $min = $max;
-                $max = $tmp;
-            }
+            $number = HMDIA_Registration_Field_Validation::number_settings( 'number' === $type ? $field : array() );
             $default_value = 'hidden' === $type && isset( $field['default_value'] )
                 ? self::limit_text( sanitize_text_field( $field['default_value'] ), 500 )
                 : '';
@@ -490,9 +469,9 @@ class HMDIA_Registration_Registration_Fields {
                 'required'      => ( 'hidden' !== $type && ! empty( $field['required'] ) ) ? 1 : 0,
                 'options'       => $options,
                 'options_layout' => isset( $field['options_layout'] ) && is_string( $field['options_layout'] ) && 'horizontal' === $field['options_layout'] ? 'horizontal' : 'vertical',
-                'min'           => $min,
-                'max'           => $max,
-                'step'            => $step,
+                'min'           => $number['min'],
+                'max'           => $number['max'],
+                'step'          => $number['step'],
                 'default_value'   => $default_value,
                 'default_country' => $default_country,
                 'address_parts' => self::address_parts( $field ),
@@ -740,6 +719,22 @@ class HMDIA_Registration_Registration_Fields {
         return array_values( array_unique( $keys ) );
     }
 
+    /** Called by the registration handlers after request verification. */
+    public static function validate_phone_field( $name, $default_country ) {
+        $local_name = $name . '_local';
+        $local = HMDIA_Registration_Security::post_scalar_status( $local_name, 120, $valid );
+        $raw = null === $local && $valid ? HMDIA_Registration_Security::post_scalar_status( $name, 120, $valid ) : $local;
+        $country = HMDIA_Registration_Security::post_scalar_status( $name . '_country', 2, $valid_country );
+        if ( ! $valid || ! $valid_country ) {
+            return new WP_Error( 'hmdia_field_phone_format', __( 'Enter a valid phone number and select its country.', 'hmdia-login-registration' ) );
+        }
+        $raw = $raw ?? '';
+        if ( null === $country && ( null !== $local || '+' !== substr( ltrim( $raw ), 0, 1 ) ) ) {
+            $country = $default_country;
+        }
+        return HMDIA_Registration_Field_Validation::phone( $raw, null === $country ? null : strtoupper( $country ) );
+    }
+
     public static function validate_posted_values( $definitions = null ) {
         $definitions = null === $definitions ? self::definitions() : self::sanitize_definitions( $definitions );
         $values = array();
@@ -758,54 +753,19 @@ class HMDIA_Registration_Registration_Fields {
             }
             switch ( $field['type'] ) {
                 case 'email':
-                    $value = sanitize_email( (string) $raw );
-                    if ( '' !== trim( (string) $raw ) && ! is_email( $value ) ) {
-                        return new WP_Error( 'sav_custom_email', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid email address for %s.', 'hmdia-login-registration' ), $field['label'] ) );
-                    }
+                    $value = HMDIA_Registration_Field_Validation::email( (string) $raw );
                     break;
 
                 case 'phone':
-                    $digits = preg_replace( '/\D+/', '', (string) $raw );
-                    $value = $digits ? '+' . $digits : '';
-                    if ( '' !== $value && ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) ) {
-                        return new WP_Error( 'sav_custom_phone', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid phone number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
-                    }
+                    $value = self::validate_phone_field( $name, $field['default_country'] );
                     break;
 
                 case 'number':
-                    $number_raw = trim( sanitize_text_field( is_array( $raw ) ? '' : (string) $raw ) );
-                    if ( '' !== $number_raw && ( ! is_numeric( $number_raw ) || ! is_finite( (float) $number_raw ) ) ) {
-                        return new WP_Error( 'sav_custom_number', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid number for %s.', 'hmdia-login-registration' ), $field['label'] ) );
-                    }
-                    if ( '' !== $number_raw ) {
-                        $number = (float) $number_raw;
-                        if ( '' !== $field['min'] && $number < (float) $field['min'] ) {
-                            return new WP_Error( 'sav_custom_number_min', sprintf( /* translators: 1: field label; 2: field min. */ __( '%1$s must be at least %2$s.', 'hmdia-login-registration' ), $field['label'], $field['min'] ) );
-                        }
-                        if ( '' !== $field['max'] && $number > (float) $field['max'] ) {
-                            return new WP_Error( 'sav_custom_number_max', sprintf( /* translators: 1: field label; 2: field max. */ __( '%1$s must be no more than %2$s.', 'hmdia-login-registration' ), $field['label'], $field['max'] ) );
-                        }
-                        if ( '' !== $field['step'] && 'any' !== $field['step'] ) {
-                            // The rendered number input uses the minimum as its step base, or zero without a minimum.
-                            $step       = (float) $field['step'];
-                            $base       = (float) $field['min'];
-                            $increments = ( $number - $base ) / $step;
-                            $tolerance  = min( 1e-7, 4 * PHP_FLOAT_EPSILON * max( 1, abs( $number / $step ), abs( $base / $step ), abs( $increments ) ) );
-                            if ( ! is_finite( $increments ) || abs( $increments - round( $increments ) ) > $tolerance ) {
-                                return new WP_Error( 'sav_custom_number_step', sprintf( /* translators: 1: field label; 2: allowed increment. */ __( 'Choose a value for %1$s in increments of %2$s.', 'hmdia-login-registration' ), $field['label'], $field['step'] ) );
-                            }
-                        }
-                        $value = $number_raw;
-                    }
+                    $value = HMDIA_Registration_Field_Validation::number( (string) $raw, $field );
                     break;
 
                 case 'url':
-                    $url_raw = trim( (string) $raw );
-                    $value = '' !== $url_raw ? esc_url_raw( $url_raw, array( 'http', 'https' ) ) : '';
-                    $url_parts = $value && function_exists( 'wp_parse_url' ) ? wp_parse_url( $value ) : array();
-                    if ( '' !== $url_raw && ( '' === $value || ! is_array( $url_parts ) || empty( $url_parts['host'] ) || empty( $url_parts['scheme'] ) || ! in_array( strtolower( $url_parts['scheme'] ), array( 'http', 'https' ), true ) ) ) {
-                        return new WP_Error( 'sav_custom_url', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid website URL for %s.', 'hmdia-login-registration' ), $field['label'] ) );
-                    }
+                    $value = HMDIA_Registration_Field_Validation::url( (string) $raw );
                     break;
 
                 case 'textarea':
@@ -813,16 +773,7 @@ class HMDIA_Registration_Registration_Fields {
                     break;
 
                 case 'date':
-                    $value = sanitize_text_field( (string) $raw );
-                    if ( '' !== $value ) {
-                        $valid = false;
-                        if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) ) {
-                            $valid = checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
-                        }
-                        if ( ! $valid ) {
-                            return new WP_Error( 'sav_custom_date', sprintf( /* translators: 1: field label. */ __( 'Please enter a valid date for %s.', 'hmdia-login-registration' ), $field['label'] ) );
-                        }
-                    }
+                    $value = HMDIA_Registration_Field_Validation::date( (string) $raw );
                     break;
 
                 case 'datetime':
@@ -946,10 +897,16 @@ class HMDIA_Registration_Registration_Fields {
                     break;
             }
 
+            $field_name = 'phone' === $field['type'] ? $name . '_local' : $name;
+            if ( is_wp_error( $value ) ) {
+                $value->add_data( array( 'field' => $field_name ) );
+                return $value;
+            }
+
             if ( ! empty( $field['required'] ) && 'address' !== $field['type'] ) {
                 $empty = is_array( $value ) ? empty( $value ) : '' === (string) $value;
                 if ( $empty ) {
-                    return new WP_Error( 'sav_custom_required', sprintf( /* translators: 1: field label. */ __( '%s is required.', 'hmdia-login-registration' ), $field['label'] ) );
+                    return new WP_Error( 'sav_custom_required', sprintf( /* translators: 1: field label. */ __( '%s is required.', 'hmdia-login-registration' ), $field['label'] ), array( 'field' => $field_name ) );
                 }
             }
             $values[ $field['key'] ] = $value;
@@ -1519,7 +1476,7 @@ class HMDIA_Registration_Registration_Fields {
         <?php
     }
 
-    public static function render_phone_field( $show_label, $required, $field_name = 'phone', $field_label = '', $placeholder = null, $default_country = '' ) {
+    public static function render_phone_field( $show_label, $required, $field_name = 'phone', $field_label = '', $placeholder = null, $default_country = '', $formatted = false ) {
         $countries = self::countries();
         $default = $default_country
             ? self::normalize_country( $default_country )
@@ -1533,21 +1490,30 @@ class HMDIA_Registration_Registration_Fields {
         $country_name = 'phone' === $field_name ? 'phone_country' : $field_name . '_country';
         $field_label  = '' !== trim( (string) $field_label ) ? sanitize_text_field( $field_label ) : __( 'Phone number', 'hmdia-login-registration' );
         $placeholder  = null === $placeholder ? __( 'Phone number', 'hmdia-login-registration' ) : sanitize_text_field( (string) $placeholder );
+        $use_example  = $formatted && in_array( $placeholder, array( 'Phone number', __( 'Phone number', 'hmdia-login-registration' ) ), true );
+        if ( $use_example ) {
+            $placeholder = HMDIA_Registration_Field_Validation::phone_example( $default ) ?: $placeholder;
+        }
+        if ( $formatted ) {
+            HMDIA_Registration_Field_Validation::enqueue_phone_display_formats();
+        }
+        /* translators: 1: country name, 2: calling code. */
+        $country_label = __( 'Choose country calling code: %1$s (%2$s)', 'hmdia-login-registration' );
         ?>
-        <label class="ui-field-front ui-phone-field <?php echo $show_label ? '' : 'ui-label-hidden'; ?>" data-ui-phone-field>
+        <label class="ui-field-front ui-phone-field<?php echo $formatted ? ' ui-phone-field-formatted' : ''; ?><?php echo $show_label ? '' : ' ui-label-hidden'; ?>" data-ui-phone-field>
             <span><?php echo esc_html( $field_label ); ?><?php if ( $required ) : ?><i class="ui-required-marker" aria-hidden="true">*</i><?php endif; ?></span>
             <div class="ui-phone-control">
-                <button type="button" class="ui-phone-country" data-ui-phone-country aria-haspopup="listbox" aria-expanded="false" aria-label="<?php esc_attr_e( 'Choose country calling code', 'hmdia-login-registration' ); ?>">
+                <button type="button" class="ui-phone-country" data-ui-phone-country aria-haspopup="listbox" aria-expanded="false"<?php if ( $formatted ) : ?> data-ui-phone-country-label="<?php echo esc_attr( $country_label ); ?>" aria-label="<?php echo esc_attr( sprintf( $country_label, $country['name'], $country['dial'] ) ); ?>"<?php else : ?> aria-label="<?php esc_attr_e( 'Choose country calling code', 'hmdia-login-registration' ); ?>"<?php endif; ?>>
                     <b data-ui-phone-flag><?php echo esc_html( self::flag( $default ) ); ?></b><span data-ui-phone-dial><?php echo esc_html( $country['dial'] ); ?></span><i aria-hidden="true"></i>
                 </button>
-                <input type="tel" name="<?php echo esc_attr( $local_name ); ?>" data-ui-phone-local placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="tel-national" inputmode="tel" maxlength="30" <?php echo $required ? 'required' : ''; ?>>
+                <input type="tel" name="<?php echo esc_attr( $local_name ); ?>" data-ui-phone-local<?php if ( $use_example ) : ?> data-ui-phone-example<?php endif; ?> placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="tel-national" inputmode="tel" maxlength="30" <?php echo $required ? 'required' : ''; ?>>
                 <input type="hidden" name="<?php echo esc_attr( $field_name ); ?>" value="" data-ui-phone-full>
                 <input type="hidden" name="<?php echo esc_attr( $country_name ); ?>" value="<?php echo esc_attr( $default ); ?>" data-ui-phone-country-value>
                 <div class="ui-phone-menu" data-ui-phone-menu hidden>
                     <div class="ui-phone-search-wrap"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="ui-phone-search" data-ui-phone-search placeholder="<?php esc_attr_e( 'Search country or code', 'hmdia-login-registration' ); ?>" autocomplete="off"></div>
                     <div class="ui-phone-options" role="listbox" data-ui-phone-options>
                         <?php foreach ( $countries as $iso => $item ) : ?>
-                            <button type="button" class="ui-phone-option<?php echo $iso === $default ? ' is-selected' : ''; ?>" role="option" aria-selected="<?php echo $iso === $default ? 'true' : 'false'; ?>" data-country="<?php echo esc_attr( $iso ); ?>" data-dial="<?php echo esc_attr( $item['dial'] ); ?>" data-search="<?php echo esc_attr( strtolower( $item['name'] . ' ' . $iso . ' ' . $item['dial'] ) ); ?>"><span class="ui-phone-option-flag"><?php echo esc_html( self::flag( $iso ) ); ?></span><span class="ui-phone-option-name"><?php echo esc_html( $item['name'] ); ?></span><span class="ui-phone-option-dial"><?php echo esc_html( $item['dial'] ); ?></span></button>
+                            <button type="button" class="ui-phone-option<?php echo $iso === $default ? ' is-selected' : ''; ?>" role="option" aria-selected="<?php echo $iso === $default ? 'true' : 'false'; ?>" data-country="<?php echo esc_attr( $iso ); ?>" data-country-name="<?php echo esc_attr( $item['name'] ); ?>" data-dial="<?php echo esc_attr( $item['dial'] ); ?>" data-search="<?php echo esc_attr( strtolower( $item['name'] . ' ' . $iso . ' ' . $item['dial'] ) ); ?>"><span class="ui-phone-option-flag"><?php echo esc_html( self::flag( $iso ) ); ?></span><span class="ui-phone-option-name"><?php echo esc_html( $item['name'] ); ?></span><span class="ui-phone-option-dial"><?php echo esc_html( $item['dial'] ); ?></span></button>
                         <?php endforeach; ?>
                     </div>
                 </div>
@@ -1559,12 +1525,6 @@ class HMDIA_Registration_Registration_Fields {
     public static function render_custom_fields( $show_labels ) {
         foreach ( self::definitions() as $field ) {
             self::render_custom_field( $field, $show_labels );
-        }
-    }
-
-    private static function render_country_options( $selected = '' ) {
-        foreach ( self::countries() as $iso => $country ) {
-            ?><option value="<?php echo esc_attr( $iso ); ?>" <?php selected( $selected, $iso ); ?>><?php echo esc_html( $country['name'] ); ?></option><?php
         }
     }
 
@@ -1678,7 +1638,8 @@ class HMDIA_Registration_Registration_Fields {
             return;
         }
         if ( 'phone' === $field['type'] ) {
-            self::render_phone_field( $show_labels, $required, $name, $field['label'], $placeholder, $default_country );
+            $phone_placeholder = $show_placeholders && '' === $field['placeholder'] ? null : $placeholder;
+            self::render_phone_field( $show_labels, $required, $name, $field['label'], $phone_placeholder, $default_country, true );
             return;
         }
         if ( in_array( $field['type'], array( 'select', 'multiselect', 'checkbox', 'radio' ), true ) ) {

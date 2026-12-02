@@ -1,10 +1,12 @@
-.ui-contact{--ui-text:var(--ui-contact-text,#1f2937);--ui-muted:var(--ui-contact-muted,#64748b);--ui-primary:var(--ui-contact-button-bg,#4f46e5);--ui-button-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-hover-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-text:var(--ui-contact-button-text,#fff);--ui-button-hover-text:var(--ui-contact-button-text,#fff);--ui-button-size:var(--ui-contact-button-size,15px);--ui-button-weight:var(--ui-contact-button-weight,700);width:100%;max-width:var(--ui-contact-width,620px);margin:0 auto;color:var(--ui-contact-text,#1f2937);box-sizing:border-box;container-type:inline-size;contain-intrinsic-inline-size:100vw}
+.ui-contact{--ui-text:var(--ui-contact-text,#1f2937);--ui-muted:var(--ui-contact-muted,#64748b);--ui-primary:var(--ui-contact-button-bg,#4f46e5);--ui-button-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-hover-bg:var(--ui-contact-button-bg,#4f46e5);--ui-button-text:var(--ui-contact-button-text,#fff);--ui-button-hover-text:var(--ui-contact-button-text,#fff);--ui-button-size:var(--ui-contact-button-size,15px);--ui-button-weight:var(--ui-contact-button-weight,700);width:100%;max-width:var(--ui-contact-width,100%);margin:0 auto;color:var(--ui-contact-text,#1f2937);box-sizing:border-box;container-type:inline-size;contain-intrinsic-inline-size:100vw}
 .ui-contact .ui-contact-card{width:100%;max-width:none;padding:var(--ui-contact-padding-top,36px) var(--ui-contact-padding-right,36px) var(--ui-contact-padding-bottom,36px) var(--ui-contact-padding-left,36px);background:var(--ui-contact-bg,#fff);color:var(--ui-contact-text,#1f2937);border-width:var(--ui-contact-border-width,1px)!important;border-style:solid!important;border-color:var(--ui-contact-border,#dbe4ff)!important;border-radius:var(--ui-contact-radius,14px);box-sizing:border-box;box-shadow:var(--ui-shadow,0 18px 50px rgba(15,23,42,.10))!important}
 .ui-contact .ui-head{margin:0 0 24px;text-align:center}.ui-contact .ui-head h2{margin:0 0 7px;color:var(--ui-contact-text,#1f2937);font-size:25px;font-weight:700;line-height:1.25}.ui-contact .ui-head p{margin:0;font-size:13px;line-height:1.55}
 .ui-contact .ui-head h2{color:var(--ui-contact-text,#1f2937)!important}.ui-contact .ui-head p{color:var(--ui-contact-muted,#64748b)!important}
 .ui-contact-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.ui-contact-layout-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+.ui-contact-layout-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;min-width:0}
 .ui-contact-layout-column{display:grid;min-width:0}
+.ui-contact-group{display:contents}
+.ui-contact-layout-column:has(>.ui-contact-group){align-content:start;gap:16px}
 .ui-contact-field{display:grid;gap:5px;min-width:0;color:var(--ui-contact-label-color,#1f2937);font-size:var(--ui-contact-label-size,13px);font-weight:var(--ui-contact-label-weight,600)}
 .ui-contact-field>span:first-child{display:block;margin:var(--ui-contact-label-margin-top,0) var(--ui-contact-label-margin-right,0) var(--ui-contact-label-margin-bottom,0) var(--ui-contact-label-margin-left,0);color:var(--ui-contact-label-color,#1f2937);font-size:var(--ui-contact-label-size,13px);font-weight:var(--ui-contact-label-weight,600);line-height:1.35}
 .ui-contact-field>span:first-child i{margin-left:3px;color:var(--ui-contact-required-color,#dc2626);font-style:normal;font-weight:800}
@@ -20,6 +22,7 @@
 .ui-contact .ui-enhanced-select-menu{position:absolute;z-index:95;top:calc(100% + 7px);left:0;width:100%;min-width:220px;max-height:320px;overflow:hidden;border:1px solid var(--ui-contact-field-border,#d1d5db);border-radius:12px;background:var(--ui-contact-field-bg,#fff);color:var(--ui-contact-field-text,#111827);box-shadow:0 18px 45px rgba(15,23,42,.18)}.ui-contact .ui-enhanced-select-menu[hidden]{display:none!important}
 .ui-contact .ui-enhanced-select-options{max-height:300px;overflow:auto;padding:6px;overscroll-behavior:contain}.ui-contact .ui-enhanced-select-option{appearance:none;width:100%;display:flex;align-items:center;gap:9px;padding:9px 10px;border:0!important;border-radius:8px;background:transparent!important;color:var(--ui-contact-field-text,#111827)!important;text-align:left;font-family:inherit!important;font-size:var(--ui-contact-field-size,15px)!important;font-weight:var(--ui-contact-field-weight,450)!important;line-height:1.3;cursor:pointer;box-shadow:none!important;outline:none!important}.ui-contact .ui-enhanced-select-option:hover,.ui-contact .ui-enhanced-select-option:focus-visible{background:color-mix(in srgb,var(--ui-contact-button-bg,#4f46e5) 8%,var(--ui-contact-field-bg,#fff))!important}.ui-contact .ui-enhanced-select-option.is-selected{background:color-mix(in srgb,var(--ui-contact-button-bg,#4f46e5) 12%,var(--ui-contact-field-bg,#fff))!important;color:var(--ui-contact-button-bg,#4f46e5)!important;font-weight:650!important}.ui-contact .ui-enhanced-select-option-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ui-contact-field textarea{min-height:126px;resize:vertical}
+.ui-contact-field-textarea>textarea[rows]:not([rows="5"]){min-height:0!important}
 .ui-contact-field input:focus,.ui-contact-field textarea:focus,.ui-contact-field select:focus{border-color:var(--ui-contact-button-bg,#4f46e5)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-contact-button-bg,#4f46e5) 16%,transparent)!important}
 .ui-contact-field-textarea,.ui-contact-field-checkbox{grid-column:auto}
 .ui-contact-checkbox{display:flex!important;align-items:center;gap:9px;min-height:18px;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-sizing:border-box}
@@ -29,8 +32,59 @@
 .ui-contact-checkbox b{color:var(--ui-contact-field-text,#111827);font-size:var(--ui-contact-field-size,15px);font-weight:var(--ui-contact-field-weight,450)}
 .ui-contact .ui-submit{background:var(--ui-contact-button-bg,#4f46e5)!important;color:var(--ui-contact-button-text,#fff)!important;border-width:var(--ui-contact-button-border-width,0)!important;border-style:solid!important;border-color:var(--ui-contact-button-border,#4f46e5)!important;border-radius:var(--ui-contact-button-radius,10px)!important}
 .ui-contact .ui-submit:hover{background:var(--ui-contact-button-bg,#4f46e5)!important;color:var(--ui-contact-button-text,#fff)!important;filter:brightness(.96)!important}
-.ui-contact .ui-submit-spacing{margin-top:18px}.ui-contact .ui-submit{position:relative;width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;padding:var(--ui-contact-button-padding-top,12px) var(--ui-contact-button-padding-right,18px) var(--ui-contact-button-padding-bottom,12px) var(--ui-contact-button-padding-left,18px)!important;font-size:var(--ui-contact-button-size,15px)!important;font-weight:var(--ui-contact-button-weight,700)!important;cursor:pointer;box-sizing:border-box}.ui-contact .ui-submit:disabled{cursor:default}.ui-contact .ui-spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.42);border-top-color:currentColor;border-radius:50%;animation:ui-contact-spin .75s linear infinite}.ui-contact .ui-submit.is-loading span{display:none}.ui-contact .ui-submit.is-loading .ui-spinner{display:block}.ui-contact .ui-status{min-height:0;margin-top:12px;font-size:12px;font-weight:600;line-height:1.45;text-align:center}.ui-contact .ui-status.is-success{color:#15803d}.ui-contact .ui-status.is-error{color:#b91c1c}@keyframes ui-contact-spin{to{transform:rotate(360deg)}}
-@container (max-width:600px){.ui-contact-layout-two{grid-template-columns:1fr}}
+.ui-contact .ui-submit-spacing{margin-top:18px}
+.ui-contact .ui-submit{position:relative;width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;padding:var(--ui-contact-button-padding-top,12px) var(--ui-contact-button-padding-right,18px) var(--ui-contact-button-padding-bottom,12px) var(--ui-contact-button-padding-left,18px)!important;font-size:var(--ui-contact-button-size,15px)!important;font-weight:var(--ui-contact-button-weight,700)!important;cursor:pointer;box-sizing:border-box}
+.ui-contact .ui-submit:disabled{cursor:default}
+.ui-contact .ui-submit.is-loading{gap:.6em;cursor:progress}
+.ui-contact .ui-submit .hmdia-contact-submit-waiting,
+.ui-contact .ui-submit.is-loading>[data-contact-preview-button]{display:none}
+.ui-contact .ui-submit.is-loading>.hmdia-contact-submit-waiting{display:inline}
+.ui-contact .ui-submit .ui-spinner{
+  display:none;
+  box-sizing:border-box;
+  flex:0 0 1em;
+  inline-size:1em;
+  block-size:1em;
+  border:2px solid currentColor;
+  border-inline-start-color:transparent;
+  border-radius:50%;
+}
+.ui-contact .ui-submit.is-loading>.ui-spinner{display:block;animation:hmdia-contact-send-spin .7s linear infinite}
+.ui-contact .ui-status{min-height:0;margin-top:12px;font-size:12px;font-weight:600;line-height:1.45;text-align:center}
+.ui-contact .ui-status.is-pending{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ui-contact .ui-status.is-success{color:#15803d}
+.ui-contact form[data-ui-contact-form] .ui-status.is-success:not(:empty){
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:8px!important;
+}
+.ui-contact .ui-status.is-error{color:#b91c1c}
+.ui-contact .hmdia-contact-success-icon{
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 1.5em;
+  inline-size:1.5em;
+  block-size:1.5em;
+  box-sizing:border-box;
+  border:1px solid currentColor;
+  border-radius:50%;
+  animation:hmdia-contact-success-in .28s cubic-bezier(.2,.75,.25,1) both;
+}
+.ui-contact .hmdia-contact-success-icon::before{
+  content:"";
+  inline-size:.35em;
+  block-size:.63em;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:translateY(-.07em) rotate(45deg);
+}
+@keyframes hmdia-contact-send-spin{to{transform:rotate(360deg)}}
+@keyframes hmdia-contact-success-in{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){
+  .ui-contact .ui-submit.is-loading>.ui-spinner,
+  .ui-contact .hmdia-contact-success-icon{animation:none}
+}
 @media(max-width:600px){.ui-contact .ui-contact-card{padding:min(var(--ui-contact-padding-top,36px),24px) min(var(--ui-contact-padding-right,36px),18px) min(var(--ui-contact-padding-bottom,36px),24px) min(var(--ui-contact-padding-left,36px),18px)}.ui-contact-fields,.ui-contact-layout-two{grid-template-columns:1fr}.ui-contact-field-textarea,.ui-contact-field-checkbox{grid-column:auto}}
 
 /* v2.0.33 — complete Contact adapter for reusable Form Design Templates. */
@@ -65,7 +119,7 @@
   --ui-button-size:var(--ui-contact-button-size,15px);
   --ui-button-weight:var(--ui-contact-button-weight,700);
   width:100%;
-  max-width:var(--ui-contact-width,620px);
+  max-width:var(--ui-contact-width,100%);
   color:var(--ui-contact-text,#1f2937);
 }
 .ui-contact .ui-contact-card{

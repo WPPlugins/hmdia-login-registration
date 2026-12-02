@@ -688,6 +688,24 @@ html.ui-woo-popup-open{overflow:hidden}
 .ui-form:is([data-ui-form="login"], [data-ui-form="register"], [data-ui-form="contact"]) .ui-captcha-turnstile {
   container: hmdia-turnstile-slot / inline-size;
 }
+
+/* Free just enough inline space for a 300px challenge in narrow form cards. */
+@media (max-width: 520px) {
+  .ui-wrap:is(.ui-login, .ui-registration, .ui-contact):has(> .ui-card .ui-form:is([data-ui-form="login"], [data-ui-form="register"], [data-ui-form="contact"]) .ui-captcha-turnstile:not([hidden])) {
+    container: hmdia-turnstile-form / inline-size;
+  }
+  @container hmdia-turnstile-form (width >= 314px) {
+    .ui-wrap:is(.ui-login, .ui-registration) > .ui-card {
+      padding-left: min(var(--ui-card-padding-left), 18px, max(6px, calc((100cqi - 300px) / 2 - var(--ui-card-border-width, 1px)))) !important;
+      padding-right: min(var(--ui-card-padding-right), 18px, max(6px, calc((100cqi - 300px) / 2 - var(--ui-card-border-width, 1px)))) !important;
+    }
+    .ui-wrap.ui-contact > .ui-card.ui-contact-card {
+      padding-left: min(var(--ui-contact-padding-left, 36px), 18px, max(6px, calc((100cqi - 300px) / 2 - var(--ui-contact-border-width, 1px)))) !important;
+      padding-right: min(var(--ui-contact-padding-right, 36px), 18px, max(6px, calc((100cqi - 300px) / 2 - var(--ui-contact-border-width, 1px)))) !important;
+    }
+  }
+}
+
 @container hmdia-turnstile-slot (width < 300px) {
   .ui-form .ui-captcha-turnstile > [data-ui-captcha="turnstile"] {
     width: 150px;

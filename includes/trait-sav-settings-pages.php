@@ -14,23 +14,23 @@ trait HMDIA_Registration_Settings_Pages {
         $definitions = array(
             'login' => array(
                 'title'       => __( 'Login', 'hmdia-login-registration' ),
-                'content'     => '[hmdia_registration_login]',
+                'content'     => '[hmdia_login]',
                 'setting_key' => 'login_page_id',
             ),
             'register' => array(
                 'title'       => __( 'Register', 'hmdia-login-registration' ),
-                'content'     => '[hmdia_registration_register]',
+                'content'     => '[hmdia_register]',
                 'setting_key' => 'registration_page_id',
             ),
             'password_reset' => array(
                 'title'       => __( 'Password Reset', 'hmdia-login-registration' ),
-                'content'     => '[hmdia_registration_reset_password]',
+                'content'     => '[hmdia_reset_password]',
                 'setting_key' => 'password_reset_page_id',
             ),
             'account' => array(
                 'title'       => __( 'My Account', 'hmdia-login-registration' ),
                 'slug'        => 'account',
-                'content'     => '[hmdia_registration_account]',
+                'content'     => '[hmdia_account]',
                 'setting_key' => 'account_page_id',
             ),
         );

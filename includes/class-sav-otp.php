@@ -227,8 +227,17 @@ class HMDIA_Registration_OTP {
                 return new WP_Error( 'cooldown', sprintf( /* translators: 1: max 1, cooldown - time - absint current sent. */ __( 'Please wait %d seconds before requesting another verification code.', 'hmdia-login-registration' ), max( 1, $cooldown - ( time() - absint( $current['sent'] ) ) ) ) );
             }
             $pending = ! empty( $flow['pending_registration'] ) && is_array( $flow['pending_registration'] ) ? $flow['pending_registration'] : array();
-            $decoy = 'decoy_login' === $flow['purpose'];
             $user = empty( $pending ) ? get_user_by( 'id', $flow['user_id'] ) : false;
+            // Recheck the grant on every public Email OTP send, including resends on an open challenge.
+            if ( 'email' === ( $flow['public_channel'] ?? '' )
+                && in_array( $flow['purpose'], array( 'login', 'registration' ), true )
+                && ( ! $user || ! HMDIA_Registration_Temporary_Accounts::session_allowed( $user->ID ) ) ) {
+                $flow['purpose'] = 'decoy_login';
+                $flow['user_id'] = 0;
+                unset( $flow['login_email_reference'] );
+                $user = false;
+            }
+            $decoy = 'decoy_login' === $flow['purpose'];
             $recipient = $pending ? sanitize_email( isset( $pending['email'] ) ? $pending['email'] : '' ) : ( $user ? $user->user_email : '' );
             $registration = in_array( $flow['purpose'], array( 'registration', 'registration_pending' ), true );
             $delivery = array( 'channel' => 'email', 'destination' => $recipient, 'type' => $registration ? 'registration_otp' : 'otp' );

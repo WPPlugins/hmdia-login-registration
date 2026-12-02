@@ -256,6 +256,7 @@ class HMDIA_Registration_Account {
         $style .= self::css_var( 'danger', HMDIA_Registration_Security::sanitize_design_color( $s['account_danger'] ) ?: '#dc2626' );
 
         if ( $design ) {
+            $style .= self::css_var( 'shadow', HMDIA_Registration_Form_Design_Templates::shadow_css( $design, true ) );
             // Account-only template values override legacy appearance settings;
             // older libraries keep their existing settings until captured.
             $account_colors = array(

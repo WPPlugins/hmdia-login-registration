@@ -121,11 +121,9 @@
   box-sizing:border-box!important;
 }
 .sav-admin-wrap .sav-account-preview-frame{
-  position:relative!important;
-  left:50%!important;
-  margin:0!important;
-  transform-origin:top center!important;
-  transition:transform .18s ease,opacity .15s ease!important;
+  display:block;
+  margin-inline:auto!important;
+  transition:opacity .15s ease!important;
 }
 
 /* v1.9.355 — portaled field-type menu hover contrast and larger Account preview. */
@@ -555,7 +553,6 @@
   .sav-form-settings-nav,
   .sav-form-accordion,
   .sav-form-settings-content,
-  .sav-form-workspace-view-toggle,
   .sav-form-live-preview,
   .sav-account-settings-nav,
   .sav-account-settings-panel,
@@ -634,23 +631,6 @@
 }
 .sav-admin-wrap .sav-diagnostics-heading-actions{
   width:auto;
-}
-
-/* Use a white canvas around the rendered previews. */
-.sav-admin-wrap :is(
-  .sav-form-live-preview-content,
-  .sav-form-preview-stage,
-  .sav-auth-inline-preview-stage,
-  .sav-account-preview-stage,
-  .sav-popup-preview-content,
-  .sav-contact-preview-stage,
-  .sav-design-preview-stage,
-  .sav-email-live-preview-content,
-  .sav-email-live-preview-body,
-  .sav-email-live-preview-frame
-),
-body.toplevel_page_hmdia-registration-settings :is(.sav-account-preview-modal-body,.sav-preview-modal-body,.sav-email-preview-frame){
-  background:#fff!important;
 }
 
 .sav-admin-wrap .sav-email-border-controls {

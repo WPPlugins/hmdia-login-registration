@@ -94,7 +94,7 @@
 }
 .sav-admin-wrap .sav-auth-inline-preview{
   width:100%!important;
-  max-width:500px!important;
+  max-width:min(500px, calc(var(--sav-auth-preview-native-width, 460px) * var(--hmdia-preview-scale) + 2 * var(--hmdia-preview-padding) + 2px))!important;
   min-width:0!important;
   justify-self:end!important;
   margin:0!important;
@@ -103,26 +103,23 @@
   background:transparent!important;
 }
 .sav-admin-wrap .sav-auth-inline-preview-stage{
-  position:relative!important;
-  width:100%!important;
-  min-height:250px!important;
-  overflow:hidden!important;
-  border:1px solid #dbe4ff!important;
-  border-radius:12px!important;
-  background:#f8faff!important;
-  box-sizing:border-box!important;
-  transition:height .16s ease!important;
+  position:relative;
+  width:100%;
+  overflow:hidden;
+  border:1px solid var(--hmdia-preview-border);
+  border-radius:12px;
+  background:var(--hmdia-preview-canvas-bg);
+  box-sizing:border-box;
 }
 .sav-admin-wrap .sav-auth-inline-preview-frame{
-  position:absolute!important;
-  top:0!important;
-  left:50%!important;
-  display:block!important;
-  min-width:0!important;
-  border:0!important;
-  background:transparent!important;
-  pointer-events:none!important;
-  will-change:transform!important;
+  display:block;
+  width:100%;
+  height:var(--sav-preview-content-height,150px);
+  min-width:0;
+  border:0;
+  background:transparent;
+  pointer-events:none;
+  zoom:var(--hmdia-preview-scale);
 }
 .sav-admin-wrap .sav-auth-inline-preview-loading{
   position:absolute!important;
@@ -167,23 +164,9 @@
     gap:18px!important;
   }
   .sav-admin-wrap .sav-auth-inline-preview{
-    max-width:460px!important;
     justify-self:center!important;
     margin-top:0!important;
   }
-}
-@media(max-width:760px){
-  .sav-admin-wrap .sav-auth-inline-preview{
-    max-width:100%!important;
-  }
-  .sav-admin-wrap .sav-auth-inline-preview-stage{
-    min-height:220px!important;
-  }
-}
-
-/* v1.9.344 — let Authentication inline previews fit the real form height instead of preserving an oversized fallback viewport. */
-.sav-admin-wrap .sav-auth-inline-preview-stage{
-  min-height:220px!important;
 }
 
 

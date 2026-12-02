@@ -214,7 +214,9 @@ final class HMDIA_Registration_Form_Design_Templates {
             'main_border_width' => 1, 'main_border_style' => 'solid', 'main_border_color' => '#dbe4ff',
             'main_radius_top_left' => 18, 'main_radius_top_right' => 18, 'main_radius_bottom_right' => 18, 'main_radius_bottom_left' => 18,
             'main_padding_top' => 34, 'main_padding_right' => 34, 'main_padding_bottom' => 34, 'main_padding_left' => 34,
-            'main_shadow' => 1,
+            'main_shadow' => 1, 'account_shadow' => 0,
+            'main_shadow_color' => '#0f172a', 'main_shadow_opacity' => 10,
+            'main_shadow_x' => 0, 'main_shadow_y' => 18, 'main_shadow_blur' => 50,
 
             'title_font_size' => 29, 'title_font_weight' => 750, 'title_color' => '#111827',
             'subtitle_font_size' => 15, 'subtitle_font_weight' => 400, 'subtitle_color' => '#6b7280',
@@ -260,7 +262,7 @@ final class HMDIA_Registration_Form_Design_Templates {
     }
 
     public static function contact_defaults() {
-        return self::defaults();
+        return array_replace( self::defaults(), array( 'width' => 100, 'width_unit' => '%' ) );
     }
 
     private static function multi_step_defaults() {
@@ -287,7 +289,8 @@ final class HMDIA_Registration_Form_Design_Templates {
     /** Additive style fields may be absent from otherwise complete schema-1 values. */
     private static function optional_value_keys() {
         return array_merge(
-            array( 'button_hover_border_color', 'button_alignment', 'method_icon_size', 'method_icon_color', 'method_font_size', 'method_hover_color' ),
+            array( 'button_hover_border_color', 'button_alignment', 'method_icon_size', 'method_icon_color', 'method_font_size', 'method_hover_color',
+                'account_shadow', 'main_shadow_color', 'main_shadow_opacity', 'main_shadow_x', 'main_shadow_y', 'main_shadow_blur' ),
             self::account_value_keys(),
             array_keys( self::multi_step_defaults() )
         );
@@ -328,7 +331,7 @@ final class HMDIA_Registration_Form_Design_Templates {
         $defaults = array_merge( self::defaults(), self::account_style_defaults() );
         $out = $defaults;
         $color_keys = array(
-            'accent','main_background','main_text','main_muted','main_border_color','title_color','subtitle_color',
+            'accent','main_background','main_text','main_muted','main_border_color','main_shadow_color','title_color','subtitle_color',
             'label_color','required_color','field_background','field_text','field_border_color','choice_text_color','choice_link_color',
             'choice_box_background','choice_box_border_color','choice_checked_background','choice_check_color',
             'button_background','button_hover_background','button_text','button_hover_text','button_border_color','button_hover_border_color',
@@ -349,8 +352,14 @@ final class HMDIA_Registration_Form_Design_Templates {
         $out['width_unit'] = '%' === (string) $width_unit ? '%' : 'px';
         $width = absint( self::scalar_or_default( $raw, 'width', $defaults['width'] ) );
         $out['width'] = '%' === $out['width_unit'] ? min( 100, max( 20, $width ) ) : min( 1200, max( 240, $width ) );
-        $main_shadow = self::scalar_or_default( $raw, 'main_shadow', $defaults['main_shadow'] );
-        $out['main_shadow'] = ! empty( $main_shadow ) && '0' !== (string) $main_shadow ? 1 : 0;
+        foreach ( array( 'main_shadow', 'account_shadow' ) as $key ) {
+            $enabled = self::scalar_or_default( $raw, $key, $defaults[ $key ] );
+            $out[ $key ] = ! empty( $enabled ) && '0' !== (string) $enabled ? 1 : 0;
+        }
+        foreach ( self::shadow_bounds() as $key => $range ) {
+            $value = self::scalar_or_default( $raw, $key, $defaults[ $key ] );
+            $out[ $key ] = is_numeric( $value ) ? min( $range[1], max( $range[0], (int) $value ) ) : $defaults[ $key ];
+        }
         $heading_align = sanitize_key( (string) self::scalar_or_default( $raw, 'heading_align', $defaults['heading_align'] ) );
         $out['heading_align'] = in_array( $heading_align, array( 'left', 'center', 'right' ), true ) ? $heading_align : $defaults['heading_align'];
         $button_alignment = sanitize_key( (string) self::scalar_or_default( $raw, 'button_alignment', $defaults['button_alignment'] ) );
@@ -441,7 +450,7 @@ final class HMDIA_Registration_Form_Design_Templates {
             $stored = $raw[ $key ];
             $value = $clean[ $key ];
             if ( is_int( $value ) ) {
-                if ( ! is_int( $stored ) && ! ( is_string( $stored ) && preg_match( '/^\d+$/', $stored ) ) ) {
+                if ( ! is_int( $stored ) && ! ( is_string( $stored ) && preg_match( '/^-?\d+$/D', $stored ) ) ) {
                     return false;
                 }
                 if ( (int) $stored !== $value ) {
@@ -949,6 +958,9 @@ final class HMDIA_Registration_Form_Design_Templates {
         $defaults = class_exists( 'HMDIA_Registration_Contact_Form' ) ? HMDIA_Registration_Contact_Form::defaults() : array();
         $saved = get_option( 'hmdia_registration_contact_form_settings', array() );
         $saved = is_array( $saved ) ? $saved : array();
+        if ( $saved && class_exists( 'HMDIA_Registration_Contact_Form' ) ) {
+            $defaults = array_replace( $defaults, HMDIA_Registration_Contact_Form::LEGACY_WIDTH_DEFAULTS );
+        }
 
         // Contact 2.0.31 rendered these two values by inheritance when their
         // future explicit fields did not exist. Capture the rendered result,
@@ -1364,6 +1376,36 @@ final class HMDIA_Registration_Form_Design_Templates {
         }
         $raw = get_option( self::OPTION, false );
         return self::resolve_stored( $raw, $surface, $variant );
+    }
+
+    private static function shadow_bounds() {
+        return array(
+            'main_shadow_opacity' => array( 0, 100 ),
+            'main_shadow_x'       => array( -80, 80 ),
+            'main_shadow_y'       => array( -80, 80 ),
+            'main_shadow_blur'    => array( 0, 100 ),
+        );
+    }
+
+    /** Render a box shadow from sanitized template values. */
+    public static function shadow_css( $values, $account = false ) {
+        if ( empty( $values[ $account ? 'account_shadow' : 'main_shadow' ] ) ) {
+            return 'none';
+        }
+        $hex = substr( $values['main_shadow_color'], 1 );
+        if ( 3 === strlen( $hex ) ) {
+            $hex = preg_replace( '/(.)/', '$1$1', $hex );
+        }
+        $alpha = 8 === strlen( $hex ) ? hexdec( substr( $hex, 6, 2 ) ) : 255;
+        // Hex alpha survives WordPress's inline CSS sanitization in admin previews.
+        return sprintf(
+            '%dpx %dpx %dpx #%s%02x',
+            $values['main_shadow_x'],
+            $values['main_shadow_y'],
+            $values['main_shadow_blur'],
+            substr( $hex, 0, 6 ),
+            round( $alpha * $values['main_shadow_opacity'] / 100 )
+        );
     }
 
     /** Expose multi-step display settings from a sanitized template. */
@@ -1849,6 +1891,33 @@ final class HMDIA_Registration_Form_Design_Templates {
         ?><div class="sav-radius-control"><span class="sav-radius-control-label"><?php echo esc_html( $label ); ?></span><div class="sav-grid four compact sav-control-grid"><?php foreach ( array( 'top_left' => 'Top left', 'top_right' => 'Top right', 'bottom_right' => 'Bottom right', 'bottom_left' => 'Bottom left' ) as $corner => $corner_label ) : self::input( $id, $prefix . '_' . $corner, $corner_label, $values[ $prefix . '_' . $corner ], 'number', array( 'min' => 0, 'max' => 50 ) ); endforeach; ?></div></div><?php
     }
 
+    private static function shadow_controls( $id, $values, $toggle = 'main_shadow' ) {
+        $labels = array(
+            'main_shadow_opacity' => __( 'Opacity (%)', 'hmdia-login-registration' ),
+            'main_shadow_x'       => __( 'Horizontal offset (px)', 'hmdia-login-registration' ),
+            'main_shadow_y'       => __( 'Vertical offset (px)', 'hmdia-login-registration' ),
+            'main_shadow_blur'    => __( 'Blur (px)', 'hmdia-login-registration' ),
+        );
+        ?>
+        <div data-sav-design-shadow>
+            <label class="sav-toggle-row">
+                <span><strong><?php esc_html_e( 'Shadow', 'hmdia-login-registration' ); ?></strong></span>
+                <span class="sav-switch"><input type="checkbox" value="1" <?php checked( $values[ $toggle ] ); ?> data-sav-design-shadow-toggle data-sav-design-value="<?php echo esc_attr( $toggle ); ?>"><i aria-hidden="true"></i></span>
+            </label>
+            <div data-sav-design-shadow-options <?php echo $values[ $toggle ] ? '' : 'hidden'; ?>>
+                <div class="sav-grid two compact sav-control-grid">
+                    <?php
+                    self::input( $id, 'main_shadow_color', __( 'Shadow color', 'hmdia-login-registration' ), $values['main_shadow_color'], 'color' );
+                    foreach ( self::shadow_bounds() as $key => $range ) {
+                        self::input( $id, $key, $labels[ $key ], $values[ $key ], 'number', array( 'min' => $range[0], 'max' => $range[1] ) );
+                    }
+                    ?>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
     private static function render_account_groups( $id, $values ) {
         $values = array_merge( self::account_defaults(), $values );
         $groups = array(
@@ -1876,13 +1945,13 @@ final class HMDIA_Registration_Form_Design_Templates {
                 array( 'account_nav_active_text', __( 'Active text', 'hmdia-login-registration' ), 'color' ),
             ) ),
         );
-        foreach ( $groups as $group ) {
+        foreach ( $groups as $index => $group ) {
             ?>
             <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>">
                 <summary><h3><?php echo esc_html( $group[0] ); ?></h3></summary>
                 <div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid">
                     <?php foreach ( $group[1] as $field ) { self::input( $id, $field[0], $field[1], $values[ $field[0] ], $field[2], isset( $field[3] ) ? $field[3] : array() ); } ?>
-                </div></div>
+                </div><?php if ( 0 === $index ) { self::shadow_controls( $id, $values, 'account_shadow' ); } ?></div>
             </details>
             <?php
         }
@@ -1947,6 +2016,7 @@ final class HMDIA_Registration_Form_Design_Templates {
                     <?php else : ?>
                         <button type="button" class="button sav-danger-action" data-sav-design-delete aria-disabled="<?php echo $delete_disabled ? 'true' : 'false'; ?>"><?php esc_html_e( 'Delete', 'hmdia-login-registration' ); ?></button>
                     <?php endif; ?>
+                    <?php HMDIA_Registration_Settings::render_compact_preview_button(); ?>
                 </div>
             </header>
             <?php if ( ! $builtin ) : ?>
@@ -1978,7 +2048,7 @@ final class HMDIA_Registration_Form_Design_Templates {
             <?php self::render_usage_notice( $used ); ?>
             <div class="sav-contact-appearance-groups sav-design-template-groups">
                 <?php if ( 'account' === $type ) : self::render_account_groups( $id, $values ); else : ?>
-                <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Main section', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'width', 'Width', $values['width'], 'number', array( 'min' => 20, 'max' => 1200 ) ); self::select( $id, 'width_unit', 'Width unit', $values['width_unit'], array( 'px' => 'Pixels (px)', '%' => 'Percentage (%)' ) ); self::input( $id, 'main_background', 'Background color', $values['main_background'], 'color' ); self::input( $id, 'main_text', __( 'Sign-in method text color', 'hmdia-login-registration' ), $values['main_text'], 'color' ); self::input( $id, 'main_muted', __( 'Secondary text & icons', 'hmdia-login-registration' ), $values['main_muted'], 'color' ); self::input( $id, 'main_border_width', 'Border size', $values['main_border_width'], 'number', array( 'min' => 0, 'max' => 10 ) ); self::select( $id, 'main_border_style', 'Border style', $values['main_border_style'], array( 'solid'=>'Solid','dashed'=>'Dashed','dotted'=>'Dotted','double'=>'Double','none'=>'None' ) ); self::input( $id, 'main_border_color', 'Border color', $values['main_border_color'], 'color' ); ?></div><?php self::radii( $id, 'main_radius', 'Border radius', $values ); self::box( $id, 'main_padding', 'Padding', $values, 100 ); ?><label class="sav-toggle-row"><span><strong><?php esc_html_e( 'Shadow', 'hmdia-login-registration' ); ?></strong></span><span class="sav-switch"><input type="checkbox" value="1" <?php checked( $values['main_shadow'] ); ?> data-sav-design-value="main_shadow"><i aria-hidden="true"></i></span></label></div></details>
+                <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Main section', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'width', 'Width', $values['width'], 'number', array( 'min' => 20, 'max' => 1200 ) ); self::select( $id, 'width_unit', 'Width unit', $values['width_unit'], array( 'px' => 'Pixels (px)', '%' => 'Percentage (%)' ) ); self::input( $id, 'main_background', 'Background color', $values['main_background'], 'color' ); self::input( $id, 'main_text', __( 'Sign-in method text color', 'hmdia-login-registration' ), $values['main_text'], 'color' ); self::input( $id, 'main_muted', __( 'Secondary text & icons', 'hmdia-login-registration' ), $values['main_muted'], 'color' ); self::input( $id, 'main_border_width', 'Border size', $values['main_border_width'], 'number', array( 'min' => 0, 'max' => 10 ) ); self::select( $id, 'main_border_style', 'Border style', $values['main_border_style'], array( 'solid'=>'Solid','dashed'=>'Dashed','dotted'=>'Dotted','double'=>'Double','none'=>'None' ) ); self::input( $id, 'main_border_color', 'Border color', $values['main_border_color'], 'color' ); ?></div><?php self::radii( $id, 'main_radius', 'Border radius', $values ); self::box( $id, 'main_padding', 'Padding', $values, 100 ); self::shadow_controls( $id, $values ); ?></div></details>
                 <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Heading', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'title_font_size', 'Title font size', $values['title_font_size'], 'number', array( 'min' => 12, 'max' => 64 ) ); self::input( $id, 'title_font_weight', 'Title font weight', $values['title_font_weight'], 'number', array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); self::input( $id, 'title_color', 'Title color', $values['title_color'], 'color' ); self::input( $id, 'subtitle_font_size', 'Subtitle font size', $values['subtitle_font_size'], 'number', array( 'min' => 8, 'max' => 32 ) ); self::input( $id, 'subtitle_font_weight', 'Subtitle font weight', $values['subtitle_font_weight'], 'number', array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); self::input( $id, 'subtitle_color', 'Subtitle color', $values['subtitle_color'], 'color' ); self::select( $id, 'heading_align', 'Alignment', $values['heading_align'], array( 'left'=>'Left','center'=>'Center','right'=>'Right' ) ); ?></div></div></details>
                 <?php endif; ?>
                 <details class="sav-contact-appearance-group sav-design-template-accordion" name="sav-design-<?php echo esc_attr( $id ); ?>"><summary><h3><?php esc_html_e( 'Labels', 'hmdia-login-registration' ); ?></h3></summary><div class="sav-design-template-accordion-body"><div class="sav-grid two compact sav-control-grid"><?php self::input( $id, 'label_font_size', 'Font size', $values['label_font_size'], 'number', array( 'min' => 8, 'max' => 32 ) ); self::input( $id, 'label_font_weight', 'Font weight', $values['label_font_weight'], 'number', array( 'min' => 100, 'max' => 900, 'step' => 50 ) ); self::input( $id, 'label_color', 'Color', $values['label_color'], 'color' ); if ( 'account' !== $type ) { self::input( $id, 'required_color', 'Required mark color', $values['required_color'], 'color' ); } ?></div><?php self::box( $id, 'label_margin', 'Margin', $values ); ?></div></details>
@@ -2020,9 +2090,15 @@ final class HMDIA_Registration_Form_Design_Templates {
     private static function preview() {
         $empty_document = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>';
         ?>
-        <section class="sav-card sav-contact-live-preview sav-design-template-preview">
+        <dialog class="sav-card sav-contact-live-preview sav-design-template-preview hmdia-preview-drawer" data-sav-design-preview-pane aria-label="<?php esc_attr_e( 'Preview', 'hmdia-login-registration' ); ?>">
             <header class="sav-form-preview-toolbar">
                 <span class="sav-form-preview-toolbar-title"><?php esc_html_e( 'Preview', 'hmdia-login-registration' ); ?></span>
+                <div class="sav-design-preview-controls">
+                    <div class="sav-preview-device-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview device', 'hmdia-login-registration' ); ?>">
+                        <button type="button" class="active" data-sav-design-preview-device="desktop" aria-pressed="true" aria-label="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-desktop" aria-hidden="true"></span></button>
+                        <button type="button" data-sav-design-preview-device="mobile" aria-pressed="false" aria-label="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span></button>
+                    </div>
+                </div>
                 <div class="sav-form-preview-meta">
                     <div class="sav-popup-preview-type-toggle" data-hmdia-design-regular-preview-choices role="group" aria-label="<?php esc_attr_e( 'Preview form', 'hmdia-login-registration' ); ?>">
                         <button type="button" class="active" data-sav-design-preview-type="registration" aria-pressed="true"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span><span><?php esc_html_e( 'Registration', 'hmdia-login-registration' ); ?></span></button>
@@ -2044,18 +2120,8 @@ final class HMDIA_Registration_Form_Design_Templates {
                         <button type="button" class="active" data-sav-design-popup-variant="login" aria-pressed="true"><?php esc_html_e( 'Login', 'hmdia-login-registration' ); ?></button>
                         <button type="button" data-sav-design-popup-variant="registration" aria-pressed="false"><?php esc_html_e( 'Registration', 'hmdia-login-registration' ); ?></button>
                     </div>
-                    <div class="sav-design-preview-controls">
-                        <div class="sav-design-preview-scale" role="group" aria-label="<?php esc_attr_e( 'Preview scale', 'hmdia-login-registration' ); ?>">
-                            <button type="button" data-sav-design-preview-scale="50" aria-pressed="false">50%</button>
-                            <button type="button" data-sav-design-preview-scale="75" aria-pressed="false">75%</button>
-                            <button type="button" class="active" data-sav-design-preview-scale="100" aria-pressed="true">100%</button>
-                        </div>
-                        <div class="sav-preview-device-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview device', 'hmdia-login-registration' ); ?>">
-                            <button type="button" class="active" data-sav-design-preview-device="desktop" aria-pressed="true" aria-label="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Desktop preview', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-desktop" aria-hidden="true"></span></button>
-                            <button type="button" data-sav-design-preview-device="mobile" aria-pressed="false" aria-label="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>" title="<?php esc_attr_e( 'Mobile preview', 'hmdia-login-registration' ); ?>"><span class="dashicons dashicons-smartphone" aria-hidden="true"></span></button>
-                        </div>
-                    </div>
                 </div>
+                <?php HMDIA_Registration_Settings::render_preview_drawer_close(); ?>
             </header>
             <div class="sav-design-preview-stage" data-sav-design-preview-stage>
                 <div class="sav-design-live-preview-shell" data-sav-design-live-preview-shell data-preview-prefix="reg" aria-busy="true">
@@ -2063,7 +2129,7 @@ final class HMDIA_Registration_Form_Design_Templates {
                     <iframe class="sav-design-live-preview-frame" data-sav-design-live-preview-frame data-preview-prefix="reg" title="<?php esc_attr_e( 'Registration form preview', 'hmdia-login-registration' ); ?>" sandbox="allow-scripts" srcdoc="<?php echo esc_attr( $empty_document ); ?>"></iframe>
                 </div>
             </div>
-        </section>
+        </dialog>
         <?php
     }
 
@@ -2137,7 +2203,7 @@ final class HMDIA_Registration_Form_Design_Templates {
         ?>
         <section class="sav-form-designer-panel sav-design-templates-panel" data-form-designer-panel="design-templates" data-sav-design-templates data-sav-design-max-templates="<?php echo esc_attr( self::MAX_TEMPLATES ); ?>" data-sav-design-i18n="<?php echo esc_attr( wp_json_encode( $i18n ) ); ?>" data-sav-design-default-values="<?php echo esc_attr( wp_json_encode( $factory_values ) ); ?>" data-hmdia-design-step-targets="<?php echo esc_attr( wp_json_encode( self::multi_step_targets() ) ); ?>" hidden>
             <textarea name="hmdia_form_design_payload" data-sav-design-payload hidden><?php echo esc_textarea( $payload ); ?></textarea>
-            <div class="sav-design-template-grid">
+            <div class="sav-design-template-grid" data-sav-preview-workspace>
                 <aside class="sav-design-template-navigation">
                     <h2 class="sav-design-template-navigation-heading" id="sav-design-template-navigation-heading"><?php esc_html_e( 'Design templates', 'hmdia-login-registration' ); ?></h2>
                     <div class="sav-design-template-list" role="tablist" aria-orientation="vertical" aria-labelledby="sav-design-template-navigation-heading" data-sav-design-template-list>

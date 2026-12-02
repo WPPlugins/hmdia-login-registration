@@ -7,7 +7,6 @@ final class HMDIA_Registration_Form_Flow_Portability {
     private static $booted = false;
     private static $staged = null;
     private static $staged_contact_fields = null;
-    private static $save_error = null;
 
     public static function bootstrap() {
         if ( self::$booted ) { return; }
@@ -22,8 +21,6 @@ final class HMDIA_Registration_Form_Flow_Portability {
         }
         add_filter( 'hmdia_registration_export_extensions', array( __CLASS__, 'export_extensions' ), 10, 2 );
         add_filter( 'hmdia_registration_import_extensions', array( __CLASS__, 'import_extensions' ), 10, 2 );
-        add_action( 'hmdia_settings_saved', array( __CLASS__, 'save' ), 40 );
-        add_filter( 'hmdia_registration_settings_extension_save_error', array( __CLASS__, 'extension_save_error' ), 20 );
     }
 
     private static function enabled() {
@@ -114,13 +111,12 @@ final class HMDIA_Registration_Form_Flow_Portability {
     public static function import_extensions( $prepared, $payload ) {
         self::$staged = null;
         self::$staged_contact_fields = null;
-        self::$save_error = null;
         if ( is_wp_error( $prepared ) || ! self::import_request() ) { return $prepared; }
         if ( ! self::authorized( 'sav_save_settings' ) ) { return new WP_Error( 'forbidden_form_flow_import', __( 'You are not allowed to import form steps or conditions.', 'hmdia-login-registration' ) ); }
         if ( ! is_array( $prepared ) || ! is_array( $payload ) ) { return self::error(); }
 
-        $saved = get_option( HMDIA_Registration_Form_Flows::OPTION, array() );
-        $saved = is_array( $saved ) ? $saved : array();
+        $previous_flows = get_option( HMDIA_Registration_Form_Flows::OPTION, false );
+        $saved = is_array( $previous_flows ) ? $previous_flows : array();
         $candidate = $saved;
         if ( isset( $payload['extensions'] ) && ! is_array( $payload['extensions'] ) ) { return self::error(); }
         $has_extension = isset( $payload['extensions'] ) && is_array( $payload['extensions'] ) && array_key_exists( self::EXTENSION, $payload['extensions'] );
@@ -128,7 +124,9 @@ final class HMDIA_Registration_Form_Flow_Portability {
             // A legacy/Core-only import must not inherit rules from a different
             // registration schema. Contact fields are not changed by Core import.
             if ( self::imports_registration_schema( $payload ) ) { unset( $candidate['registration'] ); }
-            if ( $candidate !== $saved ) { self::$staged = $candidate; }
+            if ( $candidate !== $saved ) {
+                self::$staged = array( 'previous' => $previous_flows, 'next' => $candidate );
+            }
             return $prepared;
         }
 
@@ -162,7 +160,9 @@ final class HMDIA_Registration_Form_Flow_Portability {
                     || ! empty( $saved['contact']['steps'] ) || ! empty( $saved['contact']['assignments'] ) || ! empty( $saved['contact']['conditions'] ) ) {
                     return self::error( 'contact_schema_mismatch' );
                 }
-                $contact_fields_to_save = array( 'previous' => $previous, 'fields' => $fields, 'previous_flows' => get_option( HMDIA_Registration_Form_Flows::OPTION, false ) );
+                $next = is_array( $previous ) ? $previous : array();
+                $next['fields'] = $fields;
+                $contact_fields_to_save = array( 'previous' => $previous, 'next' => $next );
             }
         }
         foreach ( $surfaces as $surface ) {
@@ -195,51 +195,76 @@ final class HMDIA_Registration_Form_Flow_Portability {
             if ( is_wp_error( $flow ) ) { return self::error(); }
             $candidate[ $surface ] = $flow;
         }
-        self::$staged = $candidate;
+        self::$staged = array( 'previous' => $previous_flows, 'next' => $candidate );
         self::$staged_contact_fields = $contact_fields_to_save;
         return $prepared;
     }
 
-    /** Runs only after Core has validated and saved the imported values. */
-    public static function save() {
-        if ( null === self::$staged ) { return; }
+    /** Commit reviewed import settings before ordinary saved-setting actions run. */
+    public static function commit_import( $core_settings ) {
         $flows = self::$staged;
         $contact = self::$staged_contact_fields;
         self::$staged = null;
         self::$staged_contact_fields = null;
-        if ( ! self::import_request() || ! self::authorized( 'sav_save_settings' ) ) { self::$save_error = self::error(); return; }
-        if ( null === $contact ) {
-            if ( ! HMDIA_Registration_Form_Flows::persist_settings( $flows ) ) { self::$save_error = self::save_error(); }
-            return;
+        if ( ! self::import_request() || ! self::authorized( 'sav_save_settings' ) ) { return self::error(); }
+
+        $updates = array();
+        if ( null !== $contact ) {
+            $updates[ HMDIA_Registration_Contact_Form::OPTION ] = $contact;
+        }
+        if ( null !== $flows ) {
+            $updates[ HMDIA_Registration_Form_Flows::OPTION ] = $flows;
         }
 
-        $option = HMDIA_Registration_Contact_Form::OPTION;
-        if ( get_option( $option, false ) !== $contact['previous'] || get_option( HMDIA_Registration_Form_Flows::OPTION, false ) !== $contact['previous_flows'] ) {
-            self::$save_error = self::error( 'contact_schema_mismatch' );
-            return;
-        }
-        $updated = is_array( $contact['previous'] ) ? $contact['previous'] : array();
-        $updated['fields'] = $contact['fields'];
-        update_option( $option, $updated, false );
-        if ( get_option( $option ) !== $updated ) { self::$save_error = self::save_error(); return; }
-
-        if ( ! HMDIA_Registration_Form_Flows::persist_settings( $flows ) ) {
-            // Restore the exact previous option if the corresponding flow could not be written.
-            if ( get_option( $option ) === $updated ) {
-                if ( false === $contact['previous'] ) { delete_option( $option ); }
-                else { update_option( $option, $contact['previous'], false ); }
+        $applied = array();
+        foreach ( $updates as $option => $change ) {
+            if ( self::fresh_option( $option ) !== $change['previous'] ) {
+                return self::rollback_import( $applied, self::error( 'contact_schema_mismatch' ) );
             }
-            self::$save_error = self::save_error();
-            return;
+            if ( $change['previous'] === $change['next'] ) { continue; }
+            update_option( $option, $change['next'], false );
+            if ( get_option( $option, false ) !== $change['next'] ) {
+                return self::rollback_import( $applied, self::save_error() );
+            }
+            $applied[ $option ] = $change;
         }
-        if ( ( $contact['previous_flows']['contact'] ?? null ) === ( $flows['contact'] ?? null ) ) {
+
+        // Commit Core last to avoid dispatching its policy observers after a failed form write.
+        if ( ! update_option( 'hmdia_registration_settings', $core_settings ) && get_option( 'hmdia_registration_settings', false ) !== $core_settings ) {
+            $error = new WP_Error( 'settings_import_save', __( 'The settings could not be imported. Please try again.', 'hmdia-login-registration' ) );
+            return self::rollback_import( $applied, $error );
+        }
+
+        if ( null !== $contact || ( $flows['previous']['contact'] ?? null ) !== ( $flows['next']['contact'] ?? null ) ) {
             HMDIA_Registration_Contact_Form::purge_page_cache_after_load();
         }
+        return true;
+    }
+
+    private static function fresh_option( $option ) {
+        wp_cache_delete( $option, 'options' );
+        wp_cache_delete( 'alloptions', 'options' );
+        wp_cache_delete( 'notoptions', 'options' );
+        return get_option( $option, false );
+    }
+
+    /** Restore only writes made by this import, in reverse order. */
+    private static function rollback_import( $applied, $error ) {
+        $restored = true;
+        foreach ( array_reverse( $applied, true ) as $option => $change ) {
+            if ( self::fresh_option( $option ) !== $change['next'] ) { continue; }
+            if ( false === $change['previous'] ) {
+                delete_option( $option );
+            } else {
+                update_option( $option, $change['previous'], false );
+            }
+            if ( get_option( $option, false ) !== $change['previous'] ) { $restored = false; }
+        }
+        return $restored ? $error : new WP_Error( 'settings_import_restore', __( 'The settings could not be fully restored after the import failed. Review your form settings before trying again.', 'hmdia-login-registration' ) );
     }
 
     private static function save_error() {
         return new WP_Error( 'form_flow_import_save', __( 'The form steps and conditions could not be imported. Please try again.', 'hmdia-login-registration' ) );
     }
 
-    public static function extension_save_error( $error ) { return is_wp_error( $error ) ? $error : self::$save_error; }
 }

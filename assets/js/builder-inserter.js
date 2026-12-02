@@ -16,14 +16,14 @@
     list.setAttribute('data-hmdia-builder-inserter', '');
     document.body.appendChild(menu);
 
-    function makeGap(row) {
+    function makeGap(row, container) {
       var gap = document.createElement('div');
       gap.className = 'hmdia-builder-insert-gap' + (row ? '' : ' is-end');
       var control = document.createElement('button');
       control.type = 'button';
       control.className = 'hmdia-builder-insert-button';
       control.setAttribute('data-hmdia-builder-insert', row ? 'between' : 'end');
-      control.setAttribute('aria-label', row ? menu.dataset.addBetween : menu.dataset.addEnd);
+      control.setAttribute('aria-label', row ? menu.dataset.addBetween : container === list ? menu.dataset.addEnd : menu.dataset.addGroupEnd);
       control.setAttribute('aria-controls', menu.id);
       control.setAttribute('aria-expanded', 'false');
       var icon = document.createElement('span');
@@ -42,52 +42,59 @@
         var first = choices.find(function (choice) { return !choice.disabled; });
         (first || menu).focus({ preventScroll: true });
       });
-      return { root: gap, control: control, after: null, before: null };
+      return { root: gap, control: control, after: null, before: null, container: container };
     }
 
-    function renderedRows() {
-      return Array.from(list.children).filter(function (row) {
+    function renderedRows(container) {
+      return Array.from(container.children).filter(function (row) {
         return row.matches(options.rows) && window.getComputedStyle(row).display !== 'none';
       });
     }
 
+    function isContainer(node) {
+      return node === list || !!(options.containers && node && node.matches(options.containers));
+    }
+
     function render() {
       frame = 0;
-      var rows = renderedRows();
-      var anchors = rows.slice(0, -1);
-      var retained = new Set(anchors.concat(null));
-      gaps.forEach(function (gap, row) {
-        if (retained.has(row)) return;
+      var containers = options.containers ? [list].concat(Array.from(list.querySelectorAll(options.containers))) : [list];
+      var retained = new Set();
+      containers.forEach(function (container) {
+        var rows = renderedRows(container);
+        rows.slice(0, -1).concat(null).forEach(function (row, index) {
+          var anchor = row || container;
+          retained.add(anchor);
+          var gap = gaps.get(anchor);
+          if (!gap) {
+            gap = makeGap(row, container);
+            gaps.set(anchor, gap);
+            observer.observe(anchor, { box: 'border-box' });
+          }
+          gap.container = container;
+          gap.after = row || rows[rows.length - 1] || null;
+          gap.before = row ? rows[index + 1] : null;
+          if (row && row.nextElementSibling !== gap.root) row.after(gap.root);
+          if (!row && container.lastElementChild !== gap.root) container.appendChild(gap.root);
+        });
+      });
+      gaps.forEach(function (gap, anchor) {
+        if (retained.has(anchor)) return;
         if (trigger === gap.control) close(false);
         gap.root.remove();
-        observer.unobserve(row);
-        gaps.delete(row);
+        observer.unobserve(anchor);
+        gaps.delete(anchor);
       });
-
-      anchors.concat(null).forEach(function (row, index) {
-        var gap = gaps.get(row);
-        if (!gap) {
-          gap = makeGap(row);
-          gaps.set(row, gap);
-          if (row) observer.observe(row, { box: 'border-box' });
-        }
-        gap.after = row || rows[rows.length - 1] || null;
-        gap.before = row ? rows[index + 1] : null;
-        if (row && row.nextElementSibling !== gap.root) row.after(gap.root);
-        if (!row && list.lastElementChild !== gap.root) list.appendChild(gap.root);
-      });
-
-      var bounds = list.getBoundingClientRect();
-      var centers = anchors.map(function (row) {
-        var gap = gaps.get(row);
+      gaps.forEach(function (gap, row) {
+        if (row === gap.container) return;
+        var container = gap.container;
         var next = gap.root.nextElementSibling;
         while (next && (next.matches('.hmdia-builder-insert-gap,.is-add-overlay') || !next.getClientRects().length)) {
           next = next.nextElementSibling;
         }
         var bottom = row.getBoundingClientRect().bottom;
-        return ((bottom + (next ? next.getBoundingClientRect().top : bottom)) / 2) - bounds.top - list.clientTop + list.scrollTop;
+        var center = (bottom + (next ? next.getBoundingClientRect().top : bottom)) / 2;
+        gap.root.style.top = (center - container.getBoundingClientRect().top - container.clientTop + container.scrollTop) + 'px';
       });
-      anchors.forEach(function (row, index) { gaps.get(row).root.style.top = centers[index] + 'px'; });
       if (trigger) {
         updateChoices();
         positionMenu();
@@ -107,13 +114,16 @@
       choices.forEach(function (choice) {
         var type = choice.dataset.hmdiaInsertChoice;
         if (type === 'step') return;
-        var reason = choice.dataset.unavailable || (type === 'layout' ? options.layoutLimit() : options.fieldLimit());
+        var reason = choice.dataset.unavailable || (options.choiceUnavailable
+          ? options.choiceUnavailable(type)
+          : type === 'layout' ? options.layoutLimit() : type === 'group' ? options.groupLimit(choice) : options.fieldLimit());
         choice.disabled = !!reason;
         choice.title = reason || '';
       });
+      if (!stepChoice || !stepHint) return;
       var stepAvailable = menu.dataset.stepAvailable !== '0';
       var reason = stepAvailable
-        ? (steps && gap ? steps.unavailable(gap.after, gap.before) : menu.dataset.stepUnavailable)
+        ? (steps && gap ? steps.unavailable(gap.after, gap.before, gap.container) : menu.dataset.stepUnavailable)
         : stepChoice.dataset.requiresPro;
       stepChoice.disabled = !!reason;
       stepChoice.title = reason;
@@ -156,14 +166,16 @@
       if (!choice || choice.disabled || !gap) return;
       var type = choice.dataset.hmdiaInsertChoice;
       close(false);
-      if (type === 'step') {
-        steps.insert(gap.after, gap.before);
+      if (options.insertChoice) {
+        options.insertChoice(type, gap.before, gap.control);
+      } else if (type === 'step') {
+        steps.insert(gap.after, gap.before, gap.container);
       } else if (type === 'layout') {
-        options.addLayout(gap.before);
+        options.addLayout(gap.before, gap.container);
       } else {
-        var step = steps ? steps.stepFor(gap.after, gap.before) : null;
-        var row = type !== 'field' && options.addContent ? options.addContent(type, gap.before) : options.addField(gap.before);
-        if (row && steps && step) steps.assign(row, step);
+        var step = steps ? steps.stepFor(gap.after, gap.before, gap.container) : null;
+        var row = type !== 'field' && options.addContent ? options.addContent(type, gap.before, gap.container) : options.addField(gap.before, gap.container);
+        if (row && type !== 'group' && steps && step) steps.assign(row, step);
       }
     });
     document.addEventListener('pointerdown', function (event) {
@@ -181,8 +193,8 @@
     window.addEventListener('scroll', positionMenu, true);
     new MutationObserver(function (records) {
       if (records.some(function (record) {
-        if (record.type === 'attributes') return record.target.parentElement === list && record.target.matches(options.rows);
-        return record.target === list && Array.from(record.addedNodes).concat(Array.from(record.removedNodes)).some(function (node) {
+        if (record.type === 'attributes') return isContainer(record.target.parentElement) && record.target.matches(options.rows);
+        return isContainer(record.target) && Array.from(record.addedNodes).concat(Array.from(record.removedNodes)).some(function (node) {
           return node.nodeType === 1 && !node.classList.contains('hmdia-builder-insert-gap');
         });
       })) schedule();

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HMDIA Login & Registration
  * Description: Custom login, registration and account pages with Email OTP/Magic Link registration verification, spam protection, redirects and email customization. Extend with HMDIA Pro for advanced authentication and security.
- * Version: 2.3.0
+ * Version: 2.3.1
  * Author: HMDIA
  * Text Domain: hmdia-login-registration
  * Requires at least: 6.4
@@ -47,7 +47,7 @@ if ( defined( 'HMDIA_REGISTRATION_FILE' ) || defined( 'SAV_FILE' ) ) {
     }
 }
 
-define( 'HMDIA_REGISTRATION_VERSION', '2.3.0' );
+define( 'HMDIA_REGISTRATION_VERSION', '2.3.1' );
 define( 'HMDIA_REGISTRATION_WOO_ACCOUNT_NAV_API_VERSION', 1 );
 define( 'HMDIA_REGISTRATION_FILE', __FILE__ );
 define( 'HMDIA_REGISTRATION_DIR', plugin_dir_path( __FILE__ ) );
@@ -167,6 +167,7 @@ require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-delivery-limiter.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-sensitive-actions.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-privacy.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-field-keys.php';
+require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-field-validation.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-registration-fields.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-flows.php';
 require_once HMDIA_REGISTRATION_DIR . 'includes/class-sav-form-flow-portability.php';

@@ -18,7 +18,8 @@ final class HMDIA_Registration_Temporary_Accounts {
         return $user_id && '1' === (string) get_user_meta( $user_id, 'sav_temporary_access', true );
     }
 
-    private static function session_allowed( $user_id ) {
+    /** Check whether this account may hold a session under its current temporary grant. */
+    public static function session_allowed( $user_id ) {
         return ! self::is_temporary( $user_id ) ||
             ( is_callable( array( 'HMDIA_Login_Pro_Temporary_Access', 'can_use_marked_account' ) )
                 && HMDIA_Login_Pro_Temporary_Access::can_use_marked_account( $user_id ) );

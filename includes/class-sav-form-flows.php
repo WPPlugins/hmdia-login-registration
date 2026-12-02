@@ -26,8 +26,10 @@ final class HMDIA_Registration_Form_Flows {
         add_filter( 'hmdia_registration_form_flow_preview_assets', array( __CLASS__, 'preview_assets' ) );
         add_filter( 'hmdia_registration_form_design_steps_enabled', array( __CLASS__, 'design_steps_enabled' ), 10, 3 );
         if ( self::supports_conditions() ) {
-            add_filter( 'hmdia_registration_active_form_fields', array( 'HMDIA_Login_Pro_Form_Conditions', 'select_definitions' ), 10, 2 );
-            add_filter( 'hmdia_registration_active_additional_contact_fields', array( 'HMDIA_Login_Pro_Form_Conditions', 'select_contact_definitions' ), 10, 2 );
+            remove_filter( 'hmdia_registration_active_form_fields', array( 'HMDIA_Login_Pro_Form_Conditions', 'select_definitions' ), 10 );
+            remove_filter( 'hmdia_registration_active_additional_contact_fields', array( 'HMDIA_Login_Pro_Form_Conditions', 'select_contact_definitions' ), 10 );
+            add_filter( 'hmdia_registration_active_form_fields', array( __CLASS__, 'select_active_definitions' ), 10, 2 );
+            add_filter( 'hmdia_registration_active_additional_contact_fields', array( __CLASS__, 'select_active_contact_definitions' ), 10, 2 );
         }
     }
 
@@ -126,6 +128,9 @@ final class HMDIA_Registration_Form_Flows {
                 if ( ! self::supports_all_condition_targets() && in_array( $field['type'], array( 'hidden', 'divider', 'space' ), true ) ) { continue; }
                 $key = $field['key'];
                 $fields[ $key ] = array( 'key' => $key, 'name' => 'contact_fields[' . $key . ']', 'label' => $field['label'], 'type' => $field['type'], 'conditional' => self::supports_all_condition_targets() || ( ! in_array( $key, array( 'email', 'message' ), true ) && ! in_array( $field['type'], array( 'hidden', 'divider', 'space' ), true ) ), 'controller' => self::controller_type( $field['type'] ), 'options' => self::choice_options( $field ), 'multiple' => 'multiselect' === $field['type'] || ( 'checkbox' === $field['type'] && ! empty( $field['options'] ) ) );
+                if ( ! empty( $field['parent_group'] ) ) {
+                    $fields[ $key ]['parent_group'] = $field['parent_group'];
+                }
             }
         }
         return array_values( $fields );
@@ -154,13 +159,118 @@ final class HMDIA_Registration_Form_Flows {
         }
         $assignments = array();
         if ( $step_count ) {
-            foreach ( $schema as $index => $field ) {
-                $assignments[ $field['key'] ] = isset( $raw['assignments'][ $field['key'] ] ) ? (int) $raw['assignments'][ $field['key'] ] : min( $step_count, 1 + (int) floor( $index * $step_count / max( 1, count( $schema ) ) ) );
+            $step_fields = array_values( array_filter( $schema, static function ( $field ) { return 'group' !== $field['type']; } ) );
+            foreach ( $step_fields as $index => $field ) {
+                $assignments[ $field['key'] ] = isset( $raw['assignments'][ $field['key'] ] ) ? (int) $raw['assignments'][ $field['key'] ] : min( $step_count, 1 + (int) floor( $index * $step_count / max( 1, count( $step_fields ) ) ) );
             }
         }
         $conditions = class_exists( 'HMDIA_Login_Pro_Form_Conditions' ) ? HMDIA_Login_Pro_Form_Conditions::sanitize( array_key_exists( 'conditions', $raw ) ? $raw['conditions'] : array(), $schema, $strict ) : array();
         if ( is_wp_error( $conditions ) ) { return $conditions; }
+        $cyclic = self::group_condition_cycles( $conditions, $schema );
+        if ( $strict && $cyclic ) {
+            return new WP_Error( 'hmdia_contact_group_condition_cycle', __( 'A condition depends on a field that it controls through a group. Choose a different field for the rule.', 'hmdia-login-registration' ) );
+        }
+        $conditions = array_diff_key( $conditions, $cyclic );
         return array( 'enabled' => (int) (bool) $raw['enabled'], 'steps' => $steps, 'assignments' => $assignments, 'conditions' => $conditions );
+    }
+
+    /** A field's visibility depends on its parent group as well as its controllers. */
+    private static function group_condition_cycles( $conditions, $schema ) {
+        $parents = array_column( $schema, 'parent_group', 'key' );
+        if ( ! $conditions || ! $parents ) {
+            return array();
+        }
+        $dependencies = array();
+        foreach ( $parents as $key => $parent ) {
+            $dependencies[ $key ][] = $parent;
+        }
+        foreach ( $conditions as $key => $group ) {
+            $dependencies[ $key ] = array_merge( $dependencies[ $key ] ?? array(), array_column( $group['rules'], 'field' ) );
+        }
+        $reaches = static function ( $key, $target, &$visited ) use ( &$reaches, $dependencies ) {
+            if ( $key === $target ) {
+                return true;
+            }
+            if ( isset( $visited[ $key ] ) ) {
+                return false;
+            }
+            $visited[ $key ] = true;
+            foreach ( $dependencies[ $key ] ?? array() as $next ) {
+                if ( $reaches( $next, $target, $visited ) ) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $cyclic = array();
+        foreach ( $conditions as $key => $group ) {
+            $visited = array();
+            foreach ( $group['rules'] as $rule ) {
+                if ( $reaches( $rule['field'], $key, $visited ) ) {
+                    $cyclic[ $key ] = true;
+                    break;
+                }
+            }
+        }
+        return $cyclic;
+    }
+
+    public static function select_active_contact_definitions( $definitions, $form_id ) {
+        return self::select_active_definitions( $definitions, 'contact', $form_id );
+    }
+
+    /** Core verifies the complete contact request before invoking these filters. */
+    public static function select_active_definitions( $definitions, $surface, $form_id = 0 ) {
+        if ( 'contact' !== $surface || ! is_array( $definitions ) || ! in_array( 'group', array_column( $definitions, 'type' ), true ) ) {
+            return HMDIA_Login_Pro_Form_Conditions::select_definitions( $definitions, $surface, $form_id );
+        }
+        if ( ! self::enabled() ) {
+            return $definitions;
+        }
+        $schema = self::schema( 'contact', array( 'fields' => $definitions ) );
+        $flow = $form_id ? self::additional_contact_settings( $form_id, $schema ) : self::settings( 'contact', $schema );
+        if ( ! $flow['conditions'] ) {
+            return $definitions;
+        }
+        $conditions = $flow['conditions'];
+        $fields = array_column( $schema, null, 'key' );
+        $posted = HMDIA_Registration_Security::post_array( 'contact_fields' ) ?? array();
+        $normalized = array();
+        $visible = array();
+        $resolve = static function ( $key ) use ( &$resolve, &$visible, &$normalized, $conditions, $fields, $posted ) {
+            if ( array_key_exists( $key, $visible ) ) {
+                return $visible[ $key ];
+            }
+            $parent = $fields[ $key ]['parent_group'] ?? '';
+            if ( '' !== $parent && ! $resolve( $parent ) ) {
+                return $visible[ $key ] = false;
+            }
+            if ( ! isset( $conditions[ $key ] ) ) {
+                return $visible[ $key ] = true;
+            }
+            $group = $conditions[ $key ];
+            $match_all = 'all' === $group['match'];
+            foreach ( $group['rules'] as $rule ) {
+                $controller = $rule['field'];
+                $pass = false;
+                if ( $resolve( $controller ) ) {
+                    if ( ! array_key_exists( $controller, $normalized ) ) {
+                        $field = $fields[ $controller ];
+                        $raw = $posted[ $controller ] ?? ( $field['multiple'] ? array() : '' );
+                        $normalized[ $controller ] = HMDIA_Login_Pro_Form_Conditions::normalize_value( $raw, $field );
+                    }
+                    $value = $normalized[ $controller ];
+                    $pass = ! is_wp_error( $value ) && HMDIA_Login_Pro_Form_Conditions::matches( $value, $rule['operator'], $rule['value'] );
+                }
+                if ( $pass !== $match_all ) {
+                    return $visible[ $key ] = $pass;
+                }
+            }
+            return $visible[ $key ] = $match_all;
+        };
+        return array_values( array_filter( $definitions, static function ( $field ) use ( $resolve ) {
+            return $resolve( $field['key'] );
+        } ) );
     }
 
     public static function settings( $surface, $schema = null ) {
@@ -400,6 +510,7 @@ final class HMDIA_Registration_Form_Flows {
             'stepLimit' => __( 'This form has the maximum of %d steps. Remove a step to add another.', 'hmdia-login-registration' ),
             'stepNeedsFields' => __( 'Add at least two fields to create a step break.', 'hmdia-login-registration' ),
             'conditionalHeading' => __( 'Conditional fields', 'hmdia-login-registration' ),
+            'conditionalGroupHeading' => __( 'Conditional group', 'hmdia-login-registration' ),
             'conditionalHelp' => __( 'Show custom fields only when their rules match.', 'hmdia-login-registration' ),
             'conditionTarget' => __( 'Field to show', 'hmdia-login-registration' ),
             'conditionAdd' => __( 'Add condition', 'hmdia-login-registration' ),
@@ -425,6 +536,7 @@ final class HMDIA_Registration_Form_Flows {
             'conditionRuleLimit' => __( 'Use up to 5 rules per field and 100 rules per form.', 'hmdia-login-registration' ),
             'conditionProtected' => __( 'This field is required for authentication and cannot be conditional.', 'hmdia-login-registration' ),
             'conditionShowField' => __( 'Show this field when…', 'hmdia-login-registration' ),
+            'conditionShowGroup' => __( 'Show this group when…', 'hmdia-login-registration' ),
             'conditionValueLimit' => __( 'Use up to 200 characters without control characters.', 'hmdia-login-registration' ),
         ) );
         self::enqueue_frontend();

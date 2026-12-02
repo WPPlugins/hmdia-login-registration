@@ -115,12 +115,13 @@ final class HMDIA_Registration_Access_Control {
             $pages = $wpdb->get_results( $wpdb->prepare(
                 'SELECT p.ID, p.post_type, p.post_content FROM %i p
                  WHERE p.post_type = %s AND EXISTS (SELECT 1 FROM %i c WHERE c.comment_post_ID = p.ID)
-                 AND (p.post_content LIKE %s OR p.post_content LIKE %s OR EXISTS (
+                 AND (p.post_content LIKE %s OR p.post_content LIKE %s OR p.post_content LIKE %s OR EXISTS (
                       SELECT 1 FROM %i m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s))',
                 $wpdb->posts,
                 'page',
                 $wpdb->comments,
                 '%' . $wpdb->esc_like( '[hmdia_registration_account' ) . '%',
+                '%' . $wpdb->esc_like( '[hmdia_account' ) . '%',
                 '%' . $wpdb->esc_like( '[sav_account' ) . '%',
                 $wpdb->postmeta,
                 '_hmdia_registration_default_auth_page',

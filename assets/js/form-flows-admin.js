@@ -8,7 +8,11 @@
   function trim(value) { return String(value).replace(/\r\n?/g, '\n').replace(/^[\x00\x09-\x0d\x20]+|[\x00\x09-\x0d\x20]+$/g, ''); }
   function previewFrames() { return all(document, 'iframe[data-sav-form-preview-frame],iframe[data-sav-popup-preview-frame],iframe[data-sav-auth-inline-preview-frame]'); }
   function schemaFields(fields) {
-    return fields.map(function (field) { return { key: field.key, name: field.name, label: field.label, type: field.type, conditional: !!field.conditional, controller: !!field.controller, options: Array.isArray(field.options) ? field.options : [], multiple: !!field.multiple }; });
+    return fields.map(function (field) {
+      var clean = { key: field.key, name: field.name, label: field.label, type: field.type, conditional: !!field.conditional, controller: !!field.controller, options: Array.isArray(field.options) ? field.options : [], multiple: !!field.multiple };
+      if (field.parent_group) clean.parent_group = field.parent_group;
+      return clean;
+    });
   }
   function initialize(editor) {
     if (editor.hmdiaProFlowEditor) return;
@@ -28,6 +32,7 @@
     var builder = form.querySelector(registration ? '[data-ui-registration-fields-builder]' : '[data-sav-contact-builder]');
     var list = builder && builder.querySelector(registration ? '[data-ui-registration-fields-list]' : '[data-sav-contact-builder-list]');
     var rowSelector = registration ? '[data-ui-registration-field-row]' : '[data-sav-contact-field-row]';
+    var contactLists = '[data-sav-contact-builder-list],[data-sav-contact-group-list]';
 
     function keyFor(row) {
       var token = row.querySelector(registration ? '[data-ui-field-order]' : '[data-sav-contact-field-key]');
@@ -99,13 +104,35 @@
       return control;
     }
     function labeled(label, control) { var wrapper = node('label', 'hmdia-pro-condition-control'); wrapper.appendChild(node('span', '', label)); wrapper.appendChild(control); return wrapper; }
-    function reaches(start, destination, visited) {
+    function reaches(start, destination, visited, fields) {
       if (start === destination) return true;
-      if (visited.indexOf(start) !== -1 || !own(flow.conditions, start)) return false;
-      visited.push(start);
-      return flow.conditions[start].rules.some(function (rule) { return reaches(rule.field, destination, visited); });
+      if (visited.has(start)) return false;
+      visited.add(start);
+      var parent = fields[start] && fields[start].parent_group;
+      if (parent && reaches(parent, destination, visited, fields)) return true;
+      return own(flow.conditions, start) && flow.conditions[start].rules.some(function (rule) { return reaches(rule.field, destination, visited, fields); });
     }
-    function controllers(target) { return schema.filter(function (field) { return field.controller && field.key !== target && !reaches(field.key, target, []); }); }
+    function controllers(target) {
+      var fields = fieldsMap();
+      return schema.filter(function (field) { return field.controller && field.key !== target && !reaches(field.key, target, new Set(), fields); });
+    }
+    function allowsMove(item, container) {
+      if (registration || !conditionSupported || !Object.keys(flow.conditions).length) return true;
+      var from = item.parentElement.closest(contactLists);
+      if (from === container) return true;
+      var parent = container.closest('[data-sav-contact-group-row]');
+      var fields = fieldsMap();
+      var candidates = item.matches(rowSelector) ? [item] : all(item, rowSelector);
+      candidates.forEach(function (row) {
+        var key = keyFor(row);
+        if (fields[key] && row.parentElement.closest(contactLists) === from) {
+          fields[key] = Object.assign({}, fields[key], { parent_group: parent ? keyFor(parent) : '' });
+        }
+      });
+      return Object.keys(flow.conditions).every(function (key) {
+        return flow.conditions[key].rules.every(function (rule) { return !reaches(rule.field, key, new Set(), fields); });
+      });
+    }
     function totalRules() { return Object.keys(flow.conditions).reduce(function (total, key) { return total + flow.conditions[key].rules.length; }, 0); }
     function unary(operator) { return operator === 'is_empty' || operator === 'not_empty'; }
     function choiceComparison(field, operator) { return !unary(operator) && (field.multiple || field.type === 'checkbox' || ['select', 'radio', 'country'].indexOf(field.type) !== -1 && ['equals', 'not_equals'].indexOf(operator) !== -1); }
@@ -172,13 +199,14 @@
       schema.forEach(function (field) {
         var key = field.key, slot = mountFor(key); if (!slot) return;
         slot.textContent = '';
-        var toggleRow = node('label', 'sav-toggle-row hmdia-pro-condition-toggle'), title = node('span', '', string('conditionalHeading', 'Conditional fields'));
-        toggleRow.appendChild(title); var toggleWrap = node('span', 'sav-switch'), toggle = node('input'); toggle.type = 'checkbox'; toggle.checked = own(flow.conditions, key); toggle.setAttribute('data-hmdia-condition-toggle', key); toggle.setAttribute('aria-label', string('conditionalHeading', 'Conditional fields')); toggle.disabled = !field.conditional;
+        var heading = field.type === 'group' ? string('conditionalGroupHeading', 'Conditional group') : string('conditionalHeading', 'Conditional fields');
+        var toggleRow = node('label', 'sav-toggle-row hmdia-pro-condition-toggle'), title = node('span', '', heading);
+        toggleRow.appendChild(title); var toggleWrap = node('span', 'sav-switch'), toggle = node('input'); toggle.type = 'checkbox'; toggle.checked = own(flow.conditions, key); toggle.setAttribute('data-hmdia-condition-toggle', key); toggle.setAttribute('aria-label', heading); toggle.disabled = !field.conditional;
         toggleWrap.appendChild(toggle); toggleWrap.appendChild(node('i')); toggleRow.appendChild(toggleWrap); slot.appendChild(toggleRow);
         if (!field.conditional) { slot.appendChild(node('p', 'hmdia-pro-flow-help', string('conditionProtected', 'This field is required for authentication and cannot be conditional.'))); return; }
         if (!own(flow.conditions, key)) { if (!controllers(key).length) slot.appendChild(node('p', 'hmdia-pro-flow-help', string('conditionNoFields', 'Add another text or choice field to create conditions.'))); return; }
         var group = flow.conditions[key], card = node('fieldset', 'hmdia-pro-condition-card'); card.setAttribute('data-hmdia-condition-group', key);
-        card.appendChild(node('legend', '', string('conditionShowField', 'Show this field when…')));
+        card.appendChild(node('legend', '', field.type === 'group' ? string('conditionShowGroup', 'Show this group when…') : string('conditionShowField', 'Show this field when…')));
         var header = node('div', 'hmdia-pro-condition-header'), match = select('data-hmdia-condition-match', string('conditionMatch', 'Show when'), [{ value: 'all', label: string('conditionAll', 'All rules match') }, { value: 'any', label: string('conditionAny', 'Any rule matches') }], group.match);
         header.appendChild(labeled(string('conditionMatch', 'Show when'), match)); card.appendChild(header);
         var rules = node('div', 'hmdia-pro-condition-rules'); group.rules.forEach(function (rule, index) { rules.appendChild(renderRule(card, rule, index)); }); card.appendChild(rules);
@@ -260,10 +288,10 @@
         });
       } else {
         all(list, rowSelector).forEach(function (row) {
-          var keyInput = row.querySelector('[data-sav-contact-field-key]'), labelInput = row.querySelector('[data-sav-contact-field-label]'), typeInput = row.querySelector('[data-sav-contact-field-type]');
+          var keyInput = row.querySelector('[data-sav-contact-field-key]'), labelInput = row.querySelector('[data-sav-contact-field-label]'), typeInput = row.querySelector('[data-sav-contact-field-type]'), parentInput = row.querySelector('[data-sav-contact-parent-group]');
           if (!keyInput || !typeInput) return;
           var type = typeInput.value, options = optionsFor(row, type, false);
-          found.push({ key: keyInput.value, name: 'contact_fields[' + keyInput.value + ']', label: labelInput && labelInput.value.trim() || keyInput.value, type: type, conditional: allTargets || ['email', 'message'].indexOf(keyInput.value) === -1 && ['hidden', 'divider', 'space'].indexOf(type) === -1, controller: controllerTypes.indexOf(type) !== -1, options: options, multiple: type === 'multiselect' || type === 'checkbox' && options.length > 0 });
+          found.push({ key: keyInput.value, name: 'contact_fields[' + keyInput.value + ']', label: labelInput && (labelInput.value.trim() || labelInput.dataset.defaultLabel) || keyInput.value, type: type, conditional: allTargets || ['email', 'message'].indexOf(keyInput.value) === -1 && ['hidden', 'divider', 'space'].indexOf(type) === -1, controller: controllerTypes.indexOf(type) !== -1, options: options, multiple: type === 'multiselect' || type === 'checkbox' && options.length > 0, parent_group: parentInput && parentInput.value });
         });
       }
       found = schemaFields(found);
@@ -275,8 +303,9 @@
       schema = found; editor.setAttribute('data-hmdia-pro-flow-schema', JSON.stringify(schema));
       var old = flow.assignments, next = Object.create(null);
       if (flow.steps.length) {
-        schema.forEach(function (field, index) {
-          next[field.key] = own(old, field.key) ? Math.min(flow.steps.length, Math.max(1, Number(old[field.key]) || 1)) : Math.min(flow.steps.length, 1 + Math.floor(index * flow.steps.length / Math.max(1, schema.length)));
+        var stepFields = schema.filter(function (field) { return field.type !== 'group'; });
+        stepFields.forEach(function (field, index) {
+          next[field.key] = own(old, field.key) ? Math.min(flow.steps.length, Math.max(1, Number(old[field.key]) || 1)) : Math.min(flow.steps.length, 1 + Math.floor(index * flow.steps.length / Math.max(1, stepFields.length)));
         });
       }
       flow.assignments = next;
@@ -303,6 +332,8 @@
       guidance: guidance,
       canAdd: editor.getAttribute('data-hmdia-pro-flow-can-add') !== '0',
       dragHandleSelector: registration ? '[data-ui-field-drag-handle],[data-ui-layout-drag-handle]' : '[data-sav-contact-field-drag-handle],[data-sav-contact-layout-drag-handle]',
+      containers: registration ? null : contactLists,
+      allowsMove: registration ? null : allowsMove,
       rowFor: rowFor,
       rowSelector: rowSelector,
       keyFor: keyFor,
@@ -310,7 +341,7 @@
       change: serialize,
       preview: schedulePreview
     });
-    editor.hmdiaProFlowEditor = { updatePreview: updatePreview, refreshFields: refreshFields };
+    editor.hmdiaProFlowEditor = { updatePreview: updatePreview, refreshFields: refreshFields, allowsMove: allowsMove };
     initializeConditions();
     stepEditor.sync(schema);
     if (list && list.hmdiaBuilderInserter) list.hmdiaBuilderInserter.setSteps(stepEditor);

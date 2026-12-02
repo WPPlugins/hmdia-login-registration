@@ -49,9 +49,14 @@
       return element;
     }
 
-    function mount(element, row, previous) {
+    function layoutFor(row) {
       var container = row && row.closest(layout);
-      var anchor = container && (!previous || previous.closest(layout) !== container) ? container : row;
+      return container && (!options.containers || container.closest(options.containers) === row.closest(options.containers)) ? container : null;
+    }
+
+    function mount(element, row, previous) {
+      var container = layoutFor(row);
+      var anchor = container && layoutFor(previous) !== container ? container : row;
       if (anchor) anchor.before(element);
       else list.appendChild(element);
     }
@@ -123,11 +128,16 @@
       focusAcrossList(divider && divider.querySelector('[data-hmdia-pro-flow-break-preview]'));
     }
 
-    function rowIndex(before) {
-      if (!before) return displayed.length;
+    function rowIndex(before, container) {
+      var pastContainer = !before && options.containers && container && container !== list;
+      var anchor = pastContainer ? container : before;
+      if (!anchor) return displayed.length;
       var index = displayed.findIndex(function (item) {
-        var row = item.row.closest(layout) || item.row;
-        return row === before || !!(before.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (pastContainer) {
+          return !container.contains(item.row) && !!(container.compareDocumentPosition(item.row) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }
+        var row = layoutFor(item.row) || item.row;
+        return before.contains(item.row) || row === before || !!(before.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING);
       });
       return index === -1 ? displayed.length : index;
     }
@@ -145,10 +155,10 @@
       return hasTrailingStep() ? flow.steps.length : 0;
     }
 
-    function unavailable(after, before) {
+    function unavailable(after, before, container) {
       if (!options.canAdd) return options.strings.stepRequiresPro;
       if (options.toggle && !flow.enabled) return options.strings.stepEnable;
-      var index = rowIndex(before);
+      var index = rowIndex(before, container);
       if (!after || !displayed[index - 1]) return options.strings.stepNeedsPreviousField;
       var atBreak = existingBreak(index);
       if (atBreak) return flow.enabled ? options.strings.stepAlreadyStarts : '';
@@ -371,7 +381,10 @@
       list.addEventListener('dragover', function (event) {
         if (!activeDrag) return;
         var divider = event.target.closest(marker + '[data-step-index]');
-        if (!divider || divider.parentNode !== list) return;
+        if (!divider || activeDrag.item.contains(divider)) return;
+        var container = divider.parentElement;
+        if (container !== list && (!options.containers || !container.matches(options.containers))) return;
+        if (options.allowsMove && !options.allowsMove(activeDrag.item, container)) return;
         event.preventDefault();
         if (divider.nextElementSibling !== activeDrag.item) divider.after(activeDrag.item);
       });
@@ -388,7 +401,9 @@
         var moved = displayed.filter(function (field) {
           return drag.item.contains(field.row) && stepFor(field.key) !== step;
         });
-        if (step !== drag.step && moved.length) {
+        var movedSteps = new Set(displayed.filter(function (field) { return drag.item.contains(field.row); }).map(function (field) { return stepFor(field.key); }));
+        var containsGroup = options.containers && (drag.item.matches('[data-sav-contact-group-row]') || drag.item.querySelector('[data-sav-contact-group-row]'));
+        if (step !== drag.step && moved.length && (!containsGroup || movedSteps.size === 1)) {
           moved.forEach(function (field) { flow.assignments[field.key] = step; });
           options.refresh();
           options.change(step);
@@ -464,20 +479,20 @@
 
     return {
       isDragging: function () { return activeDrag !== null; },
-      sync: function (schema) { fields = schema; render(); },
+      sync: function (schema) { fields = options.containers ? schema.filter(function (field) { return field.type !== 'group'; }) : schema; render(); },
       updateView: render,
-      unavailable: function (after, before) {
+      unavailable: function (after, before, container) {
         options.refresh();
-        return unavailable(after, before);
+        return unavailable(after, before, container);
       },
-      insert: function (after, before) {
+      insert: function (after, before, container) {
         options.refresh();
-        if (!unavailable(after, before)) insertStep(rowIndex(before));
+        if (!unavailable(after, before, container)) insertStep(rowIndex(before, container));
       },
-      stepFor: function (after, before) {
+      stepFor: function (after, before, container) {
         if (!flow.steps.length) return null;
-        if (!before && hasTrailingStep()) return flow.steps.length;
-        var index = rowIndex(before);
+        var index = rowIndex(before, container);
+        if (!before && index === displayed.length && hasTrailingStep()) return flow.steps.length;
         var field = displayed[index - 1] || displayed[index];
         return field ? stepFor(field.key) : 1;
       },

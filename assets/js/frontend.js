@@ -335,8 +335,17 @@
   function status(form, message, type) {
     var el = form.querySelector('.ui-status, .ui-native-captcha-status');
     if (!el) return;
-    el.textContent = message || '';
     el.className = 'ui-status' + (type ? ' is-' + type : '');
+    if (message && type === 'success' && form.hasAttribute('data-ui-contact-form')) {
+      var icon = document.createElement('span');
+      icon.className = 'hmdia-contact-success-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      var label = document.createElement('span');
+      label.textContent = message;
+      el.replaceChildren(icon, label);
+    } else {
+      el.textContent = message || '';
+    }
   }
 
   function passkeyStatus(el, message, type) {
@@ -369,6 +378,11 @@
     if (!btn) return;
     btn.disabled = !!state;
     btn.classList.toggle('is-loading', !!state);
+    if (form.hasAttribute('data-ui-contact-form')) {
+      form.toggleAttribute('data-hmdia-contact-submitting', !!state);
+      if (state) btn.setAttribute('aria-busy', 'true');
+      else btn.removeAttribute('aria-busy');
+    }
   }
 
   function switchView(root, name) {
@@ -787,30 +801,50 @@
     } catch (error) {}
   }
 
-  function preserveGoogleButtonWidth(root) {
+  function fitGoogleButtons(root) {
     var targets = root.querySelectorAll('[data-ui-auth-method-menu] [data-hmdia-google-purpose="login"] .hmdia-google-button-target');
     targets.forEach(function (target) {
-      function preserveFrameWidths() {
-        target.querySelectorAll('iframe').forEach(function (frame) {
-          var width = frame.style.width;
-          // Google sizes the iframe to fit the button and its internal gutters.
-          if (width.endsWith('px') && frame.style.getPropertyPriority('width') !== 'important') {
-            frame.style.setProperty('width', width, 'important');
+      function fitButtons() {
+        var available = target.clientWidth;
+        if (!available) return;
+
+        Array.from(target.children).forEach(function (button) {
+          var frames = button.matches('iframe') ? [button] : button.querySelectorAll('iframe');
+          if (!frames.length) return;
+
+          frames.forEach(function (frame) {
+            var width = frame.style.width;
+            // Keep the provider's iframe wide enough for its contents and gutters.
+            if (width.endsWith('px') && frame.style.getPropertyPriority('width') !== 'important') {
+              frame.style.setProperty('width', width, 'important');
+            }
+          });
+
+          // Scale the whole embed if its natural width exceeds the slot.
+          var width = button.offsetWidth;
+          var scale = width > available ? String(available / width) : '';
+          if (button.style.scale !== scale) {
+            button.style.transformOrigin = scale ? 'center top' : '';
+            button.style.scale = scale;
           }
         });
       }
 
       if (window.MutationObserver) {
-        new MutationObserver(preserveFrameWidths).observe(target, {
+        new MutationObserver(fitButtons).observe(target, {
           childList: true, subtree: true, attributes: true, attributeFilter: ['style']
         });
       }
-      preserveFrameWidths();
+      if (window.ResizeObserver) {
+        new ResizeObserver(fitButtons).observe(target);
+      }
+      fitButtons();
     });
   }
 
+
   function initRoot(root) {
-    preserveGoogleButtonWidth(root);
+    fitGoogleButtons(root);
     if (!window.HMDIA_Login_Frontend || !HMDIA_Login_Frontend.ajaxUrl || !HMDIA_Login_Frontend.nonce || !window.HMDIA_Registration_Compat || typeof HMDIA_Registration_Compat.formReady !== 'function' || typeof HMDIA_Registration_Compat.appendFormToParams !== 'function') return;
     root.addEventListener('click', function (e) {
       var passwordToggle = e.target.closest('[data-ui-password-toggle]');
@@ -984,15 +1018,21 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var kind = form.getAttribute('data-ui-form');
+        if (kind === 'contact' && form.hasAttribute('data-hmdia-contact-submitting')) return;
         if (kind === 'reset-new' && form.hasAttribute('data-ui-reset-complete')) return;
+        if (kind === 'login' && form.hasAttribute('data-ui-primary-passkey-pending')) return;
+        var fieldValidation = window.HMDIA_Registration_Field_Validation;
+        if (fieldValidation && (kind === 'register' || kind === 'contact')) Array.prototype.forEach.call(form.elements, fieldValidation.prepare);
+        if (!form.reportValidity()) return;
         if (kind === 'register' && termsControl && !termsControl.checked) {
-          termsControl.setAttribute('aria-invalid', 'true');
-          status(form, (HMDIA_Login_Frontend.strings && HMDIA_Login_Frontend.strings.termsRequired) || 'Please accept the Terms & Conditions to continue.', 'error');
-          termsControl.focus();
+          var termsMessage = (HMDIA_Login_Frontend.strings && HMDIA_Login_Frontend.strings.termsRequired) || 'Please accept the Terms & Conditions to continue.';
+          if (!fieldValidation || !fieldValidation.showServerError(form, termsControl.name, termsMessage)) {
+            termsControl.setAttribute('aria-invalid', 'true');
+            status(form, termsMessage, 'error');
+            termsControl.focus();
+          }
           return;
         }
-        if (kind === 'login' && form.hasAttribute('data-ui-primary-passkey-pending')) return;
-        if (!form.reportValidity()) return;
         var selectedMethod = kind === 'login' ? form.querySelector('[data-ui-auth-method]') : null;
         if (selectedMethod && selectedMethod.value === 'passkey') {
           submitPasskeyLogin(root, form);
@@ -1011,7 +1051,8 @@
         if (!action) return;
 
         loading(form, true);
-        status(form, '', '');
+        var waiting = kind === 'contact' ? form.querySelector('.hmdia-contact-submit-waiting') : null;
+        status(form, waiting ? waiting.textContent : '', waiting ? 'pending' : '');
         prepareAuthForm(form).then(function () {
           var data = formData(form);
           if ((kind === 'register' || kind === 'login' || kind === 'reset-new') && Object.prototype.hasOwnProperty.call(data, 'password_confirm') && data.password !== data.password_confirm) {
@@ -1031,6 +1072,8 @@
             var responseMessage = (res.data && res.data.message) || HMDIA_Login_Frontend.strings.genericError;
             if (kind === 'verify' && res.data && res.data.code === 'invalid_flow') {
               expireVerification(root, form, responseMessage);
+            } else if (fieldValidation && res.data && fieldValidation.showServerError(form, res.data.field, responseMessage)) {
+              status(form, '', '');
             } else {
               status(form, responseMessage, 'error');
             }

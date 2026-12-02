@@ -182,6 +182,15 @@ final class HMDIA_Registration_Field_Keys {
         return $rows;
     }
 
+    public static function render_readonly_control( $key, $surface ) {
+        ?>
+        <label class="<?php echo 'contact' === $surface ? 'sav-field' : 'ui-field'; ?>">
+            <span><?php esc_html_e( 'Field key', 'hmdia-login-registration' ); ?></span>
+            <input type="text" value="<?php echo esc_attr( $key ); ?>" readonly>
+        </label>
+        <?php
+    }
+
     public static function render_control( $name, $field, $surface ) {
         $key = self::public_key( $field );
         $key = '__KEY__' === $key ? '' : $key;

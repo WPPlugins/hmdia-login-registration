@@ -2,7 +2,7 @@
 
 HMDIA Login & Registration replaces the standard WordPress authentication experience with configurable Login, Registration, Password Reset, Account, email, security, and user-management tools.
 
-**Current version:** 2.3.0
+**Current version:** 2.3.1
 
 **Forms → Design** includes a default contact template and reusable templates assigned only to contact forms. Free users can style the default contact form. With Pro 2.2.3 or newer, additional forms can share a template or use their own.
 
@@ -26,10 +26,10 @@ The receiving HMDIA License Manager installation must include the compatible gen
 
 ## Tabbed forms and mobile navigation
 
-`[hmdia_registration_auth]` shows Login and Registration tabs above the configured forms. Set labels and the initial tab in **Forms → Popup form → General**. Shortcode attributes can override these choices:
+`[hmdia_auth]` shows Login and Registration tabs above the configured forms. Set labels and the initial tab in **Forms → Popup form → General**. Shortcode attributes can override these choices:
 
 ```text
-[hmdia_registration_auth default_tab="registration" login_label="Sign in" registration_label="Create account"]
+[hmdia_auth default_tab="registration" login_label="Sign in" registration_label="Create account"]
 ```
 
 Use `layout="grid"` to retain the earlier side-by-side layout. Popup content can show **Login only**, **Registration only**, or **Both with tabs**. Existing sites keep their current popup behavior until an administrator changes the setting. Default popup tab appears only for Both with tabs. Combined tabbed forms omit the redundant account-switch footer links; standalone forms retain them.
@@ -77,6 +77,8 @@ Date fields use a shared calendar with month/year navigation, keyboard support, 
 HMDIA-owned frontend login, registration, reset, contact, account and identity-confirmation forms give their design settings priority over ordinary theme and plugin CSS, including unlayered `!important` rules. Widths, colours, typography, borders and spacing remain controlled by the plugin. Forms still fit the available parent container on small screens. CAPTCHA provider internals and third-party content embedded in Account sections retain their own styling.
 
 Readable source styles remain in `assets/css/frontend.css`, `registration-fields.css`, `contact-form.css`, `date-picker.css` and `account.css`. After editing them, regenerate `assets/css/form-design-priority.css` with `python3 tools/build-form-design.py`; verify it with `python3 tools/build-form-design.py --check`. The build uses only the Python 3 standard library; Python is not required by WordPress. The generated asset is served through WordPress enqueue APIs and is not generated on page requests.
+
+Phone format validation uses regional numbering-plan data derived from [Google libphonenumber v9.0.44](https://github.com/google/libphonenumber/tree/v9.0.44). The notice and Apache 2.0 license are in `assets/vendor/phone-numbering-plans/`. To rebuild the data, download the tagged `resources/PhoneNumberMetadata.xml` and run `python3 tools/build-phone-metadata.py PhoneNumberMetadata.xml`.
 
 The protection uses CSS cascade layers in current browsers. It does not override user accessibility styles, a containing page builder's layout, inline `!important` declarations, earlier competing important layers, or scripts that replace form markup/styles. Older browsers without cascade layers retain the original form stylesheet.
 
@@ -184,14 +186,14 @@ HMDIA Pro can register advanced builder types such as Date & time, Multi-select,
 
 ## Account page
 
-`[hmdia_registration_account]` renders the signed-in account center. Core account areas include Profile, Password and Logout. Pro can register Security/2FA, advanced Sessions, and advanced Account Builder behavior into the same account experience.
+`[hmdia_account]` renders the signed-in account center. Core account areas include Profile, Password and Logout. Pro can register Security/2FA, advanced Sessions, and advanced Account Builder behavior into the same account experience.
 
 Reusable account shortcodes include:
 
-- `[hmdia_registration_account_profile]`
-- `[hmdia_registration_account_password]`
-- `[hmdia_registration_account_security]`
-- `[hmdia_registration_account_sessions]`
+- `[hmdia_account_profile]`
+- `[hmdia_account_password]`
+- `[hmdia_account_security]`
+- `[hmdia_account_sessions]`
 
 The **Account** admin tab includes a real Account preview with desktop/mobile modes, automatic fit-to-width scaling, and an expanded preview modal.
 
@@ -408,3 +410,4 @@ Core 2.0.73 supports Registration Pro 2.0.23 during the upgrade to Pro 2.0.24. F
 - Kept inactive two-factor controls hidden against theme button styles and removed a duplicate login-completed event.
 
 **2.0.3**
+

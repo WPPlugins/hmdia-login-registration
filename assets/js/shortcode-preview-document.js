@@ -35,6 +35,24 @@
             if (shell) { var button = logout ? logout.cloneNode(true) : document.createElement('span'); if (!logout) button.textContent = 'Log out'; button.setAttribute('aria-disabled', 'true'); button.setAttribute('role', 'link'); shell.replaceChildren(button); }
         }
         root.setAttribute('data-hmdia-shortcode-preview-ready', '1');
+        var content = document.querySelector('main');
+        if (!content) return;
+        function reportSize() {
+            var card = content.querySelector('.ui-wrap, .ui-contact, .ui-account-shell');
+            var limit = card && getComputedStyle(card).maxWidth;
+            var width = /^\d+(?:\.\d+)?px$/.test(limit || '') ? parseFloat(limit) : 0;
+            window.parent.postMessage({
+                type: 'hmdia-shortcode-preview-size',
+                height: content.getBoundingClientRect().height,
+                width: width,
+            }, '*');
+        }
+        window.addEventListener('load', reportSize);
+        window.addEventListener('resize', reportSize);
+        if (typeof ResizeObserver === 'function') {
+            new ResizeObserver(reportSize).observe(content);
+        }
+        reportSize();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 }());

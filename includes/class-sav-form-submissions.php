@@ -1013,7 +1013,7 @@ final class HMDIA_Registration_Form_Submissions {
         header( 'Content-Disposition: attachment; filename="hmdia-form-submissions-' . gmdate( 'Y-m-d' ) . '.csv"' );
         $output = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
         fwrite( $output, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-        fputcsv( $output, array( 'ID', 'Form', 'Name', 'Email', 'Subject', 'Status', 'Submitted', 'Fields' ) );
+        fputcsv( $output, array( 'ID', 'Form', 'Name', 'Email', 'Subject', 'Status', 'Submitted', 'Fields' ), ',', '"', '' );
         foreach ( $rows as $row ) {
             $cells = array_map( array( __CLASS__, 'csv_text_cell' ), array( $row->id, $row->form_label, $row->sender_name, $row->sender_email, $row->subject, $row->status, $row->created_at, $row->payload ) );
             fputcsv( $output, $cells, ',', '"', '' );

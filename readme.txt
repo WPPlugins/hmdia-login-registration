@@ -4,7 +4,7 @@ Tags: user registration, passkeys, magic link, otp, passwordless
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 2.3.0
+Stable tag: 2.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -176,6 +176,13 @@ When an SMS code is requested, the plugin sends the recipient's phone number, co
 10. Traffic analytics.
 
 == Changelog ==
+
+= 2.3.1 =
+* Add Form Builder groups with conditional visibility in Pro.
+* Improve dashboard layouts across screen sizes.
+* Improve mobile form layouts and Turnstile sizing.
+* Add inline validation and country-aware phone formatting.
+* Add textarea height and number field limits.
 
 = 2.3.0 =
 * Added an optional password strength bar to the Registration, Password Reset, and Change Password forms.
